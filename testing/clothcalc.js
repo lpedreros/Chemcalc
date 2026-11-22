@@ -152,7 +152,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (system === "imperial") {
         if (displayUnit === "floz") {
             const valueFlOz = valueLiters * literToFlOz;
-            if (valueFlOz < MIN_DISPLAY_ML / mlToFlOz && valueFlOz !==0) { // if even fl oz is less than min mL equivalent
+            if (valueFlOz < MIN_DISPLAY_ML * mlToFlOz && valueFlOz !==0) { // if even fl oz is less than min mL equivalent
                 primaryDisplay = `< ${MIN_DISPLAY_ML.toFixed(2)} mL`;
             } else if (valueFlOz < FL_OZ_DUAL_THRESHOLD && valueFlOz !== 0) {
                 const valueMl = valueLiters * 1000;
@@ -164,7 +164,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (displayUnit === "qt") {
             const valueQt = valueLiters * literToQuart;
             const valueFlOz = valueLiters * literToFlOz;
-            if (valueFlOz < MIN_DISPLAY_ML / mlToFlOz && valueFlOz !== 0) {
+            if (valueFlOz < MIN_DISPLAY_ML * mlToFlOz && valueFlOz !== 0) {
                  primaryDisplay = `< ${MIN_DISPLAY_ML.toFixed(2)} mL`;
             } else if (valueFlOz < FL_OZ_DUAL_THRESHOLD && valueFlOz !== 0) { // Show as fl oz with mL if small enough
                 const valueMl = valueLiters * 1000;
@@ -176,7 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (displayUnit === "gal") {
             const valueGal = valueLiters * literToGallon;
             const valueFlOz = valueLiters * literToFlOz;
-            if (valueFlOz < MIN_DISPLAY_ML / mlToFlOz && valueFlOz !== 0) {
+            if (valueFlOz < MIN_DISPLAY_ML * mlToFlOz && valueFlOz !== 0) {
                 primaryDisplay = `< ${MIN_DISPLAY_ML.toFixed(2)} mL`;
             } else if (valueFlOz < FL_OZ_DUAL_THRESHOLD && valueFlOz !== 0) { // Show as fl oz with mL if small enough
                 const valueMl = valueLiters * 1000;
