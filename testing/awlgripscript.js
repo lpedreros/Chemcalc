@@ -126,10 +126,10 @@ document.addEventListener("DOMContentLoaded", function() {
         return { conv: m === "spray" ? 1 : 0.5, red: m === "spray" ? 0.25 : 0.2 };
       case "awlcraft2000":
         // TDS-confirmed 2:1 base:G3010 converter (both former 2000/3000 lines).
-        // Reducer is a range, "up to 33%, varies color to color" per TDS — slider,
-        // read literally as a fraction of base (no derived conversion).
+        // The slider percent is of base + converter (Awlcraft 2000 TDS 2021 worked example:
+        // 25% reduction = 8 oz base, 4 oz G3010, 3 oz reducer), held here as a fraction of base.
         var pct = parseFloat((document.getElementById("reducerPercent") || {}).value) || 25;
-        return { conv: 0.5, red: pct / 100 };
+        return { conv: 0.5, red: pct / 100 * (1 + 0.5) };
       // ── New products ──────────────────────────────────────
       case "awlcraftse":
         // TDS-confirmed fixed ratio, 100:15:50 (Base:Converter:Reducer),

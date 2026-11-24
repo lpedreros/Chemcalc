@@ -538,7 +538,8 @@ document.addEventListener("DOMContentLoaded", function() {
     if (resultsCard) resultsCard.style.display = "block";
 
     var conv = converterRatio(productType, methodType);
-    var red = reducerReplacedByAccelerator ? 0 : (parseFloat(reducerSlider.value) || 0) / 100;
+    // The slider percent is of base + converter (Alexseal TDS); red is held as a fraction of base, so scale it by (1 + conv).
+    var red = reducerReplacedByAccelerator ? 0 : (parseFloat(reducerSlider.value) || 0) / 100 * (1 + conv);
 
     var baseCC;
     var areaFt2 = null;
