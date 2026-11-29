@@ -671,7 +671,8 @@ document.addEventListener("DOMContentLoaded", function() {
           ? { value: inVal, unit: inputValueUnit, base: areaFt2, baseUnit: CC.FT2 }
           : { value: inVal, unit: inputValueUnit, base: baseCC, baseUnit: CC.CCS },
         unitSystem: sysType,
-        reducerPercent: red * 100,
+        // Reducer as % of base + converter (TDS basis); for 442 with A4429 checked this is the slider minus 12.5%.
+        reducerPercent: sliderFrac * 100,
         acceleratorEnabled: accelChecked
       };
       const _ccResults = {
