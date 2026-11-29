@@ -23,7 +23,7 @@ document.addEventListener("DOMContentLoaded", function() {
   var cov = {
     awlgrip: { spray: { c: 651.9, k: 3 }, roll: { c: 814.8, k: 2 } },
     awlcraft2000: { spray: { c: 725.2, k: 3 } },
-    "545primer": { spray: { c: 317.8, k: 2 }, roll: { c: 635.6, k: 2 } },
+    "545primer": { spray: { c: 472.6, k: 3 }, roll: { c: 472.6, k: 3 } },
     awlcraftse: { spray: { c: 806.7, k: 2 } },
     awlgriphdtclear: { spray: { c: 537.8, k: 2 } }
   };
