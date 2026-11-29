@@ -84,7 +84,7 @@ document.addEventListener("DOMContentLoaded", function() {
         : "Brush/Roll: 16–33% by volume of base + converter, with Converter Brush (C5012) — a different product from the spray converter (C5051).";
     }
     if (product === "442") {
-      return "Typical range 15–25% by volume of base + converter. Checking “Add Accelerator” below replaces the separate reducer amount entirely — Alexseal’s own TDS worked example uses A4429 alone, with no separate reducer line.";
+      return "Typical range 15–25% by volume of base + converter. Checking “Add Accelerator” uses A4429 for 12.5% of that reduction; the reducer covers the rest (TDS: “A4429 also replaces that amount of the reducer”).";
     }
     return "Typical range 5–10% by volume. Up to 25% is supported for special application, per Alexseal’s TDS.";
   }
@@ -489,12 +489,10 @@ document.addEventListener("DOMContentLoaded", function() {
     if (!accelApplicable && acceleratorCheckbox) acceleratorCheckbox.checked = false;
     if (acceleratorCheckboxLabel) acceleratorCheckboxLabel.textContent = "Add " + acceleratorProductLabel(productType);
 
-    // 442-only: checking Accelerator replaces the separate reducer amount
-    // entirely (Alexseal's own worked example uses A4429 alone) -- hide
-    // the reducer row rather than trying to blend two partial amounts.
+    // 442-only: A4429 replaces 12.5% of the reducer, not all of it (442 TDS, section 8: "A4429 also replaces that
+    // amount of the reducer"; 25% overall reduction = 12.5% A4429 + 12.5% R4042). The reducer row therefore stays
+    // visible; the reducer amount is computed below as (slider - 12.5%) when the accelerator is checked.
     var accelChecked = !!(accelApplicable && acceleratorCheckbox && acceleratorCheckbox.checked);
-    var reducerReplacedByAccelerator = (productType === "442" && accelChecked);
-    if (reducerRow) reducerRow.style.display = reducerReplacedByAccelerator ? "none" : "block";
 
     if (note442) note442.style.display = (productType === "442") ? "block" : "none";
 
@@ -539,7 +537,10 @@ document.addEventListener("DOMContentLoaded", function() {
 
     var conv = converterRatio(productType, methodType);
     // The slider percent is of base + converter (Alexseal TDS); red is held as a fraction of base, so scale it by (1 + conv).
-    var red = reducerReplacedByAccelerator ? 0 : (parseFloat(reducerSlider.value) || 0) / 100 * (1 + conv);
+    var sliderFrac = (parseFloat(reducerSlider.value) || 0) / 100;
+    // 442 with A4429 checked: the accelerator supplies 12.5% of the reduction, the reducer covers the rest.
+    if (productType === "442" && accelChecked) sliderFrac = Math.max(0, sliderFrac - 0.125);
+    var red = sliderFrac * (1 + conv);
 
     var baseCC;
     var areaFt2 = null;
@@ -584,8 +585,8 @@ document.addEventListener("DOMContentLoaded", function() {
     //     (base+converter+reducer) -- 10 mL per 2 quarts (1892.706 mL).
     //   442 (A4429): 12.5% of the CATALYZED primer only (base+converter,
     //     NOT reducer) -- matches the TDS worked example's 2qt:2qt:1pt
-    //     (1:1:0.25) ratio exactly, and replaces the reducer entirely
-    //     (red is already forced to 0 above when this is checked).
+    //     (1:1:0.25) ratio exactly, and replaces 12.5% of the reducer
+    //     (red is already reduced by that 12.5% above when this is checked).
     var acceleratorCC = 0;
     if (accelChecked) {
       if (productType === "501") {
@@ -613,27 +614,19 @@ document.addEventListener("DOMContentLoaded", function() {
 
     var bLabel = baseLabel(productType);
     var cLabel = converterLabel(productType, methodType);
-    var rLabel = reducerReplacedByAccelerator ? "Reducer (replaced by Accelerator)" : "Reducer";
+    var rLabel = "Reducer";
 
     outPLabel.textContent = bLabel;
     setVolume(outP, baseCC, outUnit, sysType);
     outCLabel.textContent = cLabel;
     setVolume(outC, convCC, outUnit, sysType);
 
-    if (reducerReplacedByAccelerator) {
-      // Keep the row present (matches the shared print/email markup other
-      // calculators rely on) but show it's inactive rather than a stale
-      // number from before the checkbox was checked.
-      outRLabel.textContent = rLabel;
-      outR.textContent = "—";
-    } else {
-      outRLabel.textContent = rLabel;
-      setVolume(outR, redCC, outUnit, sysType);
-    }
+    outRLabel.textContent = rLabel;
+    setVolume(outR, redCC, outUnit, sysType);
 
     emailP.textContent = bLabel + ": " + pVolStr;
     emailC.textContent = cLabel + ": " + cVolStr;
-    emailR.textContent = reducerReplacedByAccelerator ? (rLabel + ": —") : (rLabel + ": " + rVolStr);
+    emailR.textContent = rLabel + ": " + rVolStr;
 
     if (accelChecked) {
       var aVol = convert(acceleratorCC, "ccs", "ccs"); // stays mL for display, same as Awlgrip's accelerator
@@ -684,7 +677,7 @@ document.addEventListener("DOMContentLoaded", function() {
       const _ccResults = {
         base: { value: pVol, unit: outputUnit, base: baseCC, baseUnit: CC.CCS },
         converter: { value: cVol, unit: outputUnit, base: convCC, baseUnit: CC.CCS },
-        reducer: reducerReplacedByAccelerator ? null : { value: rVol, unit: outputUnit, base: redCC, baseUnit: CC.CCS },
+        reducer: { value: rVol, unit: outputUnit, base: redCC, baseUnit: CC.CCS },
         accelerator: accelChecked ? { value: acceleratorCC, unit: CC.ML } : null,
         coverage: (cov[productType] && cov[productType][methodType]) ? {
           coverageFt2PerGal: cov[productType][methodType].c
