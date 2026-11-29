@@ -123,9 +123,9 @@ document.addEventListener("DOMContentLoaded", function() {
       case "545primer":
         return { conv: 1, red: m === "spray" ? 0.25 : 0.10 };
       case "awlgrip":
-        // Reducer percent (spray 25%, roll/brush 20%) is of base + converter (confirmed by Leo),
-        // held here as a fraction of base, so scale it by (1 + conv).
-        return { conv: m === "spray" ? 1 : 0.5, red: m === "spray" ? 0.25 * (1 + 1) : 0.2 * (1 + 0.5) };
+        // Reducer 25% spray / 20% roll-brush, held as a fraction of base. The TDS does not state what the
+        // percent is of, so it stays as before commit 52e51b8 (Leo, 2026-11-29: TDS only).
+        return { conv: m === "spray" ? 1 : 0.5, red: m === "spray" ? 0.25 : 0.2 };
       case "awlcraft2000":
         // TDS-confirmed 2:1 base:G3010 converter (both former 2000/3000 lines).
         // The slider percent is of base + converter (Awlcraft 2000 TDS 2021 worked example:
