@@ -28,6 +28,12 @@ document.addEventListener("DOMContentLoaded", function() {
     awlgriphdtclear: { spray: { c: 537.8, k: 2 } }
   };
 
+  // Products whose TDS states the coverage figure is for base + converter with the reducer added on top:
+  // Awlcraft 2000 TDS (Ref 3394, 2021-10-18) coverage footnote "Calculated for mixed base and converter, unthinned."
+  // Their area split divides by (1 + conv); the reducer is added on top. Other products' sheets do not say
+  // (Awlgrip Topcoat, 545, Awlcraft SE) or say the figure includes everything (HDT Clear), so they keep (1 + conv + red).
+  var coverageExcludesReducer = { awlcraft2000: true };
+
   // Waste / overspray allowance, % added to the area-based total.
   // Product decision by Leo 2026-11-13: general retailer guidance (spray 20-30%, roll 10-15%), NOT a manufacturer figure. Default and maximum.
   var WASTE_DEFAULT = { spray: 25, roll: 15 };
@@ -431,7 +437,7 @@ document.addEventListener("DOMContentLoaded", function() {
       var ratioData = ratios(paintType, methodType);
       var conv = ratioData.conv;
       var red = ratioData.red;
-      var totalParts = 1 + conv + red;
+      var totalParts = coverageExcludesReducer[paintType] ? 1 + conv : 1 + conv + red;
       baseCC = totalCCMixed / totalParts;
 
     } else { 
