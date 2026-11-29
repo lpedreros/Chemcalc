@@ -561,7 +561,10 @@ document.addEventListener("DOMContentLoaded", function() {
       var totalGallonsMixed = areaFt2 / coverageInfo.c;
       var totalCCMixed = convert(totalGallonsMixed, "gallons", "ccs");
 
-      var totalParts = 1 + conv + red;
+      // Alexseal TDS section 4 (501, 442, 161; Rev 2023): "Coverage rates are figured for base and converter.
+      // Reducer is added as percent of total quantity of base & converter." So the coverage-derived total is base +
+      // converter only, and the reducer is added on top (red, a fraction of base, is not part of this divisor).
+      var totalParts = 1 + conv;
       baseCC = totalCCMixed / totalParts;
     } else {
       baseCC = convert(inVal, inUnit, "ccs");
