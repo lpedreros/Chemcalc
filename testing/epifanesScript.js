@@ -557,6 +557,17 @@ document.addEventListener("DOMContentLoaded", () => {
   areaInput.addEventListener("input", calculateEpifanes);
   areaInput.addEventListener("keydown", (e) => { if (e.key === "-") e.preventDefault(); });
   areaUnitSelect.addEventListener("change", calculateEpifanes);
+  // Mirrors the Alexseal slider (alexsealscript.js updateReducerSliderGradient); the shared CSS reads --slider-fill.
+  function updateWasteSliderGradient() {
+    var min = parseFloat(wasteSlider.min) || 0;
+    var max = parseFloat(wasteSlider.max) || 100;
+    var value = parseFloat(wasteSlider.value);
+    if (isNaN(value)) value = min;
+    var pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
+    wasteSlider.style.setProperty("--slider-fill", pct + "%");
+  }
+  updateWasteSliderGradient();
+  wasteSlider.addEventListener("input", updateWasteSliderGradient);
   wasteSlider.addEventListener("input", calculateEpifanes);
   volumeUnitSelect.addEventListener("change", calculateEpifanes);
   productSelect.addEventListener("change", calculateEpifanes);
