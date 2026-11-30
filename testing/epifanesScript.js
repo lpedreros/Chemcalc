@@ -7,6 +7,23 @@ document.addEventListener("DOMContentLoaded", () => {
   const productSelect = document.getElementById("epifanesProduct");
   const methodSelect = document.getElementById("epifanesMethod");
   const methodButtons = Array.prototype.slice.call(document.querySelectorAll('.mp-unit-btn[data-method]'));
+  // Area-mode controls (input mode toggle, area box + unit, waste slider)
+  const inputModeSelect = document.getElementById("epifanesInputMode");
+  const inputModeButtons = Array.prototype.slice.call(document.querySelectorAll('.mp-unit-btn[data-input-mode]'));
+  const volumeRowEl = document.getElementById("epifanesVolumeRow");
+  const areaRowEl = document.getElementById("epifanesAreaRow");
+  const areaInput = document.getElementById("epifanesArea");
+  const areaUnitSelect = document.getElementById("epifanesAreaUnit");
+  const wasteRowEl = document.getElementById("epifanesWasteRow");
+  const wasteSlider = document.getElementById("epifanesWaste");
+  const wasteValueEl = document.getElementById("epifanesWasteValue");
+  const resultTotalBoxEl = document.getElementById("resultTotalBox");
+  const resultTotalDisplay = document.getElementById("resultTotal");
+  const coverageNoteEl = document.getElementById("epifanesCoverageNote");
+  const emailAreaEl = document.getElementById("epifanesEmailArea");
+  const emailWasteEl = document.getElementById("epifanesEmailWaste");
+  const emailTotalEl = document.getElementById("epifanesEmailTotal");
+  const emailCoverageEl = document.getElementById("epifanesEmailCoverage");
   const resultBaseLabelEl = document.getElementById("resultBaseLabel");
   const resultBaseDisplay = document.getElementById("resultBase");
   const resultHardenerLabelEl = document.getElementById("resultHardenerLabel");
@@ -28,6 +45,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // resultThinnerDisplay as optional).
   if (!totalVolumeInput || !volumeUnitSelect || !productSelect || !methodSelect ||
       !resultBaseLabelEl || !resultBaseDisplay || !resultHardenerLabelEl || !resultHardenerDisplay ||
+      !inputModeSelect || !areaInput || !areaUnitSelect || !wasteSlider || !wasteValueEl ||
+      !volumeRowEl || !areaRowEl || !wasteRowEl || !resultTotalBoxEl || !resultTotalDisplay || !coverageNoteEl ||
       !affiliateLinksList || !affiliateLinksContainer) {
     console.error("One or more essential DOM elements for the Epifanes calculator are missing. Functionality may be impaired.");
     if (affiliateLinksContainer) affiliateLinksContainer.style.display = "none";
@@ -93,6 +112,51 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   let warnedMissingDensity = false;
 
+  // ── Area mode: coverage and coats per product ──────────────────────
+  // Source: each Epifanes TDS (Technical Data Sheet, MARCH 2022), page 2:
+  // "Theoretical coverage" and the Step 3 "Numb. of coats" row.
+  // - Coverage is the printed theoretical figure. The TDS "Practicle coverage"
+  //   line prints no number, so no real-world loss is built in here.
+  // - APPROXIMATION: the TDS does not say what the coverage is per (mixed A + B
+  //   before thinning, or after). It is treated as per liter of mixed A + B,
+  //   before thinning.
+  // - EN-009 and EN-110 print coverage per KG ("130ft2 per kg. @ 1 mil dry
+  //   film thickness"); the EN-009 page-1 badge says "130ft2/L" instead.
+  //   APPROXIMATION: per kg is converted to per liter with the mixed density
+  //   (kg per liter = g/cm3) = 3 / (2 / densityA + 1 / densityB), taking the
+  //   SDS densities from componentDensities above.
+  // - EN-012: TDS prints "3-4" coats; the lower number is used (approximation).
+  // - EN-105: TDS prints "At least 3 coats"; the minimum is used (approximation).
+  // - EN-110: TDS prints "3 coats or more"; the minimum is used (approximation).
+  const coverageData = {
+    en009: { perKg: 130,     coats: 3, mil: 1 },
+    en010: { perLiter: 150,  coats: 2, mil: 1.5 },
+    en012: { perLiter: 160,  coats: 3, mil: 1.5 },
+    en013: { perLiter: 160,  coats: 3, mil: 1.5 },
+    en105: { perLiter: 150,  coats: 3, mil: 1.5 },
+    en110: { perKg: 130,     coats: 3, mil: 1 }
+  };
+
+  // ft2 per m2 -- same value alexsealscript.js and awlgripscript.js use
+  // ("identical to awlgripscript.js"); there is no shared conversion file.
+  const areaToFt2 = { ft2: 1, m2: 10.7639 };
+  const areaUnitLabels = { ft2: "ft²", m2: "m²" };
+
+  // Mixed density of A + B in kg per liter, for a 2:1 mix BY WEIGHT.
+  function mixedDensity(productType) {
+    const d = componentDensities[productType];
+    return d ? 3 / (2 / d.A + 1 / d.B) : null;
+  }
+
+  // Coverage in ft2 per liter of mixed product, or null if the product is unknown.
+  function coveragePerLiter(productType) {
+    const c = coverageData[productType];
+    if (!c) return null;
+    if (c.perLiter) return c.perLiter;
+    const dens = mixedDensity(productType);
+    return dens ? c.perKg * dens : null;
+  }
+
   // Standard line supports Brush/Roll and Spray; PU Speedcoat is
   // spray-only by manufacturer design. Colour products (both lines) get
   // the "(colour)" result label instead of "(clear)".
@@ -107,22 +171,34 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderPrintLetterhead(productType, methodType, baseLabel, hardenerLabel) {
     if (typeof ChemCalcPrintLetterhead === 'undefined') return;
+    const isArea = inputModeSelect.value === 'area';
     const v = (totalVolumeInput.value || '').trim();
     const amountText = v ? (v + ' ' + selectedOptionText(volumeUnitSelect)) : '—';
+    const av = (areaInput.value || '').trim();
+    const areaText = av ? (av + ' ' + (areaUnitLabels[areaUnitSelect.value] || '')) : '—';
+    // Area mode swaps the Amount row for Area + Waste rows and adds the
+    // Total Mixed Volume row and the coverage note; volume mode is unchanged.
+    const recap = [
+      { label: 'Product', value: selectedOptionText(productSelect) || '—' },
+      { label: 'Method', value: selectedOptionText(methodSelect) || '—' }
+    ];
+    if (isArea) {
+      recap.push({ label: 'Area to cover', value: areaText });
+      recap.push({ label: 'Waste allowance', value: wasteSlider.value + '%' });
+    } else {
+      recap.push({ label: 'Amount', value: amountText });
+    }
+    const compare = [];
+    if (isArea) compare.push({ label: 'Total Mixed Volume (A + B)', value: resultTotalDisplay.textContent });
+    compare.push({ label: resultHardenerLabelEl.textContent, value: resultHardenerDisplay.textContent });
+    compare.push({ label: resultThinnerLabelEl ? resultThinnerLabelEl.textContent : 'Thinning', value: resultThinnerDisplay ? resultThinnerDisplay.textContent : '—' });
     ChemCalcPrintLetterhead.render({
       docTitle: 'Epifanes Clear Varnish / Topside Paint — Mix Results',
       pageSlug: 'epifanespoly',
-      recap: [
-        { label: 'Product', value: selectedOptionText(productSelect) || '—' },
-        { label: 'Method', value: selectedOptionText(methodSelect) || '—' },
-        { label: 'Amount', value: amountText }
-      ],
+      recap: recap,
       primary: { label: resultBaseLabelEl.textContent, value: resultBaseDisplay.textContent, unit: null, sub: null },
-      compare: [
-        { label: resultHardenerLabelEl.textContent, value: resultHardenerDisplay.textContent },
-        { label: resultThinnerLabelEl ? resultThinnerLabelEl.textContent : 'Thinning', value: resultThinnerDisplay ? resultThinnerDisplay.textContent : '—' }
-      ],
-      advisory: '',
+      compare: compare,
+      advisory: isArea ? coverageNoteEl.textContent : '',
       disclaimer: 'Reference only — always confirm mix ratios against Epifanes’ technical data sheet.'
     });
   }
@@ -267,6 +343,55 @@ document.addEventListener("DOMContentLoaded", () => {
     if (emailHardenerEl) emailHardenerEl.textContent = hardenerLabel + ": " + hardenerValue + hardenerNote;
   }
 
+  // ── Input mode (Total volume / Area to cover) ───────────────────────
+  // Same pattern as the Application Method toggle: the hidden select
+  // #epifanesInputMode is the source of truth, the buttons mirror it.
+  function syncInputModeUI() {
+    const isArea = inputModeSelect.value === 'area';
+    inputModeButtons.forEach((btn) => {
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-input-mode') === inputModeSelect.value ? 'true' : 'false');
+    });
+    volumeRowEl.style.display = isArea ? "none" : "";
+    areaRowEl.style.display = isArea ? "" : "none";
+    wasteRowEl.style.display = isArea ? "" : "none";
+    resultTotalBoxEl.style.display = isArea ? "" : "none";
+    return isArea;
+  }
+
+  inputModeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const value = btn.getAttribute('data-input-mode');
+      if (inputModeSelect.value === value) return;
+      inputModeSelect.value = value;
+      inputModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+
+  // Area-mode text mirrors (email + coverage note). Cleared with
+  // display:none in volume mode, so email-results.js (which skips hidden
+  // elements) adds nothing and volume-mode output is identical to before.
+  function setAreaMirrors(show, areaText, wasteText, totalText, coverageParts) {
+    const set = (el, text) => {
+      if (!el) return;
+      el.textContent = show ? text : "";
+      el.style.display = show ? "" : "none";
+    };
+    set(emailAreaEl, "Area to cover: " + areaText);
+    set(emailWasteEl, "Waste allowance: " + wasteText);
+    set(emailTotalEl, "Total Mixed Volume (A + B): " + totalText);
+    set(emailCoverageEl, coverageParts ? coverageParts.join(" ") : "");
+    coverageNoteEl.textContent = "";
+    coverageNoteEl.style.display = (show && coverageParts) ? "" : "none";
+    if (show && coverageParts) {
+      coverageParts.forEach((txt) => {
+        const p = document.createElement("p");
+        p.className = "mb-1";
+        p.textContent = txt;
+        coverageNoteEl.appendChild(p);
+      });
+    }
+  }
+
   function calculateEpifanes() {
     const productType = productSelect.value;
     const isSpeedcoat = speedcoatProducts.indexOf(productType) !== -1;
@@ -299,16 +424,46 @@ document.addEventListener("DOMContentLoaded", () => {
     // update it regardless of whether a volume has been entered yet.
     setThinnerAdvisory(productType, methodType);
 
+    const isArea = syncInputModeUI();
     const totalVolumeValue = parseFloat(totalVolumeInput.value) || 0;
+    const areaValue = parseFloat(areaInput.value) || 0;
     const unit = volumeUnitSelect.value;
+    // Waste allowance is the user's own slider (0 to 25%, starts at 0), not a
+    // number from any Epifanes document.
+    const wastePercent = parseFloat(wasteSlider.value) || 0;
+    wasteValueEl.textContent = wastePercent + "%";
 
-    if (totalVolumeValue <= 0) {
+    if (isArea ? areaValue <= 0 : totalVolumeValue <= 0) {
       setResults(baseLabel, "--", hardenerLabel, "--");
+      showValue(resultTotalDisplay, "--");
+      setAreaMirrors(false);
       renderPrintLetterhead(productType, methodType, baseLabel, hardenerLabel);
       return;
     }
 
-    const totalVolumeCcs = totalVolumeValue * (toCcs[unit] || 0);
+    // Area mode: total mixed liters = area x coats / coverage per liter, plus
+    // the waste allowance. The 2:1 split below then runs exactly as it does
+    // for a typed volume.
+    let totalVolumeCcs;
+    let areaFt2 = 0;
+    let coverageInfo = null;
+    if (isArea) {
+      const cd = coverageData[productType];
+      const covPerLiter = coveragePerLiter(productType);
+      if (!cd || !covPerLiter) {
+        setResults(baseLabel, "Error", hardenerLabel, "Error");
+        showValue(resultTotalDisplay, "Error");
+        setAreaMirrors(false);
+        renderPrintLetterhead(productType, methodType, baseLabel, hardenerLabel);
+        return;
+      }
+      areaFt2 = areaValue * (areaToFt2[areaUnitSelect.value] || 0);
+      const litersNeeded = areaFt2 * cd.coats / covPerLiter * (1 + wastePercent / 100);
+      totalVolumeCcs = litersNeeded * 1000;
+      coverageInfo = { cd: cd, covPerLiter: covPerLiter };
+    } else {
+      totalVolumeCcs = totalVolumeValue * (toCcs[unit] || 0);
+    }
 
     if (totalVolumeCcs <= 0) {
       setResults(baseLabel, "Error", hardenerLabel, "Error");
@@ -341,22 +496,53 @@ document.addEventListener("DOMContentLoaded", () => {
     const mlNote = (ccs) => " (" + ccs.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " mL)";
     setResults(baseLabel, baseValueStr, hardenerLabel, hardenerValueStr, showMl ? mlNote(baseVolumeCcs) : "", showMl ? mlNote(hardenerVolumeCcs) : "");
 
+    // Area mode: total box, email/print mirrors and the coverage note.
+    let totalVolumeOutput = 0;
+    if (isArea) {
+      totalVolumeOutput = totalVolumeCcs * (fromCcs[unit] || 0);
+      const totalValueStr = formatNumber(totalVolumeOutput) + " " + (unitLabels[unit] || unit);
+      const totalNote = showMl ? mlNote(totalVolumeCcs) : "";
+      showValue(resultTotalDisplay, totalValueStr, totalNote);
+      const covStr = coverageInfo.covPerLiter.toFixed(1);
+      const parts = [
+        "Coverage used: " + covStr + " ft²/L, " + coverageInfo.cd.coats + " coats, " + wastePercent + "% waste (Epifanes TDS, theoretical coverage at " + coverageInfo.cd.mil + " mil dry film)."
+      ];
+      if (coverageInfo.cd.perKg) {
+        parts.push("Epifanes prints " + coverageInfo.cd.perKg + " ft²/kg for this product; it is converted to per liter with the mixed density (" + mixedDensity(productType).toFixed(3) + " kg/L, from the Epifanes safety data sheets), so " + covStr + " ft²/L is an approximation.");
+      }
+      parts.push("Coverage is theoretical, with no loss. The waste slider adds an allowance for real-world loss; it is not an Epifanes figure.");
+      setAreaMirrors(true, areaValue + " " + (areaUnitLabels[areaUnitSelect.value] || ""), wastePercent + "%", totalValueStr + totalNote, parts);
+    } else {
+      setAreaMirrors(false);
+    }
+
     // ── Analytics: log this calculation (fire-and-forget) ──
     // Guard: function already returns early for <= 0, but be explicit
-    if (typeof logCalculation === 'function' && totalVolumeValue > 0) {
+    if (typeof logCalculation === 'function' && (isArea ? areaValue > 0 : totalVolumeValue > 0)) {
       const CC = window.CC_UNITS;
       // toCcs/fromCcs keys ("ounces" etc.) are volumes of mixed paint,
       // not mass -- "ounces" maps to FLOZ, not the mass OZ.
       const unitMap = { ccs: CC.CCS, ounces: CC.FLOZ, liters: CC.L, quarts: CC.QT, gallons: CC.GAL };
+      // Volume mode logs exactly the object it always did; area mode adds
+      // fields only (inputMode, area, wastePercent, coats; results.total).
       const _ccInputs = {
         productType: productType,
-        methodType: methodType,
-        totalVolume: { value: totalVolumeValue, unit: unitMap[unit], base: totalVolumeCcs, baseUnit: CC.CCS }
+        methodType: methodType
       };
+      if (!isArea) {
+        _ccInputs.totalVolume = { value: totalVolumeValue, unit: unitMap[unit], base: totalVolumeCcs, baseUnit: CC.CCS };
+      }
       const _ccResults = {
         base:     { value: baseVolumeOutput, unit: unitMap[unit], base: baseVolumeCcs, baseUnit: CC.CCS },
         hardener: { value: hardenerVolumeOutput, unit: unitMap[unit], base: hardenerVolumeCcs, baseUnit: CC.CCS }
       };
+      if (isArea) {
+        _ccInputs.inputMode = "area";
+        _ccInputs.area = { value: areaValue, unit: areaUnitSelect.value === "m2" ? CC.M2 : CC.FT2, base: areaFt2, baseUnit: CC.FT2 };
+        _ccInputs.wastePercent = wastePercent;
+        _ccInputs.coats = coverageInfo.cd.coats;
+        _ccResults.total = { value: totalVolumeOutput, unit: unitMap[unit], base: totalVolumeCcs, baseUnit: CC.CCS };
+      }
       logCalculation('epifanes', _ccInputs, _ccResults);
       // Cached for Print/Email Me to log this settled answer immediately
       // (see calc-tracker.js's logCalculation immediate=true path).
@@ -367,6 +553,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   totalVolumeInput.addEventListener("input", calculateEpifanes);
+  inputModeSelect.addEventListener("change", calculateEpifanes);
+  areaInput.addEventListener("input", calculateEpifanes);
+  areaInput.addEventListener("keydown", (e) => { if (e.key === "-") e.preventDefault(); });
+  areaUnitSelect.addEventListener("change", calculateEpifanes);
+  wasteSlider.addEventListener("input", calculateEpifanes);
   volumeUnitSelect.addEventListener("change", calculateEpifanes);
   productSelect.addEventListener("change", calculateEpifanes);
   methodSelect.addEventListener("change", calculateEpifanes);
