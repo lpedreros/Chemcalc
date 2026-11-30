@@ -73,6 +73,26 @@ document.addEventListener("DOMContentLoaded", () => {
     gallons: "Gallons"
   };
 
+  // Component densities in g/cm3 at 20 C (68 F), used to turn the TDS mix
+  // ratio (2 parts A : 1 part B BY WEIGHT) into a volume split.
+  // - Source: Epifanes safety data sheets, Section 9, "Density at 20 C (68 F)";
+  //   mix ratio 2:1 by weight from each TDS.
+  // - EN-105 and EN-110: one SDS covers all colours; the TDS says the mixed
+  //   density varies by colour (1,10 - 1,30 g/cm3), so the SDS value is used
+  //   as an approximation.
+  // - EN-009 and EN-010: the TDS prints a mixed density of 1,035 g/cm3, which
+  //   does not match the two SDS component densities; the SDS component
+  //   densities are used.
+  const componentDensities = {
+    en009: { A: 1.07,  B: 1.05165 },
+    en010: { A: 1.07,  B: 1.05165 },
+    en012: { A: 1.042, B: 1.05 },
+    en013: { A: 1.042, B: 1.05 },
+    en105: { A: 1.05,  B: 1.05165 },
+    en110: { A: 1.25,  B: 1.05 }
+  };
+  let warnedMissingDensity = false;
+
   // Standard line supports Brush/Roll and Spray; PU Speedcoat is
   // spray-only by manufacturer design. Colour products (both lines) get
   // the "(colour)" result label instead of "(clear)".
@@ -296,8 +316,18 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const baseVolumeCcs = totalVolumeCcs * (2 / 3);
-    const hardenerVolumeCcs = totalVolumeCcs * (1 / 3);
+    // 2 parts A : 1 part B by weight -> volume share through the densities.
+    let hardenerShare = 1 / 3;
+    const dens = componentDensities[productType];
+    if (dens) {
+      hardenerShare = (1 / dens.B) / (2 / dens.A + 1 / dens.B);
+    } else if (!warnedMissingDensity) {
+      warnedMissingDensity = true;
+      console.warn("Epifanes: no component densities for product '" + productType + "'; using 2:1 by volume.");
+    }
+    const baseShare = 1 - hardenerShare;
+    const baseVolumeCcs = totalVolumeCcs * baseShare;
+    const hardenerVolumeCcs = totalVolumeCcs * hardenerShare;
 
     const baseVolumeOutput = baseVolumeCcs * (fromCcs[unit] || 0);
     const hardenerVolumeOutput = hardenerVolumeCcs * (fromCcs[unit] || 0);
