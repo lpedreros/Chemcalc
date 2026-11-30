@@ -111,6 +111,9 @@ document.addEventListener("DOMContentLoaded", () => {
     en110: { A: 1.25,  B: 1.05 }
   };
   let warnedMissingDensity = false;
+  // Coverage-note sentences of the last area-mode result; the print recap
+  // joins them with a space, like the email mirror.
+  let lastCoverageParts = [];
 
   // ── Area mode: coverage and coats per product ──────────────────────
   // Source: each Epifanes TDS (Technical Data Sheet, MARCH 2022), page 2:
@@ -126,15 +129,26 @@ document.addEventListener("DOMContentLoaded", () => {
   //   (kg per liter = g/cm3) = 3 / (2 / densityA + 1 / densityB), taking the
   //   SDS densities from componentDensities above.
   // - EN-012: TDS prints "3-4" coats; the lower number is used (approximation).
-  // - EN-105: TDS prints "At least 3 coats"; the minimum is used (approximation).
-  // - EN-110: TDS prints "3 coats or more"; the minimum is used (approximation).
+  // - EN-105: TDS prints "At least 3 coats" and "Total of 4 mil dry" (page 2,
+  //   system build-up); the coverage is quoted at 1.5 mil. The coats count is
+  //   not used for the amount: it is scaled from the coverage figure by
+  //   totalMil / mil = 4 / 1.5.
+  // - EN-110: TDS prints "3 coats or more", "Film thickness per coat dry
+  //   1-1.5 mil dft" and "Total film thickness 3.5-4.5 mil dft"; the coverage
+  //   is quoted at 1 mil. The coats count is not used for the amount.
+  //   APPROXIMATION: the lower total, 3.5 mil, is used (consistent with the
+  //   other minimum choices), scaled from the coverage figure by 3.5 / 1.
+  // - EN-105 and EN-110: linear scaling of dry film thickness is the
+  //   approximation (the TDS gives no formula).
+  // - totalMil, where present, is the printed total dry film thickness; the
+  //   other four products have none and use coats x coverage.
   const coverageData = {
     en009: { perKg: 130,     coats: 3, mil: 1 },
     en010: { perLiter: 150,  coats: 2, mil: 1.5 },
     en012: { perLiter: 160,  coats: 3, mil: 1.5 },
     en013: { perLiter: 160,  coats: 3, mil: 1.5 },
-    en105: { perLiter: 150,  coats: 3, mil: 1.5 },
-    en110: { perKg: 130,     coats: 3, mil: 1 }
+    en105: { perLiter: 150,  coats: 3, mil: 1.5, totalMil: 4 },
+    en110: { perKg: 130,     coats: 3, mil: 1,   totalMil: 3.5 }
   };
 
   // ft2 per m2 -- same value alexsealscript.js and awlgripscript.js use
@@ -198,7 +212,7 @@ document.addEventListener("DOMContentLoaded", () => {
       recap: recap,
       primary: { label: resultBaseLabelEl.textContent, value: resultBaseDisplay.textContent, unit: null, sub: null },
       compare: compare,
-      advisory: isArea ? coverageNoteEl.textContent : '',
+      advisory: isArea ? lastCoverageParts.join(' ') : '',
       disclaimer: 'Reference only — always confirm mix ratios against Epifanes’ technical data sheet.'
     });
   }
@@ -380,6 +394,7 @@ document.addEventListener("DOMContentLoaded", () => {
     set(emailWasteEl, "Waste allowance: " + wasteText);
     set(emailTotalEl, "Total Mixed Volume (A + B): " + totalText);
     set(emailCoverageEl, coverageParts ? coverageParts.join(" ") : "");
+    lastCoverageParts = show && coverageParts ? coverageParts.slice() : [];
     coverageNoteEl.textContent = "";
     coverageNoteEl.style.display = (show && coverageParts) ? "" : "none";
     if (show && coverageParts) {
@@ -458,7 +473,10 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       areaFt2 = areaValue * (areaToFt2[areaUnitSelect.value] || 0);
-      const litersNeeded = areaFt2 * cd.coats / covPerLiter * (1 + wastePercent / 100);
+      // Film factor: coats, or (EN-105, EN-110) the printed total film
+      // thickness relative to the mil the coverage is quoted at.
+      const filmFactor = cd.totalMil ? cd.totalMil / cd.mil : cd.coats;
+      const litersNeeded = areaFt2 * filmFactor / covPerLiter * (1 + wastePercent / 100);
       totalVolumeCcs = litersNeeded * 1000;
       coverageInfo = { cd: cd, covPerLiter: covPerLiter };
     } else {
@@ -504,9 +522,17 @@ document.addEventListener("DOMContentLoaded", () => {
       const totalNote = showMl ? mlNote(totalVolumeCcs) : "";
       showValue(resultTotalDisplay, totalValueStr, totalNote);
       const covStr = coverageInfo.covPerLiter.toFixed(1);
-      const parts = [
-        "Coverage used: " + covStr + " ft²/L, " + coverageInfo.cd.coats + " coats, " + wastePercent + "% waste (Epifanes TDS, theoretical coverage at " + coverageInfo.cd.mil + " mil dry film)."
-      ];
+      const parts = [];
+      if (coverageInfo.cd.totalMil) {
+        parts.push("Coverage used: " + covStr + " ft²/L at " + coverageInfo.cd.mil + " mil dry film, " + coverageInfo.cd.totalMil + " mil total dry film, " + wastePercent + "% waste (Epifanes TDS, theoretical coverage).");
+        if (productType === "en105") {
+          parts.push("Epifanes prints a total of 4 mil dry film for this product, so the amount is scaled from the coverage figure by 4 / 1.5.");
+        } else if (productType === "en110") {
+          parts.push("Epifanes prints a total film thickness of 3.5 to 4.5 mil for this product; the lower value, 3.5 mil, is used (approximation), so the amount is scaled from the coverage figure by 3.5 / 1.");
+        }
+      } else {
+        parts.push("Coverage used: " + covStr + " ft²/L, " + coverageInfo.cd.coats + " coats, " + wastePercent + "% waste (Epifanes TDS, theoretical coverage at " + coverageInfo.cd.mil + " mil dry film).");
+      }
       if (coverageInfo.cd.perKg) {
         parts.push("Epifanes prints " + coverageInfo.cd.perKg + " ft²/kg for this product; it is converted to per liter with the mixed density (" + mixedDensity(productType).toFixed(3) + " kg/L, from the Epifanes safety data sheets), so " + covStr + " ft²/L is an approximation.");
       }
@@ -541,6 +567,7 @@ document.addEventListener("DOMContentLoaded", () => {
         _ccInputs.area = { value: areaValue, unit: areaUnitSelect.value === "m2" ? CC.M2 : CC.FT2, base: areaFt2, baseUnit: CC.FT2 };
         _ccInputs.wastePercent = wastePercent;
         _ccInputs.coats = coverageInfo.cd.coats;
+        if (coverageInfo.cd.totalMil) _ccInputs.totalFilmMil = coverageInfo.cd.totalMil;
         _ccResults.total = { value: totalVolumeOutput, unit: unitMap[unit], base: totalVolumeCcs, baseUnit: CC.CCS };
       }
       logCalculation('epifanes', _ccInputs, _ccResults);
