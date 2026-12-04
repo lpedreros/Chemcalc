@@ -1190,7 +1190,7 @@ function openLoadDraftModal() {
         item.className = 'saved-item';
         item.innerHTML =
           '<div>' +
-            '<div>' + escHtml(row.estimate_number) + ' - ' + escHtml((row.customer_first || '') + ' ' + (row.customer_last || '')) + '</div>' +
+            '<div>' + escHtml(row.estimate_number) + ' - ' + escHtml(window.estimateClientName(row.client_company, row.customer_first, row.customer_last)) + '</div>' +
             '<div class="saved-item-meta">' + escHtml(row.created_at ? row.created_at.slice(0,10) : '') + ' | ' + escHtml(row.estimate_name || ((row.boat_make || '') + ' ' + (row.boat_model || '')).trim() || '') + ' | $' + (row.grand_total || 0).toFixed(2) + '</div>' +
           '</div>' +
           '<button class="saved-item-del" onclick="deleteSavedEstimate(\'' + row.id + '\')" title="Delete">&#10005;</button>';
@@ -1249,7 +1249,7 @@ function renderHistoryPreview(tier) {
     var list = document.getElementById('histPrevList');
     list.innerHTML = '';
     _histPreviewRows.forEach(function (est) {
-      var clientName = ((est.customer_first || '') + ' ' + (est.customer_last || '')).trim() || '\u2014';
+      var clientName = window.estimateClientName(est.client_company, est.customer_first, est.customer_last) || '\u2014';
       var vessel = [est.boat_make, est.boat_model].filter(Boolean).join(' ');
       var num = escHtml(est.estimate_number || '\u2014');
       var li = document.createElement('li');

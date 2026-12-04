@@ -191,7 +191,7 @@ function renderTable(rows) {
   noMatch.classList.add('d-none');
 
   rows.forEach(function(est) {
-    var clientName = ((est.customer_first || '') + ' ' + (est.customer_last || '')).trim() || '—';
+    var clientName = estimateClientName(est.client_company, est.customer_first, est.customer_last) || '—';
     var vessel = [est.boat_make, est.boat_model].filter(Boolean).join(' ') || '—';
     var status = est.status || 'draft';
     var num = _esc(est.estimate_number || '—');
@@ -257,10 +257,11 @@ function applyFilters() {
   var statusFilter = document.getElementById('histStatusFilter').value;
 
   var filtered = _allEstimates.filter(function(est) {
-    var clientName = ((est.customer_first || '') + ' ' + (est.customer_last || '')).trim().toLowerCase();
+    var company = (est.client_company || '').trim().toLowerCase();
+    var personName = ((est.customer_first || '') + ' ' + (est.customer_last || '')).trim().toLowerCase();
     var vessel = ((est.boat_make || '') + ' ' + (est.boat_model || '')).trim().toLowerCase();
     var estNum = (est.estimate_number || '').toLowerCase();
-    var matchQ = !q || clientName.includes(q) || vessel.includes(q) || estNum.includes(q);
+    var matchQ = !q || company.includes(q) || personName.includes(q) || vessel.includes(q) || estNum.includes(q);
     var matchStatus = !statusFilter || (est.status || 'draft') === statusFilter;
     return matchQ && matchStatus;
   });

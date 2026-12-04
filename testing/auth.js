@@ -240,16 +240,33 @@ async function saveEstimateToSupabase(payload, existingId) {
   return await _sb.from('estimates').insert(row).select().single();
 }
 
+/* ── Client name for lists: the company when filled, else First + Last ── */
+function estimateClientName(company, first, last) {
+  var c = String(company == null ? '' : company).trim();
+  if (c) return c;
+  return [first, last]
+    .map(function (v) { return String(v == null ? '' : v).trim(); })
+    .filter(Boolean)
+    .join(' ');
+}
+
 /* ── Load saved estimates from Supabase ──────────────────── */
 async function loadEstimatesFromSupabase() {
   if (!currentUser) return [];
-  const { data, error } = await _sb
+  const listColumns = 'id, estimate_number, estimate_name, customer_first, customer_last, boat_make, boat_model, grand_total, created_at, updated_at, status';
+  const query = (columns) => _sb
     .from('estimates')
-    .select('id, estimate_number, estimate_name, customer_first, customer_last, boat_make, boat_model, grand_total, created_at, updated_at, status')
+    .select(columns)
     .eq('user_id', currentUser.id)
     .order('created_at', { ascending: false });
-  if (error) return [];
-  return data || [];
+  // client_company is read from the saved estimate JSON; if that select is rejected, fall back to the plain list.
+  let res = await query(listColumns + ', client_company:estimate_data->>clientCompany');
+  if (res.error) {
+    console.warn('loadEstimatesFromSupabase: select with client_company failed, retrying without it:', res.error.message || res.error);
+    res = await query(listColumns);
+  }
+  if (res.error) return [];
+  return res.data || [];
 }
 
 /* ── Load a single estimate by ID ────────────────────────── */
