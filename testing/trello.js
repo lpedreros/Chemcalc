@@ -1,9 +1,8 @@
 /* ============================================================
    trello.js — ChemCalc Estimator Trello Integration
    Handles: OAuth token flow, board/list picker (all Trello calls go through the `trello` Edge Function),
-            Trello card creation (with a link back to the saved estimate).
-            Also holds PDF generation (jsPDF) and Supabase Storage upload
-            helpers, which addToTrello() does not currently call
+            Trello card creation (with a link back to the saved estimate),
+            and the client-ready estimate PDF (jsPDF) that addToTrello() attaches to the new card
    ============================================================ */
 
 /* -- State --------------------------------------------------- */
@@ -476,12 +475,48 @@ async function addToTrello() {
       }
     }
 
+    // Attach the client-ready PDF (Summary, or Itemized when that is selected; never the Internal Copy).
+    // The card already exists, so a failure here is reported and never creates another card.
+    var attachError = '';
+    setStatus('Attaching estimate PDF\u2026');
+    try {
+      if (!card || !card.id) throw new Error('Trello did not return the new card');
+      var pdfStyle = (window.currentPrintStyle === 'itemized') ? 'itemized' : 'summary';
+      var pdfBlob = await _generateEstimatePDF(pdfStyle);
+      if (!pdfBlob) throw new Error('the PDF tool did not load');
+      var pdfBase64 = await _blobToBase64(pdfBlob);
+      if (pdfBase64.length > 2000000) throw new Error('the PDF is too large');
+      await _trelloCall({
+        action: 'attach',
+        idCard: card.id,
+        filename: estimateFileName(data, pdfStyle === 'itemized' ? 'Itemized' : ''),
+        pdfBase64: pdfBase64
+      });
+    } catch (e) {
+      attachError = (e && e.message) || 'unknown error';
+    }
+
     setStatus('');
-    alert('Card added to Trello: "' + _trelloListName + '" on "' + _trelloBoardName + '"');
+    var cardWhere = 'Card added to Trello: "' + _trelloListName + '" on "' + _trelloBoardName + '"';
+    if (attachError) {
+      alert(cardWhere + ', but the estimate PDF could not be attached (' + attachError + '). Print the estimate to PDF and attach it on the card by hand.');
+    } else {
+      alert(cardWhere + ', with the estimate PDF attached.');
+    }
   } catch (e) {
     setStatus('');
     alert('Failed to create Trello card: ' + e.message);
   }
+}
+
+/* -- Blob to base64, in chunks so a large PDF cannot overflow the call stack -- */
+async function _blobToBase64(blob) {
+  var bytes = new Uint8Array(await blob.arrayBuffer());
+  var parts = [];
+  for (var i = 0; i < bytes.length; i += 0x8000) {
+    parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
+  }
+  return btoa(parts.join(''));
 }
 
 /* -- Generate formatted PDF blob using jsPDF --------------- */
@@ -654,6 +689,16 @@ async function _generateEstimatePDF(printStyle) {
   pdf.text(d.boatName  || '-',  ML + cols3,   y);
   pdf.text(d.boatHIN   || '-',  ML + cols3*2, y);
   y += 14;
+  // Boat # (optional: none entered, no lines). Wrapped, so a long value stays inside the margins.
+  var boatNumber = String(d.boatNumber || '').trim();
+  if (boatNumber) {
+    pdf.setFontSize(7); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(136, 136, 136);
+    pdf.text('Boat #', ML, y);
+    y += 9;
+    pdf.setFontSize(9); pdf.setFont('helvetica', 'bold'); pdf.setTextColor(17, 17, 17);
+    drawParagraph(pdf.splitTextToSize(boatNumber, CW), 9);
+    y += 5;
+  }
 
   // -- TABLE HELPER ------------------------------------------
   function drawTable(headers, colWidths, rows, subtotalLabel, subtotalVal) {
@@ -716,37 +761,16 @@ async function _generateEstimatePDF(printStyle) {
       .map(function(r){
         var retail = r.cost * (1 + (r.markup || 0) / 100);
         var total  = retail * (r.qty || 1);
-        return [r.name, fmt(r.cost), r.markup + '%', fmt(retail), String(r.qty || 1), fmt(total)];
+        return [r.name, fmt(retail), String(r.qty || 1), fmt(total)];
       });
     var matSubtotal = d.materials.reduce(function(s, r){
       return s + (r.cost * (1 + (r.markup||0)/100) * (r.qty||1));
     }, 0);
     drawTable(
-      ['Item', 'Cost', 'Markup', 'Retail', 'Qty', 'Total'],
-      [180, 60, 55, 70, 40, 75],
+      ['Item', 'Retail', 'Qty', 'Total'],
+      [270, 90, 60, 120],
       matRows,
       'Materials Subtotal', fmt(matSubtotal)
-    );
-  }
-
-  // -- PAINT TABLE -------------------------------------------
-  if (isItemized && d.paint && d.paint.some(function(r){ return r.name; })) {
-    sectionTitle('Paint Materials');
-    var paintRows = d.paint
-      .filter(function(r){ return r.name; })
-      .map(function(r){
-        var retail = r.cost * (1 + (r.markup || 0) / 100);
-        var total  = retail * (r.qty || 1);
-        return [r.name, fmt(r.cost), r.markup + '%', fmt(retail), String(r.qty || 1), fmt(total)];
-      });
-    var paintSubtotal = d.paint.reduce(function(s, r){
-      return s + (r.cost * (1 + (r.markup||0)/100) * (r.qty||1));
-    }, 0);
-    drawTable(
-      ['Item', 'Cost', 'Markup', 'Retail', 'Qty', 'Total'],
-      [180, 60, 55, 70, 40, 75],
-      paintRows,
-      'Paint Subtotal', fmt(paintSubtotal)
     );
   }
 
@@ -827,13 +851,11 @@ async function _generateEstimatePDF(printStyle) {
 
   if (isItemized) {
     var matTotal  = (d.materials || []).reduce(function(s,r){ return s + r.cost*(1+(r.markup||0)/100)*(r.qty||1); }, 0);
-    var paintTotal = (d.paint || []).reduce(function(s,r){ return s + r.cost*(1+(r.markup||0)/100)*(r.qty||1); }, 0);
     var laborTotal = (d.tasks || []).reduce(function(s, task){
       var rate = hourlyRateOrDefault(d.hourlyRate);
       return s + (task.rows || []).reduce(function(ts, r){ return ts + (r.hours || 0) * rate; }, 0);
     }, 0);
     if (matTotal  > 0) summaryRow('Materials',      fmt(matTotal));
-    if (paintTotal > 0) summaryRow('Paint Materials', fmt(paintTotal));
     if (laborTotal > 0) summaryRow('Labor',           fmt(laborTotal));
     pdf.setLineWidth(0.5); pdf.setDrawColor('#bbbbbb');
     pdf.line(ML, y, ML + CW, y); y += 6;
@@ -890,26 +912,4 @@ async function _generateEstimatePDF(printStyle) {
   pdf.text('Generated by ChemCalc Marine Repair Estimator  |  chemcalc.co', ML + CW / 2 - 90, PH - 18);
 
   return pdf.output('blob');
-}
-
-/* -- Upload PDF blob to Supabase Storage ------------------- */
-async function _uploadPDFToSupabase(blob, printStyle) {
-  if (!blob) return null;
-  var user = (typeof getUser === 'function') ? getUser() : null;
-  if (!user) return null;
-
-  var data = (typeof collectEstimateData === 'function') ? collectEstimateData() : {};
-  var baseName = (data.estimateNumber || 'estimate').replace(/[^a-zA-Z0-9\-_]/g, '_');
-  var suffix = (printStyle === 'itemized') ? '_itemized' : '';
-  var fileName = baseName + suffix + '_' + Date.now() + '.pdf';
-  var path = user.id + '/' + fileName;
-
-  var result = await _sb.storage
-    .from('estimates')
-    .upload(path, blob, { contentType: 'application/pdf', upsert: true });
-
-  if (result.error) throw new Error(result.error.message);
-
-  var publicUrl = _sb.storage.from('estimates').getPublicUrl(path);
-  return publicUrl.data.publicUrl;
 }

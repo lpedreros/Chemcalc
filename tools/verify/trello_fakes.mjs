@@ -20,6 +20,7 @@ export function createWorld() {
     profiles: new Map(),       // uid -> row
     accounts: new Map(),       // "key|token" -> { boards: [{id,name,closed}], lists: { boardId: [{id,name}] } }
     cards: [],                 // cards created: { idList, name, desc }
+    attachments: [],           // attach uploads: { idCard, parts: [{name, value | filename,type,size,head}], isFormData, keyInUrl, tokenInUrl, contentTypeHeader }
     revoked: [],               // tokens revoked at Trello
     fail: {},                  // fault injection: trelloThrow, trelloStatus, restStatus, authThrow, revokeStatus
     log: [],
@@ -95,6 +96,17 @@ export function createWorld() {
         const form = Object.fromEntries(new URLSearchParams(init.body));
         w.cards.push(form);
         return json(200, { id: 'card' + w.cards.length, shortUrl: 'https://trello.com/c/x', ...form });
+      }
+      m = /^\/cards\/([^/]+)\/attachments$/.exec(path);
+      if (method === 'POST' && m) {
+        const parts = [];
+        if (init.body instanceof FormData) {
+          for (const [name, v] of init.body.entries()) {
+            parts.push(typeof v === 'string' ? { name, value: v } : { name, filename: v.name, type: v.type, size: v.size, head: Buffer.from(await v.slice(0, 5).arrayBuffer()).toString('latin1') });
+          }
+        }
+        w.attachments.push({ idCard: m[1], parts, isFormData: init.body instanceof FormData, keyInUrl: u.searchParams.has('key'), tokenInUrl: u.searchParams.has('token'), contentTypeHeader: headers['content-type'] ?? null });
+        return json(200, { id: 'att' + w.attachments.length, name: 'secret-trello-extra', url: 'https://trello.com/1/cards/x/attachments/y' });
       }
       m = /^\/tokens\/([^/]+)$/.exec(path);
       if (method === 'DELETE' && m) {

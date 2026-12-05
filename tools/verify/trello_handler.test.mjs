@@ -278,3 +278,124 @@ test('sb_secret_ style service keys (not JWTs) go in apikey only, never as a Bea
   assert.equal(r.headers.apikey, 'sb_secret_abc');
   assert.equal(r.headers.authorization, undefined);
 });
+
+/* ---------- attach ---------- */
+const PDF_B64 = Buffer.from('%PDF-1.3\n1 0 obj\n<<>>\nendobj\n%%EOF\n', 'latin1').toString('base64');
+const ATT = { action: 'attach', idCard: 'card0001', filename: 'Atlantic Marine - Spyder - DMG-1.pdf', pdfBase64: PDF_B64 };
+const attachCalls = () => upstream().filter((c) => /\/attachments/.test(c.url));
+
+test('attach: sends one multipart upload with a PDF "file" part, key and token in the URL only; answers exactly { attachment: { id } }', async () => {
+  const r = await call(ATT);
+  assert.equal(r.status, 200);
+  const text = await r.text();
+  assert.deepEqual(JSON.parse(text), { attachment: { id: 'att1' } });
+  noSecrets(text, 'response');
+  assert.ok(!text.includes('secret-trello-extra'), 'Trello raw response must not be passed through');
+  assert.equal(w.attachments.length, 1);
+  const a = w.attachments[0];
+  assert.equal(a.idCard, 'card0001');
+  assert.equal(a.isFormData, true);
+  assert.equal(a.keyInUrl && a.tokenInUrl, true);
+  assert.equal(a.contentTypeHeader, null, 'the handler must not set Content-Type itself');
+  const file = a.parts.find((p) => p.name === 'file');
+  assert.equal(file.filename, ATT.filename);
+  assert.equal(file.type, 'application/pdf');
+  assert.equal(file.head, '%PDF-');
+  assert.equal(a.parts.find((p) => p.name === 'name').value, ATT.filename);
+  assert.equal(a.parts.find((p) => p.name === 'mimeType').value, 'application/pdf');
+  assert.deepEqual(a.parts.map((p) => p.name).sort(), ['file', 'mimeType', 'name']);
+  const c = attachCalls()[0];
+  assert.equal(c.method, 'POST');
+  assert.ok(c.url.includes(`key=${KEY_A}`) && c.url.includes(`token=${TOK_A}`));
+  assert.ok(!(c.body instanceof FormData && [...c.body.values()].some((v) => typeof v === 'string' && (v.includes(KEY_A) || v.includes(TOK_A)))));
+});
+test('attach: a non-Pro caller gets the same refusal as the other actions, and nothing reaches Trello', async () => {
+  w.profiles.get(UID_A).tier = 'free';
+  const r = await call(ATT);
+  assert.equal(r.status, 403);
+  assert.equal((await r.json()).code, 'pro_required');
+  assert.equal(upstream().length, 0);
+});
+test('attach: not connected -> 409 not_connected and Trello is never called', async () => {
+  const row = w.profiles.get(UID_A); row.trello_api_key = null; row.trello_token = null;
+  const r = await call(ATT);
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).code, 'not_connected');
+  assert.equal(upstream().length, 0);
+});
+test('attach: bad card id, bad file name, bad base64, not a PDF, oversize -> 4xx and nothing reaches Trello', async () => {
+  const bigPdf = Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(1500000 - 4, 65)]).toString('base64');   // 1,500,001 bytes
+  const cases = {
+    'card id with path tricks': { ...ATT, idCard: '../x' },
+    'card id too short': { ...ATT, idCard: 'abc' },
+    'card id missing': { ...ATT, idCard: undefined },
+    'filename with a slash': { ...ATT, filename: 'a/b.pdf' },
+    'filename with a backslash': { ...ATT, filename: 'a\\b.pdf' },
+    'filename without .pdf': { ...ATT, filename: 'estimate' },
+    'filename .exe': { ...ATT, filename: 'estimate.exe' },
+    'filename over 120': { ...ATT, filename: 'a'.repeat(121) + '.pdf' },
+    'filename empty base': { ...ATT, filename: '.pdf' },
+    'not base64': { ...ATT, pdfBase64: 'not base64!!' },
+    'empty base64': { ...ATT, pdfBase64: '' },
+    'bytes do not start with %PDF-': { ...ATT, pdfBase64: Buffer.from('<html>hello world</html>').toString('base64') },
+    'too short to be a PDF': { ...ATT, pdfBase64: Buffer.from('%PDF').toString('base64') },
+    'over 1,500,000 decoded bytes': { ...ATT, pdfBase64: bigPdf },
+    'base64 field is not a string': { ...ATT, pdfBase64: 12345 },
+  };
+  for (const [label, body] of Object.entries(cases)) {
+    const r = await call(body);
+    assert.ok(r.status >= 400 && r.status < 500, `${label}: ${r.status}`);
+  }
+  assert.equal(attachCalls().length, 0);
+  assert.equal(upstream().length, 0);
+});
+test('attach: the body size limits (65,536 for every other action, 2,100,000 for attach)', async () => {
+  const padded = (n) => '{"action":"boards","x":"' + 'x'.repeat(n) + '"}';
+  assert.equal((await call(null, { raw: padded(70000) })).status, 413);
+  assert.equal((await call(null, { raw: '{"action":"card","desc":"' + 'x'.repeat(70000) + '"}' })).status, 413);
+  assert.equal((await call(null, { raw: 'x'.repeat(70000) })).status, 413);
+  const bigOk = Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(1400000, 66)]).toString('base64');   // ~1.87M base64 chars, 1.4M bytes
+  assert.ok(bigOk.length > 65536 && bigOk.length <= 2000000);
+  const r = await call({ ...ATT, pdfBase64: bigOk });
+  assert.equal(r.status, 200);
+  assert.equal(w.attachments[0].parts.find((p) => p.name === 'file').size, 1400005);
+  const tooBig = await call(null, { raw: '{"action":"attach","pdfBase64":"' + 'A'.repeat(2100000) + '"}' });
+  assert.equal(tooBig.status, 413);
+  assert.equal(w.attachments.length, 1);
+});
+test('attach: Trello 401, 404, 429 and a network failure map to their codes; no credential in the answer or the logs', async () => {
+  const expect = { 401: 'trello_unauthorized', 404: 'trello_not_found', 429: 'trello_rate_limited' };
+  for (const [status, code] of Object.entries(expect)) {
+    w.fail = { trelloStatus: Number(status) };
+    const r = await call(ATT);
+    const text = await r.text();
+    assert.equal(r.status, 502);
+    assert.equal(JSON.parse(text).code, code);
+    noSecrets(text, status);
+  }
+  w.fail = { trelloStatus: 500 };
+  assert.equal((await (await call(ATT)).json()).code, 'trello_error');
+  w.fail = { trelloThrow: true };
+  const r = await call(ATT);
+  const text = await r.text();
+  assert.equal((await JSON.parse(text)).code, 'trello_unreachable');
+  noSecrets(text, 'network failure');
+  noSecrets(logged.join('\n'), 'logs');
+});
+test('attach: each caller uploads with only that caller\'s own key and token', async () => {
+  const ra = await call(ATT, { token: 'tokA' });
+  const rb = await call({ ...ATT, idCard: 'card0002' }, { token: 'tokB' });
+  assert.equal(ra.status, 200); assert.equal(rb.status, 200);
+  const [ca, cb] = attachCalls();
+  assert.ok(ca.url.includes(KEY_A) && ca.url.includes(TOK_A) && !ca.url.includes(KEY_B) && !ca.url.includes(TOK_B));
+  assert.ok(cb.url.includes(KEY_B) && cb.url.includes(TOK_B) && !cb.url.includes(KEY_A) && !cb.url.includes(TOK_A));
+  w.profiles.get(UID_B).trello_api_key = null; w.profiles.get(UID_B).trello_token = null;
+  const rc = await call(ATT, { token: 'tokB' });
+  assert.equal(rc.status, 409);
+});
+test('attach: a credential sent in the body is ignored', async () => {
+  const r = await call({ ...ATT, key: KEY_B, token: TOK_B, apiKey: KEY_B });
+  assert.equal(r.status, 200);
+  const c = attachCalls()[0];
+  assert.ok(c.url.includes(KEY_A) && !c.url.includes(KEY_B));
+});

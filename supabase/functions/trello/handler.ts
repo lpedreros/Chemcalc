@@ -9,14 +9,15 @@
    called as PostgREST RPCs below), and this function makes the Trello calls on the user's behalf.
    The browser never receives them.
 
-   ONE FUNCTION, FIVE ACTIONS (POST, JSON body { action, ... }):
+   ONE FUNCTION, SIX ACTIONS (POST, JSON body { action, ... }):
      connect     { apiKey, token }      verify the pair against Trello, then store it for the caller
      boards      {}                     GET  /1/members/me/boards
      lists       { boardId }            GET  /1/boards/{id}/lists
      card        { idList, name, desc } POST /1/cards
+     attach      { idCard, filename, pdfBase64 }  POST /1/cards/{id}/attachments (multipart upload of one PDF)
      disconnect  {}                     delete the caller's Vault secrets, clear the four board/list columns, then revoke the token at Trello
 
-   PLAN: Trello is a Pro feature. After the identity check, connect / boards / lists / card also require the caller's profile to be
+   PLAN: Trello is a Pro feature. After the identity check, connect / boards / lists / card / attach also require the caller's profile to be
    Pro (tier 'pro' OR subscription_status 'active'); anything else is 403 pro_required, and a failed lookup is 403 pro_check_failed
    (fail closed). disconnect is never blocked, so a lapsed user can still remove the stored credentials.
 
@@ -47,8 +48,13 @@ export const ALLOWED_ORIGINS = ['https://chemcalc.co', 'https://testing.chemcalc
 
 const TRELLO_API = 'https://api.trello.com/1';
 const MAX_BODY_CHARS = 65536;
+const MAX_ATTACH_BODY_CHARS = 2100000;           // the attach action carries a base64 PDF
+const MAX_PDF_BASE64_CHARS = 2000000;
+const MAX_PDF_BYTES = 1500000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TRELLO_ID_RE = /^[A-Za-z0-9]{8,32}$/;      // board and list ids; also stops path tricks like "../"
+const PDF_FILENAME_RE = /^[A-Za-z0-9 ._()&,'+-]{1,120}\.pdf$/;
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const CREDENTIAL_RE = /^[A-Za-z0-9_-]{8,200}$/;  // Trello keys and tokens are plain alphanumerics
 
 class HttpError extends Error {
@@ -218,7 +224,7 @@ async function patchProfile(d: Deps, uid: string, columns: Record<string, string
 
 /* ---------- Trello ---------- */
 
-async function trelloCall(d: Deps, creds: Creds, method: string, path: string, query: Record<string, string>, form?: Record<string, string>): Promise<unknown> {
+async function trelloCall(d: Deps, creds: Creds, method: string, path: string, query: Record<string, string>, form?: Record<string, string>, multipart?: FormData): Promise<unknown> {
   const url = new URL(TRELLO_API + path);
   for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
   url.searchParams.set('key', creds.key);
@@ -228,9 +234,10 @@ async function trelloCall(d: Deps, creds: Creds, method: string, path: string, q
   try {
     res = await d.fetch(url.toString(), {
       method,
+      // a FormData body gets its Content-Type (with the multipart boundary) from fetch itself
       headers: form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {},
-      body: form ? new URLSearchParams(form).toString() : undefined,
-      signal: AbortSignal.timeout(10000),
+      body: multipart ?? (form ? new URLSearchParams(form).toString() : undefined),
+      signal: AbortSignal.timeout(multipart ? 20000 : 10000),
     });
   } catch (e) {
     console.error('trello: upstream request failed:', (e as Error).name, scrub((e as Error).message, secrets));
@@ -308,6 +315,35 @@ async function actionCard(d: Deps, uid: string, body: Record<string, unknown>): 
   return { card: { id: card.id } };
 }
 
+async function actionAttach(d: Deps, uid: string, body: Record<string, unknown>): Promise<unknown> {
+  const idCard = asText(body.idCard, 64) ?? '';
+  const filename = asText(body.filename, 200) ?? '';
+  const b64 = asText(body.pdfBase64, MAX_PDF_BASE64_CHARS) ?? '';
+  if (!TRELLO_ID_RE.test(idCard)) throw new HttpError(400, 'bad_request', 'The card to attach to was not recognized.');
+  if (!PDF_FILENAME_RE.test(filename)) throw new HttpError(400, 'bad_request', 'The PDF file name is not valid.');
+  if (!b64 || !BASE64_RE.test(b64)) throw new HttpError(400, 'bad_request', 'The PDF could not be read.');
+  let bytes: Uint8Array;
+  try {
+    const bin = atob(b64);
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  } catch {
+    throw new HttpError(400, 'bad_request', 'The PDF could not be read.');
+  }
+  if (bytes.length > MAX_PDF_BYTES) throw new HttpError(413, 'too_large', 'That PDF is too large to attach.');
+  if (bytes.length < 5 || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4]) !== '%PDF-') {
+    throw new HttpError(400, 'bad_request', 'That file is not a PDF.');
+  }
+  const creds = await requireCreds(d, uid);
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: 'application/pdf' }), filename);
+  form.append('name', filename);
+  form.append('mimeType', 'application/pdf');
+  const att = await trelloCall(d, creds, 'POST', `/cards/${idCard}/attachments`, {}, undefined, form) as { id?: unknown } | null;
+  if (!att || typeof att.id !== 'string') throw new HttpError(502, 'trello_error', 'Trello did not confirm the attachment.');
+  return { attachment: { id: att.id } };
+}
+
 async function actionDisconnect(d: Deps, uid: string): Promise<unknown> {
   // read first: after the clear below there is nothing left to revoke. A stored connection that cannot be decrypted
   // (db_error from the read) must still be disconnectable, otherwise the user is stuck: treat it as nothing to revoke.
@@ -349,16 +385,19 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     // Identity first: nothing below runs for a caller Supabase Auth does not vouch for.
     const uid = await verifiedUserId(req, d);
 
-    if (Number(req.headers.get('content-length') ?? 0) > MAX_BODY_CHARS) throw new HttpError(413, 'too_large', 'That request is too large.');
+    if (Number(req.headers.get('content-length') ?? 0) > MAX_ATTACH_BODY_CHARS) throw new HttpError(413, 'too_large', 'That request is too large.');
     const text = await req.text();
-    if (text.length > MAX_BODY_CHARS) throw new HttpError(413, 'too_large', 'That request is too large.');
+    if (text.length > MAX_ATTACH_BODY_CHARS) throw new HttpError(413, 'too_large', 'That request is too large.');
     let body: unknown;
-    try { body = JSON.parse(text); } catch { throw new HttpError(400, 'bad_request', 'Invalid request.'); }
+    try { body = JSON.parse(text); } catch { body = undefined; }
+    // Only attach may exceed the normal limit; anything else that long is refused, parseable or not.
+    const isAttach = !!body && typeof body === 'object' && !Array.isArray(body) && (body as Record<string, unknown>).action === 'attach';
+    if (text.length > MAX_BODY_CHARS && !isAttach) throw new HttpError(413, 'too_large', 'That request is too large.');
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'bad_request', 'Invalid request.');
     const b = body as Record<string, unknown>;
 
     // --- plan check (Pro) ---
-    if (b.action === 'connect' || b.action === 'boards' || b.action === 'lists' || b.action === 'card') await requirePro(d, uid);
+    if (b.action === 'connect' || b.action === 'boards' || b.action === 'lists' || b.action === 'card' || b.action === 'attach') await requirePro(d, uid);
     // --- end plan check ---
 
     let result: unknown;
@@ -367,6 +406,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
       case 'boards':     result = await actionBoards(d, uid); break;
       case 'lists':      result = await actionLists(d, uid, b); break;
       case 'card':       result = await actionCard(d, uid, b); break;
+      case 'attach':     result = await actionAttach(d, uid, b); break;
       case 'disconnect': result = await actionDisconnect(d, uid); break;
       default: throw new HttpError(400, 'bad_request', 'Unknown action.');
     }
