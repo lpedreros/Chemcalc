@@ -2508,11 +2508,12 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   }
   .sig-block-row {
     display: flex !important;
+    flex-direction: row !important; flex-wrap: nowrap !important;
     gap: 20pt !important;
     margin-top: 3pt !important;
     break-inside: avoid !important; page-break-inside: avoid !important;
   }
-  .sig-block { flex: 1 !important; }
+  .sig-block { flex: 1 !important; min-width: 0 !important; }
   .sig-block-short { flex: 0 0 100pt !important; }
   .sig-line {
     border-bottom: 1pt solid #333 !important;
@@ -2569,11 +2570,6 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   body.print-summary .repair-name-input { font-size: 9.5pt !important; font-weight: 700 !important; }
   body.print-summary #scopeCard { display: block !important; }
   body.print-summary #scopeCard .scope-snippet-row { display: none !important; }
-  body.print-summary .est-legal-card::after {
-    content: 'Estimate generated with ChemCalc Marine Repair Estimator - chemcalc.co';
-    display: block !important; font-size: 7pt !important; color: #aaa !important;
-    text-align: center; margin-top: 6pt; border-top: 0.5pt solid #eee; padding-top: 4pt;
-  }
 
   /* ============================================================
      SECTION 4 - PRINT ITEMIZED (body.print-itemized)
@@ -2607,7 +2603,8 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   /* ============================================================
      SECTION 5 - FREE USER (body.free-user)
      Mirrors Summary (section 3), keyed to the free-user body class. The
-     ChemCalc branding footer is the same one section 3 adds.
+     ChemCalc branding footer below is the only place it is added: Pro
+     estimates never print it.
   ============================================================ */
   body.free-user #materialsCard { display: none !important; }
   body.free-user .pro-feature-card { display: none !important; }
