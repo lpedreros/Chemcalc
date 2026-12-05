@@ -337,12 +337,14 @@
           <h3><span class="sr-only">Step 1 &mdash; </span>Get your Trello API Key</h3>
           <ol class="trello-setup-substeps">
             <li>Go to <a class="trello-setup-code" href="https://trello.com/power-ups/admin" target="_blank" rel="noopener">trello.com/power-ups/admin<svg class="trello-setup-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></li>
-            <li>Click <strong>New Power-Up</strong> in the top right corner</li>
-            <li>Fill in any name (e.g., "ChemCalc"), select your workspace, and click <strong>Create</strong></li>
-            <li>On the next screen, click <strong>API Key</strong> in the left sidebar</li>
-            <li>Your API Key will be displayed at the top of the page — copy it and keep this tab open</li>
+            <li>Click <strong>New</strong> in the top right corner. If your list already shows a ChemCalc app, open it and skip to the step that starts "In the left sidebar".</li>
+            <li>Choose the option that says your app does <strong>not</strong> use Power-Up capabilities. Enter a name (e.g., "ChemCalc"), select your own workspace, fill in your email, support email and author name, and click <strong>Create</strong></li>
+            <li>In the left sidebar, under <strong>Authorization</strong>, click <strong>Trello Auth</strong> (not OAuth 2.0 &mdash; ChemCalc does not use it)</li>
+            <li>Click <strong>Generate a new API Key</strong>. If a key is already shown, use it</li>
+            <li>Find <strong>Allowed Origins</strong> on the same page and add <strong>https://chemcalc.co</strong> to the list. Without it, the Trello window in Step 3 cannot send you back to ChemCalc</li>
+            <li>Copy the <strong>API Key</strong> (not the Secret) and keep this tab open</li>
           </ol>
-          <p class="trello-setup-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Your API Key is not a password, but treat it like one. Do not share it publicly.</p>
+          <p class="trello-setup-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Your API Key is not a password, but treat it like one. Do not share it publicly. Never paste the Secret anywhere; ChemCalc does not ask for it.</p>
         </div>
       </li>
 
@@ -421,6 +423,10 @@
           <tr>
             <td>Popup does not open</td>
             <td>Allow popups for chemcalc.co in your browser settings</td>
+          </tr>
+          <tr>
+            <td>The Trello window never closes, or Trello says "Invalid return_url"</td>
+            <td>Open your app at trello.com/power-ups/admin, click <strong>Trello Auth</strong>, and add <strong>https://chemcalc.co</strong> under <strong>Allowed Origins</strong>. Then press <strong>Authorize Trello</strong> again</td>
           </tr>
           <tr>
             <td>"Could not load boards" error</td>
