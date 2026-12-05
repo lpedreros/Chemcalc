@@ -1249,15 +1249,14 @@ function renderHistoryPreview(tier) {
     var list = document.getElementById('histPrevList');
     list.innerHTML = '';
     _histPreviewRows.forEach(function (est) {
-      var clientName = window.estimateClientName(est.client_company, est.customer_first, est.customer_last) || '\u2014';
-      var vessel = [est.boat_make, est.boat_model].filter(Boolean).join(' ');
+      var clientName = window.estimateHistoryLine(est.client_company, est.customer_first, est.customer_last, est.boat_make, est.boat_model) || '\u2014';
       var num = escHtml(est.estimate_number || '\u2014');
       var li = document.createElement('li');
       li.className = 'est-history-row';
       li.setAttribute('data-id', est.id);
       li.innerHTML =
         '<a href="estimate.html?draft=' + est.id + '" class="history-est-link history-est-link--sm est-history-ref" data-id="' + est.id + '">' + num + '</a>' +
-        '<span class="est-history-client" title="' + escHtml(clientName + (vessel ? ' \u2014 ' + vessel : '')) + '">' + escHtml(clientName) + '</span>' +
+        '<span class="est-history-client" title="' + escHtml(clientName) + '">' + escHtml(clientName) + '</span>' +
         '<span class="est-history-total">' + fmtCurrency(est.grand_total) + '</span>' +
         estimateStatusSelectHtml(est.id, est.status || 'draft', num, 'updatePreviewStatus');
       list.appendChild(li);
@@ -1304,6 +1303,7 @@ function loadDraft(data, estimateId) {
   document.getElementById('boatName').value = data.boatName || '';
   document.getElementById('boatYear').value = data.boatYear || '';
   document.getElementById('boatHIN').value = data.boatHIN || '';
+  document.getElementById('boatNumber').value = data.boatNumber || '';
   document.getElementById('scopeNotes').value = data.scopeNotes || '';
   syncPrintMirror(document.getElementById('scopeNotes'));
   var savedGlobalMarkup = parseFloat(data.materialsMarkup);
@@ -1408,6 +1408,7 @@ function collectEstimateData() {
     boatName: document.getElementById('boatName').value,
     boatYear: document.getElementById('boatYear').value,
     boatHIN: document.getElementById('boatHIN').value,
+    boatNumber: document.getElementById('boatNumber').value,
     scopeNotes: document.getElementById('scopeNotes').value,
     materialsMarkup: document.getElementById('materialsMarkup').value,
     grandTotal: grandTotalValue,
@@ -1423,18 +1424,12 @@ function collectEstimateData() {
 /* -- Export / Share -- */
 function exportPDF() {
   var pro = _checkPro();
-  // Build filename: [Client Name] - [Mode ]Estimate [EstNum] - [Date].pdf
-  var estNum     = (document.getElementById('estimateNumber') || {}).value || 'EST';
-  var companyName = ((document.getElementById('clientCompany') || {}).value || '').trim();
-  var firstName   = (document.getElementById('clientFirst')    || {}).value.trim();
-  var lastName    = (document.getElementById('clientLast')     || {}).value.trim();
-  var clientName  = companyName || (firstName + ' ' + lastName).trim() || 'Client';
-  var today      = new Date().toISOString().slice(0,10); // YYYY-MM-DD
-  var modePrefix = currentPrintStyle === 'internal' ? 'Internal '
-                 : currentPrintStyle === 'itemized'  ? 'Itemized '
+  // The print title is the saved PDF file name: Client - Boat Name - Make - Boat # - HIN - Estimate #
+  var modeSuffix = currentPrintStyle === 'internal' ? ' (Internal)'
+                 : currentPrintStyle === 'itemized'  ? ' (Itemized)'
                  : '';
   var prevTitle = document.title;
-  document.title = clientName + ' - ' + modePrefix + 'Estimate ' + estNum + ' - ' + today;
+  document.title = estimateTitle(collectEstimateData()) + modeSuffix;
 
   // The scope notes print exactly as typed (numbered lines stay numbered lines); what prints is the
   // mirror, so make sure it matches the textareas right now.
@@ -1503,6 +1498,7 @@ function newEstimate() {
     document.getElementById('boatName').value = '';
     document.getElementById('boatYear').value = '';
     document.getElementById('boatHIN').value = '';
+    document.getElementById('boatNumber').value = '';
     document.getElementById('scopeNotes').value = '';
     syncPrintMirror(document.getElementById('scopeNotes'));
     document.getElementById('materialsBody').innerHTML = '';

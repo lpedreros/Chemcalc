@@ -405,27 +405,36 @@ async function addToTrello() {
 
   // 2. Build card content
   var data = (typeof collectEstimateData === 'function') ? collectEstimateData() : {};
-  var clientName = ((data.clientFirst || '') + ' ' + (data.clientLast || '')).trim() || 'Unknown Client';
-  var vessel = [data.boatYear, data.boatMake, data.boatModel].filter(Boolean).join(' ') || 'Unknown Vessel';
-  var cardName = (data.estimateNumber || 'EST') + ' - ' + clientName + ' | ' + vessel;
+  var clientName = estimateClientName(data.clientCompany, data.clientFirst, data.clientLast);
+  var contactName = [data.clientFirst, data.clientLast].map(function (v) { return String(v || '').trim(); }).filter(Boolean).join(' ');
+  var vessel = [data.boatYear, data.boatMake, data.boatModel].filter(Boolean).join(' ');
+  var cardName = estimateTitle(data);
 
   var descLines = [
     '**Estimate:** ' + (data.estimateNumber || ''),
     '**Date:** ' + (data.estimateDate || ''),
     '**Valid Until:** ' + (data.estimateValidUntil || ''),
     '',
-    '**Client:** ' + clientName,
+    '**Client:** ' + clientName
+  ].concat(
+    (String(data.clientCompany || '').trim() && contactName) ? ['**Contact:** ' + contactName] : []
+  ).concat([
     '**Phone:** ' + (data.clientPhone || ''),
     '**Email:** ' + (data.clientEmail || ''),
     '',
-    '**Vessel:** ' + vessel,
+    '**Vessel:** ' + vessel
+  ]).concat(
+    String(data.boatName || '').trim() ? ['**Boat Name:** ' + String(data.boatName).trim()] : []
+  ).concat(
+    String(data.boatNumber || '').trim() ? ['**Boat #:** ' + String(data.boatNumber).trim()] : []
+  ).concat([
     '**HIN:** ' + (data.boatHIN || ''),
     '',
     '**Total:** ' + (typeof fmtCurrency === 'function' ? fmtCurrency(data.grandTotal) : '$' + (data.grandTotal || 0)),
     '',
     '**Scope of Work:**',
     data.scopeNotes || ''
-  ];
+  ]);
 
   // Add task summaries
   if (data.tasks && data.tasks.length) {

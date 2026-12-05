@@ -250,6 +250,41 @@ function estimateClientName(company, first, last) {
     .join(' ');
 }
 
+/* ── Estimate title and file name: Client - Boat Name - Make - Boat # - HIN - Estimate # ── */
+function estimateTitle(d) {
+  d = d || {};
+  var clean = function (v) { return String(v == null ? '' : v).trim(); };
+  return [
+    estimateClientName(d.clientCompany, d.clientFirst, d.clientLast),
+    clean(d.boatName),
+    clean(d.boatMake) || clean(d.boatModel),
+    clean(d.boatNumber),
+    clean(d.boatHIN),
+    clean(d.estimateNumber)
+  ].filter(Boolean).join(' - ') || 'Estimate';
+}
+
+function estimateFileName(d, suffix) {
+  var base = estimateTitle(d)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 ._()&,'+-]/g, ' ')
+    .replace(/ {2,}/g, ' ')
+    .replace(/^[ .]+|[ .]+$/g, '')
+    .slice(0, 100)
+    .replace(/^[ .]+|[ .]+$/g, '');
+  if (!base) base = 'Estimate';
+  var tag = String(suffix == null ? '' : suffix).trim();
+  return base + (tag ? ' (' + tag + ')' : '') + '.pdf';
+}
+
+/* ── History row: Client - Make Model ── */
+function estimateHistoryLine(company, first, last, make, model) {
+  var clean = function (v) { return String(v == null ? '' : v).trim(); };
+  var boat = [clean(make), clean(model)].filter(Boolean).join(' ');
+  return [estimateClientName(company, first, last), boat].filter(Boolean).join(' - ');
+}
+
 /* ── Load saved estimates from Supabase ──────────────────── */
 async function loadEstimatesFromSupabase() {
   if (!currentUser) return [];
