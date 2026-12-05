@@ -2,7 +2,8 @@
    trello.js — ChemCalc Estimator Trello Integration
    Handles: OAuth token flow, board/list picker (all Trello calls go through the `trello` Edge Function),
             Trello card creation (with a link back to the saved estimate),
-            and the client-ready estimate PDF (jsPDF) that addToTrello() attaches to the new card
+            and the client-ready estimate PDF that addToTrello() attaches to the new card (the page's own print layout,
+            drawn with html2canvas and cut into Letter pages with jsPDF)
    ============================================================ */
 
 /* -- State --------------------------------------------------- */
@@ -482,7 +483,7 @@ async function addToTrello() {
     try {
       if (!card || !card.id) throw new Error('Trello did not return the new card');
       var pdfStyle = (window.currentPrintStyle === 'itemized') ? 'itemized' : 'summary';
-      var pdfBlob = await _generateEstimatePDF(pdfStyle);
+      var pdfBlob = await _capturePrintPDF(pdfStyle);
       if (!pdfBlob) throw new Error('the PDF tool did not load');
       var pdfBase64 = await _blobToBase64(pdfBlob);
       if (pdfBase64.length > 2000000) throw new Error('the PDF is too large');
@@ -517,6 +518,338 @@ async function _blobToBase64(blob) {
     parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
   }
   return btoa(parts.join(''));
+}
+
+/* -- Estimate PDF built from the page's own print layout ----------------------------------------------------------
+   _capturePrintPDF draws a copy of the estimate page with the stylesheet's print rules switched on (the live page is
+   never touched), cuts the picture into US Letter pages at safe places, and returns the PDF as a Blob. The pure helpers
+   below it (_printCssAsScreen, _forbiddenWords, _chooseSafeBreaks, _printSizePlan, _printPdfTitle) hold the decisions
+   and are tested in node; the page work is in _capturePrintPDF. */
+
+var _PRINT_PX_W = 720;              // 7.5in, the Letter width less the 0.5in side margins, in CSS px
+var _PRINT_PAGE_PX_H = 969.6;       // 10.1in, the Letter height less the 0.45in top and bottom margins, in CSS px
+var _PRINT_TARGET_BYTES = 1200000;  // the capture tries to stay at or under this many bytes
+var _PRINT_FORBIDDEN_RE = /\b(cost|markup|profit|margin|wholesale|internal)\b/gi;
+
+/* Stylesheet text in which the print rules apply on screen: "@media print" becomes "@media all" and "@media screen" can
+   never match, so the cascade is the one the browser uses when printing. */
+function _printCssAsScreen(css) {
+  return String(css).replace(/@media\s+([^{};*]*)\{/gi, function (all, query) {
+    var queries = query.split(',').map(function (q) {
+      var t = q.trim();
+      if (/^(only\s+)?print\b/i.test(t)) return t.replace(/^(only\s+)?print\b/i, 'all');
+      if (/^(only\s+)?screen\b/i.test(t)) return 'not all';
+      return t;
+    });
+    return '@media ' + queries.join(', ') + ' {';
+  });
+}
+
+/* The whole words that must never appear on a customer PDF, each once, with a little of the text around it. */
+function _forbiddenWords(text) {
+  var seen = {}, found = [], m;
+  _PRINT_FORBIDDEN_RE.lastIndex = 0;
+  while ((m = _PRINT_FORBIDDEN_RE.exec(String(text))) !== null) {
+    var word = m[1].toLowerCase();
+    if (seen[word]) continue;
+    seen[word] = true;
+    found.push({ word: word, context: String(text).slice(Math.max(0, m.index - 20), m.index + m[0].length + 20).replace(/\s+/g, ' ').trim() });
+  }
+  return found;
+}
+
+/* Where each page starts and ends, in CSS px from the top of the page picture. avoid is a list of [top, bottom] spans that
+   must not be cut through (table rows, lines of text, blocks that print keeps together). A cut that would land inside a span
+   moves up to the top of that span. A span that starts on or before the top of the page cannot be avoided and is ignored. */
+function _chooseSafeBreaks(avoid, totalHeight, pageHeight) {
+  var pages = [], start = 0, eps = 0.5;
+  while (totalHeight - start > pageHeight + eps) {
+    var cut = start + pageHeight, moved = true;
+    while (moved) {
+      moved = false;
+      for (var i = 0; i < avoid.length; i++) {
+        var top = avoid[i][0], bottom = avoid[i][1];
+        if (top > start + eps && top + eps < cut && cut < bottom - eps) { cut = top; moved = true; }
+      }
+    }
+    pages.push([start, cut]);
+    start = cut;
+  }
+  pages.push([start, totalHeight]);
+  return pages;
+}
+
+/* Picture scale and JPEG quality to try, best first: quality steps down at each scale, then the scale steps down. */
+function _printSizePlan() {
+  var plan = [];
+  [2, 1.5, 1].forEach(function (scale) {
+    [0.85, 0.75, 0.65].forEach(function (quality) { plan.push({ scale: scale, quality: quality }); });
+  });
+  return plan;
+}
+
+/* The PDF's title: the same text the print uses as its file name, with " (Itemized)" for the Itemized layout. */
+function _printPdfTitle(data, printStyle) {
+  return estimateTitle(data) + (printStyle === 'itemized' ? ' (Itemized)' : '');
+}
+
+function _imageAsDataUrl(url) {
+  return fetch(url, { mode: 'cors' }).then(function (res) {
+    if (!res.ok) throw new Error('the logo could not be loaded');
+    return res.blob();
+  }).then(function (blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = function () { reject(new Error('the logo could not be read')); };
+      fr.readAsDataURL(blob);
+    });
+  });
+}
+
+function _waitForImages(doc) {
+  var waits = Array.prototype.map.call(doc.images, function (img) {
+    if (img.complete || !img.getAttribute('src')) return null;
+    return new Promise(function (resolve) {
+      img.addEventListener('load', resolve);
+      img.addEventListener('error', resolve);
+      setTimeout(resolve, 8000);
+    });
+  }).filter(Boolean);
+  return Promise.all(waits);
+}
+
+/* html2canvas builds ::before and ::after content from the live page's screen styles. The copy gets its own: the ones
+   html2canvas added are removed, and each pseudo-element that the copy's print styles give content becomes a real element. */
+function _materializePseudoElements(doc) {
+  var view = doc.defaultView, made = [];
+  Array.prototype.forEach.call(doc.querySelectorAll('html2canvaspseudoelement'), function (el) { el.parentNode.removeChild(el); });
+  Array.prototype.forEach.call(doc.querySelectorAll('.___html2canvas___pseudoelement_before, .___html2canvas___pseudoelement_after'), function (el) {
+    el.classList.remove('___html2canvas___pseudoelement_before', '___html2canvas___pseudoelement_after');
+  });
+  Array.prototype.forEach.call(doc.body.querySelectorAll('*'), function (el) {
+    ['before', 'after'].forEach(function (where) {
+      var cs = view.getComputedStyle(el, '::' + where), content = cs.content;
+      if (!content || content === 'none' || content === 'normal' || content.charAt(0) !== '"' || cs.display === 'none') return;
+      made.push({ el: el, where: where, content: content.slice(1, -1).replace(/\\(["\\])/g, '$1'), cs: cs });
+    });
+  });
+  made.forEach(function (m) {
+    var span = doc.createElement('span');
+    for (var i = 0; i < m.cs.length; i++) span.style.setProperty(m.cs[i], m.cs.getPropertyValue(m.cs[i]), m.cs.getPropertyPriority(m.cs[i]));
+    span.textContent = m.content;
+    m.el.setAttribute('data-pseudo-' + m.where, '');
+    if (m.where === 'before') m.el.insertBefore(span, m.el.firstChild); else m.el.appendChild(span);
+  });
+  var hide = doc.createElement('style');
+  hide.textContent = '[data-pseudo-before]::before, [data-pseudo-after]::after { content: none !important; }';
+  doc.head.appendChild(hide);
+}
+
+/* Each visible input, select and textarea in the copy becomes a div with the same box, font and text, so the picture
+   shows the whole value however the browser would have clipped the control. */
+function _flattenFormControls(doc) {
+  var view = doc.defaultView;
+  var copied = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'textTransform', 'textAlign', 'color', 'backgroundColor',
+    'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderRadius',
+    'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+    'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle',
+    'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor'];
+  var jobs = [];
+  Array.prototype.forEach.call(doc.querySelectorAll('input, textarea, select'), function (el) {
+    var type = (el.type || '').toLowerCase();
+    if (/^(hidden|checkbox|radio|button|submit|file|range|color)$/.test(type) || !el.getClientRects().length) return;
+    var text = el.value;
+    if (el.tagName === 'SELECT') text = el.selectedOptions[0] ? el.selectedOptions[0].text : '';
+    var day = type === 'date' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(text) : null;
+    if (day) text = day[2] + '/' + day[3] + '/' + day[1];
+    jobs.push({ el: el, rect: el.getBoundingClientRect(), cs: view.getComputedStyle(el), text: text, multiline: el.tagName === 'TEXTAREA' });
+  });
+  jobs.forEach(function (job) {
+    var box = doc.createElement('div'), st = box.style, cs = job.cs;
+    copied.forEach(function (prop) { st[prop] = cs[prop]; });
+    st.boxSizing = 'border-box';
+    st.width = job.rect.width + 'px';
+    st.height = job.rect.height + 'px';
+    st.flex = 'none';
+    st.overflow = 'hidden';
+    st.display = 'flex';
+    st.alignItems = job.multiline ? 'flex-start' : 'center';
+    st.justifyContent = cs.textAlign === 'right' || cs.textAlign === 'end' ? 'flex-end' : (cs.textAlign === 'center' ? 'center' : 'flex-start');
+    st.whiteSpace = job.multiline ? 'pre-wrap' : 'nowrap';
+    box.textContent = job.text;
+    job.el.parentNode.replaceChild(box, job.el);
+  });
+}
+
+/* Every span of the copy's height that a page cut must not pass through. */
+function _collectAvoidSpans(doc, pageHeight) {
+  var body = doc.body, view = doc.defaultView, base = body.getBoundingClientRect().top, spans = [];
+  function add(top, bottom) { if (bottom - top > 0.5) spans.push([top - base, bottom - base]); }
+  // An element that must stay with what follows it is kept with the bottom of the first line of the next element
+  function firstLineBottom(box) {
+    var walker = doc.createTreeWalker(box, 4 /* NodeFilter.SHOW_TEXT */, null), text;
+    while ((text = walker.nextNode())) {
+      if (!/\S/.test(text.nodeValue)) continue;
+      var line = doc.createRange();
+      line.selectNodeContents(text);
+      var rects = line.getClientRects();
+      if (rects.length) return rects[0].bottom;
+    }
+    return box.getBoundingClientRect().top + 1;
+  }
+  Array.prototype.forEach.call(body.querySelectorAll('*'), function (el) {
+    var cs = view.getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    var r = el.getBoundingClientRect();
+    var keepTogether = cs.breakInside === 'avoid' || cs.pageBreakInside === 'avoid';
+    if ((keepTogether || el.tagName === 'TR' || el.tagName === 'IMG') && r.height <= pageHeight) add(r.top, r.bottom);
+    if (cs.breakAfter === 'avoid' || cs.pageBreakAfter === 'avoid') {
+      var next = el.nextElementSibling;
+      while (next && !next.getClientRects().length) next = next.nextElementSibling;
+      if (next) add(r.top, Math.max(firstLineBottom(next), next.getBoundingClientRect().top + 1));
+    }
+  });
+  var walker = doc.createTreeWalker(body, 4 /* NodeFilter.SHOW_TEXT */, null);
+  var range = doc.createRange(), node;
+  while ((node = walker.nextNode())) {
+    if (!/\S/.test(node.nodeValue)) continue;
+    var parentStyle = view.getComputedStyle(node.parentNode);
+    if (parentStyle.display === 'none' || parentStyle.visibility === 'hidden') continue;
+    range.selectNodeContents(node);
+    Array.prototype.forEach.call(range.getClientRects(), function (r) { add(r.top, r.bottom); });
+  }
+  return spans;
+}
+
+async function _capturePrintPDF(printStyle) {
+  if (typeof window.html2canvas === 'undefined' || (typeof window.jspdf === 'undefined' && typeof window.jsPDF === 'undefined')) {
+    return null;
+  }
+  var jsPDF = window.jspdf ? window.jspdf.jsPDF : window.jsPDF;
+  var style = (printStyle === 'itemized') ? 'itemized' : 'summary';
+  var pro = (typeof window.isPro === 'function') ? window.isPro() : false;
+
+  // The print header and the scope text are filled in the page itself; the copy takes them from there
+  if (typeof populatePrintHeader === 'function') populatePrintHeader();
+  if (typeof syncAllPrintMirrors === 'function') syncAllPrintMirrors();
+  var title = _printPdfTitle(collectEstimateData(), style);
+
+  // The stylesheets, with their print rules switched on. A sheet that cannot be fetched fails the capture.
+  var sheetCss = [];
+  var sheets = Array.prototype.filter.call(document.querySelectorAll('link[rel~="stylesheet"], style'), function (el) { return el.tagName === 'STYLE' || el.href; });
+  for (var i = 0; i < sheets.length; i++) {
+    var el = sheets[i], css;
+    if (el.tagName === 'STYLE') {
+      css = el.textContent;
+    } else {
+      var res = await fetch(el.href, { mode: 'cors' });
+      if (!res.ok) throw new Error('the page styles could not be loaded');
+      css = await res.text();
+    }
+    sheetCss.push({ el: el, css: /@media\s+(only\s+)?(print|screen)\b/i.test(css) ? _printCssAsScreen(css) : null });
+  }
+
+  // The Pro logo as a data URL, so it can be drawn without a cross-origin image
+  var logoSrc = '';
+  var liveLogo = pro ? document.getElementById('printLogoImg') : null;
+  if (liveLogo && liveLogo.getAttribute('src')) {
+    try { logoSrc = /^data:/i.test(liveLogo.src) ? liveLogo.src : await _imageAsDataUrl(liveLogo.src); } catch (e) { logoSrc = ''; }
+  }
+
+  var layout = { width: _PRINT_PX_W, totalHeight: 0, avoid: [] };
+  function renderPage(scale) {
+    return window.html2canvas(document.body, {
+      scale: scale, backgroundColor: '#ffffff', useCORS: true, logging: false,
+      windowWidth: _PRINT_PX_W, windowHeight: Math.round(_PRINT_PAGE_PX_H), scrollX: 0, scrollY: 0, x: 0, y: 0,
+      ignoreElements: function (el) { return el.tagName === 'SCRIPT' || el.tagName === 'IFRAME'; },
+      onclone: async function (doc) {
+        // Same stylesheets, print rules on
+        var cloneSheets = Array.prototype.filter.call(doc.querySelectorAll('link[rel~="stylesheet"], style'), function (el) { return el.tagName === 'STYLE' || el.href; });
+        cloneSheets.forEach(function (el, n) {
+          var entry = sheetCss[n];
+          if (!entry || !entry.css) { if (el.tagName === 'LINK') el.removeAttribute('media'); return; }
+          var st = doc.createElement('style');
+          st.textContent = entry.css;
+          el.parentNode.replaceChild(st, el);
+        });
+        // The chosen layout: Summary or Itemized, never the Internal Copy
+        var cls = doc.body.classList;
+        ['print-summary', 'print-itemized', 'print-internal', 'fmt-summary', 'fmt-itemized', 'fmt-internal', 'pro-user', 'free-user'].forEach(function (c) { cls.remove(c); });
+        cls.add('print-' + style, 'fmt-' + style, 'customer-view', pro ? 'pro-user' : 'free-user');
+        var internal = doc.getElementById('internalSummary');
+        if (internal) internal.classList.add('d-none');
+        var logo = doc.getElementById('printLogoImg');
+        if (logo) { if (logoSrc) logo.setAttribute('src', logoSrc); else logo.removeAttribute('src'); }
+        _materializePseudoElements(doc);
+        await _waitForImages(doc);
+        if (doc.fonts && doc.fonts.ready) await doc.fonts.ready;
+
+        // Nothing about cost, markup or profit may be on the page that is about to be drawn
+        var shown = function (el) { return el.getClientRects().length > 0; };
+        var leaks = Array.prototype.filter.call(doc.querySelectorAll('.col-cost, .col-markup, #internalSummary, .internal-summary, .markup-control'), shown);
+        if (leaks.length) throw new Error('the cost columns would be on the PDF');
+        var values = Array.prototype.filter.call(doc.querySelectorAll('input, textarea, select'), function (el) {
+          return shown(el) && !/^(hidden|checkbox|radio|button|submit)$/i.test(el.type || '');
+        }).map(function (el) { return el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].text : '') : el.value; });
+        // The standard Terms paragraph says "billed at cost", so it is left out of the text check. A business's own terms are checked.
+        var terms = doc.getElementById('legalText');
+        var standardTerms = terms && !terms.classList.contains('legal-text--custom') ? terms : null;
+        var termsDisplay = standardTerms ? standardTerms.style.display : '';
+        if (standardTerms) standardTerms.style.display = 'none';
+        var pageText = doc.body.innerText;
+        if (standardTerms) standardTerms.style.display = termsDisplay;
+        var bad = _forbiddenWords(pageText + '\n' + values.join('\n'));
+        if (bad.length) throw new Error('the word "' + bad[0].word + '" is on the page ("' + bad[0].context + '")');
+
+        // Form controls become plain text boxes of the same size, so the picture shows every value whole
+        _flattenFormControls(doc);
+
+        layout.width = Math.max(_PRINT_PX_W, Math.ceil(Math.max(doc.documentElement.scrollWidth, doc.body.scrollWidth)));
+        layout.totalHeight = doc.body.getBoundingClientRect().height;
+        layout.avoid = _collectAvoidSpans(doc, _PRINT_PAGE_PX_H * layout.width / _PRINT_PX_W);
+      }
+    });
+  }
+
+  var canvas;
+  try {
+    canvas = await renderPage(2);
+    // A tall estimate can exceed what a browser canvas holds; draw it again smaller
+    var fit = Math.min(2, Math.sqrt(16000000 / (layout.width * layout.totalHeight)), 16000 / layout.totalHeight);
+    if (fit < 1.99) canvas = await renderPage(fit);
+  } finally {
+    // html2canvas leaves its hidden copy of the page behind when a capture fails
+    Array.prototype.forEach.call(document.querySelectorAll('.html2canvas-container'), function (el) { el.remove(); });
+  }
+  if (!canvas || !canvas.width || !canvas.height) throw new Error('the page could not be drawn');
+  // Content wider than the page is shrunk to the page width, as the browser does when printing
+  var shrink = _PRINT_PX_W / layout.width;
+  var drawn = canvas.width / layout.width;
+  var pages = _chooseSafeBreaks(layout.avoid, layout.totalHeight, _PRINT_PAGE_PX_H / shrink);
+
+  // Smaller pictures until the PDF fits
+  var plan = _printSizePlan();
+  for (var p = 0; p < plan.length; p++) {
+    var factor = Math.min(plan[p].scale * shrink, drawn);   // picture px per page px
+    var pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter', compress: true });
+    pdf.setProperties({ title: title });
+    pages.forEach(function (pg, n) {
+      var piece = document.createElement('canvas');
+      piece.width = Math.round(layout.width * factor);
+      piece.height = Math.max(1, Math.round((pg[1] - pg[0]) * factor));
+      var ctx = piece.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, piece.width, piece.height);
+      var srcTop = Math.round(pg[0] * drawn);
+      ctx.drawImage(canvas, 0, srcTop, canvas.width, Math.max(1, Math.round(pg[1] * drawn) - srcTop), 0, 0, piece.width, piece.height);
+      if (n > 0) pdf.addPage('letter', 'portrait');
+      pdf.addImage(piece.toDataURL('image/jpeg', plan[p].quality), 'JPEG', 36, 32.4, 540, (pg[1] - pg[0]) * shrink * 0.75);
+    });
+    var blob = pdf.output('blob');
+    if (blob.size <= _PRINT_TARGET_BYTES) return blob;
+  }
+  throw new Error('the PDF is too large');
 }
 
 /* -- Generate formatted PDF blob using jsPDF --------------- */
