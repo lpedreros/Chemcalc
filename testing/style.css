@@ -2103,7 +2103,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
      Do not add mode-specific rules here.
   ============================================================ */
 
-  @page { margin: 0.45in .5in; size: letter portrait; }
+  @page { margin: 0.5in; size: letter portrait; }
 
   *, *::before, *::after { box-sizing: border-box !important; }
 
@@ -2112,6 +2112,11 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
     margin: 0 !important; padding: 0 !important;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif !important;
     font-size: 9.5pt !important; line-height: 1.35 !important;
+  }
+  /* The estimate prints in the Arial family only (Liberation Sans / Arimo where Arial is not installed). The label has
+     its own font stack outside the print rules, so it is named here too. */
+  body.est-page, body.est-page .est-label {
+    font-family: Arial, 'Liberation Sans', Arimo, sans-serif !important;
   }
 
   /* Override live-site global link styles */
@@ -2171,7 +2176,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   }
   .print-brand-name {
     font-size: 16pt !important;
-    font-weight: 800 !important;
+    font-weight: 700 !important;
     color: #111 !important;
     letter-spacing: -0.02em;
   }
@@ -2191,10 +2196,21 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   }
   .print-doc-title {
     font-size: 18pt !important;
-    font-weight: 900 !important;
+    font-weight: 700 !important;
     color: #111 !important;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+  /* INTERNAL COPY line under the title: shown on the Internal Copy print only */
+  .print-internal-label { display: none !important; }
+  body.print-internal .print-internal-label {
+    display: block !important;
+    font-size: 9pt !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #111 !important;
+    text-align: center;
   }
   /* Estimate name — shown below REPAIR ESTIMATE title when filled in */
   .print-est-name {
@@ -2410,7 +2426,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   .summary-divider { border-top: 1pt solid #bbb !important; margin: 3pt 0 !important; }
   .summary-grand {
     font-size: 12pt !important;
-    font-weight: 800 !important;
+    font-weight: 700 !important;
     padding-top: 3pt !important;
   }
   .summary-grand span:last-child { color: #111 !important; font-size: 13pt !important; }
@@ -2426,7 +2442,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   .est-container .est-label { font-weight: 500 !important; }
   .est-container .est-input { font-family: inherit !important; border-radius: 6px !important; }
   .req-star { color: #e05252 !important; }
-  .drag-handle-card { color: #666 !important; }
+  .drag-handle-card, .drag-handle { display: none !important; }
   .subtotal-row td, .repair-subtotal-row td { background: #1c1c1e !important; }
   .est-summary-card { color: inherit !important; }
   .summary-row { color: #ddd !important; }
@@ -2617,6 +2633,64 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   #scopeCard .pro-badge { display: none !important; }
   #scopeCard.pro-locked-card { opacity: 1 !important; pointer-events: auto !important; filter: none !important; }
   #scopeCard.pro-locked-card::after { display: none !important; }
+
+  /* ============================================================
+     SECTION 7 - ESTIMATE PAGE LAYOUT (body.est-page)
+     Client and Vessel column widths, the materials table, and the
+     flowing Scope of Work. Scoped to the estimate page so the
+     calculators' printing is unchanged.
+  ============================================================ */
+
+  /* -- Client rows 2 and 3: the first column (First Name, Phone) is 0.5 in narrower than half -- */
+  body.est-page #clientInfoCard .est-col-start { flex: 0 0 calc(50% - 5pt - 0.5in) !important; }
+
+  /* -- Vessel row: six columns on one no-wrap line (five 10pt gaps); HIN takes what is left -- */
+  body.est-page #vesselInfoCard .vessel-col { flex: 0 0 calc((100% - 50pt) / 6) !important; }
+  body.est-page #vesselInfoCard .vessel-make,
+  body.est-page #vesselInfoCard .vessel-model  { flex: 0 0 calc((100% - 50pt) / 6 - 0.1875in) !important; }
+  body.est-page #vesselInfoCard .vessel-name   { flex: 0 0 calc((100% - 50pt) / 6 + 0.75in) !important; }
+  body.est-page #vesselInfoCard .vessel-number { flex: 0 0 calc((100% - 50pt) / 6 - 0.375in) !important; }
+  body.est-page #vesselInfoCard .vessel-year   { flex: 0 0 calc((100% - 50pt) / 6 - 0.5in) !important; }
+  body.est-page #vesselInfoCard .vessel-hin    { flex: 1 1 0 !important; }
+
+  /* -- Materials table: full width, fixed column grid; the Item column takes what the others leave -- */
+  body.est-page #materialsTable { table-layout: fixed !important; width: 100% !important; }
+  body.est-page #materialsTable th.col-qty,    body.est-page #materialsTable td.col-qty    { width: 0.55in !important; }
+  body.est-page #materialsTable th.col-total,  body.est-page #materialsTable td.col-total  { width: 0.9in !important; }
+  body.est-page.print-internal #materialsTable th.col-cost,   body.est-page.print-internal #materialsTable td.col-cost   { width: 0.75in !important; }
+  body.est-page.print-internal #materialsTable th.col-markup, body.est-page.print-internal #materialsTable td.col-markup { width: 0.55in !important; }
+  body.est-page.print-internal #materialsTable th.col-retail, body.est-page.print-internal #materialsTable td.col-retail { width: 0.8in !important; }
+  /* Itemized: the three contractor-only columns stay in the table grid at zero width (not display:none), so the
+     subtotal row, which spans five columns, still ends in the Line Total column. */
+  body.est-page.print-itemized #materialsTable .col-cost,
+  body.est-page.print-itemized #materialsTable .col-markup,
+  body.est-page.print-itemized #materialsTable .col-retail {
+    display: table-cell !important;
+    width: 0 !important; min-width: 0 !important; max-width: 0 !important;
+    padding: 0 !important; border: 0 !important;
+    font-size: 0 !important; line-height: 0 !important;
+    overflow: hidden !important;
+  }
+  body.est-page.print-itemized #materialsTable .col-cost > *,
+  body.est-page.print-itemized #materialsTable .col-markup > *,
+  body.est-page.print-itemized #materialsTable .col-retail > * { display: none !important; }
+  body.est-page #materialsTable td input { width: 100% !important; min-width: 0 !important; }
+  body.est-page #materialsTable .col-total, body.est-page #materialsTable .col-retail { text-align: right !important; }
+  /* An item name can be longer than its column: it prints through a mirror that wraps, never cuts */
+  body.est-page #materialsTable .item-name-input { display: none !important; }
+  body.est-page #materialsTable .item-name-print {
+    display: block !important;
+    font-size: 8.5pt; color: #111; line-height: 1.3;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  body.est-page #materialsTable tbody tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+
+  /* -- Scope of Work flows across pages instead of jumping whole to the next one -- */
+  body.est-page #scopeCard {
+    break-inside: auto !important; page-break-inside: auto !important;
+  }
+  body.est-page #scopeCard .est-card-title { break-after: avoid !important; page-break-after: avoid !important; }
+  body.est-page #scopeCard .print-mirror { orphans: 3; widows: 3; }
 }
 
 /* -- Responsive -- */

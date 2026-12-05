@@ -137,7 +137,7 @@
 <script src="/global-auth.js"></script>
 <!-- #EndLibraryItem -->
 </head>
-<body class="mp-canvas">
+<body class="mp-canvas est-page">
 
 <!-- ===== PRINT HEADER (only visible when printing) ===== -->
 <div class="print-header-block d-none">
@@ -152,6 +152,7 @@
   <!-- Center: estimate title + number -->
   <div class="print-header-center">
     <div class="print-doc-title">REPAIR ESTIMATE</div>
+    <div class="print-internal-label">INTERNAL COPY</div>
     <div id="printEstNameBlock" class="print-est-name"></div>
     <div class="print-doc-meta">
       <span id="printEstNum"></span>
@@ -376,7 +377,7 @@
       </div>
     </div>
     <div class="row g-3 mt-0">
-      <div class="col-md-6">
+      <div class="col-md-6 est-col-start">
         <label class="est-label">First Name</label>
         <input type="text" id="clientFirst" class="est-input" placeholder="First name" />
       </div>
@@ -387,7 +388,7 @@
     </div>
     <!-- Phone and Email in their own row: the print rule makes each row one no-wrap flex line, so four col-md-6 fields in one row each got a quarter of the width and a long email was cut off -->
     <div class="row g-3 mt-0">
-      <div class="col-md-6">
+      <div class="col-md-6 est-col-start">
         <label class="est-label">Phone <span class="req-star">*</span></label>
         <input type="tel" id="clientPhone" class="est-input" placeholder="(555) 555-5555" oninput="fmtPhone(this)" maxlength="14" />
       </div>
@@ -409,27 +410,27 @@
       Document the boat being worked on. Make, model, and year help identify the vessel on the estimate. The HIN (Hull ID Number) is optional but useful for insurance, warranty records, sourcing parts, and matching gelcoat or paint.
     </div>
     <div class="row g-3">
-      <div class="col-md-6">
+      <div class="col-md-6 vessel-col vessel-make">
         <label class="est-label">Boat Make <span class="req-star">*</span></label>
         <input type="text" id="boatMake" class="est-input" placeholder="e.g. Sea Ray" />
       </div>
-      <div class="col-md-6">
+      <div class="col-md-6 vessel-col vessel-model">
         <label class="est-label">Boat Model <span class="req-star">*</span></label>
         <input type="text" id="boatModel" class="est-input" placeholder="e.g. Sundancer 320" />
       </div>
-      <div class="col-md-3">
+      <div class="col-md-3 vessel-col vessel-name">
         <label class="est-label">Boat Name</label>
         <input type="text" id="boatName" class="est-input" placeholder="Optional" />
       </div>
-      <div class="col-md-3">
+      <div class="col-md-3 vessel-col vessel-number">
         <label class="est-label">Boat #</label>
         <input type="text" id="boatNumber" class="est-input" placeholder="e.g. SY061" />
       </div>
-      <div class="col-md-3">
+      <div class="col-md-3 vessel-col vessel-year">
         <label class="est-label">Year</label>
         <input type="text" id="boatYear" class="est-input" placeholder="e.g. 2019" />
       </div>
-      <div class="col-md-3">
+      <div class="col-md-3 vessel-col vessel-hin">
         <label class="est-label">HIN (Hull ID)</label>
         <input type="text" id="boatHIN" class="est-input" placeholder="e.g. ABC12345D101" />
       </div>

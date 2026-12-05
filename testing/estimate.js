@@ -610,7 +610,7 @@ function addRow(bodyId, markupId, subtotalId, sumId, prefill, restoreRowMarkup) 
 
   tr.innerHTML =
     '<td class="col-drag d-print-none"><span class="drag-handle">&#9776;</span></td>' +
-    '<td><input type="text" class="item-name-input" value="' + escHtml(item.name) + '" oninput="recalcRow(this)" placeholder="Item name" /></td>' +
+    '<td><input type="text" class="item-name-input" value="' + escHtml(item.name) + '" oninput="recalcRow(this)" placeholder="Item name" /><span class="print-mirror item-name-print">' + escHtml(item.name) + '</span></td>' +
     '<td class="col-cost"><input type="number" class="cost-input" value="' + (item.cost || '') + '" min="0" step="0.01" oninput="recalcRow(this)" placeholder="0.00" /></td>' +
     '<td class="col-markup"><input type="number" class="markup-row-input" value="' + markupPct + '" min="0" max="500" step="1" oninput="recalcRow(this)" /></td>' +
     '<td class="col-retail"><span class="retail-display">' + fmtCurrency(retailPrice) + '</span></td>' +
@@ -1063,7 +1063,7 @@ function syncAllPrintMirrors() {
   document.querySelectorAll('.print-mirror').forEach(function (m) { syncPrintMirror(m.previousElementSibling); });
 }
 document.addEventListener('input', function (e) {
-  if (e.target.matches && e.target.matches('#scopeNotes, .repair-scope-textarea')) syncPrintMirror(e.target);
+  if (e.target.matches && e.target.matches('#scopeNotes, .repair-scope-textarea, .item-name-input')) syncPrintMirror(e.target);
 });
 // A reload or back navigation can restore a textarea's text without firing input
 window.addEventListener('pageshow', syncAllPrintMirrors);
