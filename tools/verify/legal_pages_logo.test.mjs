@@ -1,0 +1,70 @@
+// The privacy and terms pages after Logo Import Part B: the approved wording is present exactly once, the effective dates are byte-identical to the
+// commit before the wording was added, and nothing else on either page changed.   node --test tools/verify/legal_pages_logo.test.mjs
+// The base is the PARENT of the commit that introduced the wording (found with git log -S); before that commit exists it is HEAD.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const lf = (s) => s.split('\r\n').join('\n');
+const page = (f) => lf(readFileSync(ROOT + 'testing/' + f, 'utf8'));
+const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+function base(file, marker) {
+  const introduced = git('log', '--format=%H', '-S' + marker, '--', 'testing/' + file).trim().split('\n').filter(Boolean).pop();
+  const rev = introduced ? introduced + '^' : 'HEAD';
+  return lf(git('show', rev + ':testing/' + file));
+}
+
+const LI_INFO = '<li><strong>Business Info (Pro, optional):</strong> the business name, tagline, phone, email, website, address, estimate prefix, logo address and custom terms you enter are stored in your account so they can appear on your estimates.</li>';
+const LI_LOGO = '<li><strong>Business Logo (Pro, optional):</strong> If you add a Logo URL in Business Info, ChemCalc downloads the image from the address you give and keeps a copy in its own storage so it can print on your estimates and PDFs. The copy can be viewed by anyone who has its exact web address, the same as a logo on a public website. Clearing the Logo URL deletes the copy, and saving a new Logo URL that copies successfully replaces it; turning off sharing at Google Drive or Dropbox does not delete it. We keep a short log of these downloads for 90 days to apply a daily limit: when it was made, for which account and whether it worked. The log never contains the address or the image.</li>';
+const SECTION = [
+  '      <section class="mp-prose-section">',
+  '        <h2>Logos and Business Content (Pro)</h2>',
+  '        <p>If you add a logo or other business content to your ChemCalc account, you confirm that you own it or have permission to use it on your estimates and PDFs, and that it does not infringe anyone else\'s rights. ChemCalc keeps a copy of your logo image so it can display it, as described in the <a href="/privacy.html">Privacy Policy</a>.</p>',
+  '      </section>',
+];
+const count = (s, needle) => s.split(needle).length - 1;
+const effective = (s) => s.split('\n').filter((l) => l.includes('Effective date'));
+const hrefs = (s) => [...s.matchAll(/href="([^"]*)"/g)].map((m) => m[1]).sort();
+
+test('privacy.html: the two list items exist exactly once, after the Estimate PDF item; the Supabase line says file storage', () => {
+  const p = page('privacy.html');
+  assert.equal(count(p, LI_INFO), 1); assert.equal(count(p, LI_LOGO), 1);
+  const lines = p.split('\n'); const idx = (needle) => lines.findIndex((l) => l.includes(needle));
+  const pdf = idx('<strong>Estimate PDF for Trello (Pro, optional):</strong>');
+  assert.equal(lines[pdf + 1].trim(), LI_INFO); assert.equal(lines[pdf + 2].trim(), LI_LOGO);
+  assert.equal(count(p, 'Supabase, which hosts our database, file storage and sign-in'), 1);
+  assert.equal(count(p, 'Supabase, which hosts our database and sign-in'), 0);
+  assert.ok(lines[pdf + 1].startsWith('          <li>') && lines[pdf + 2].startsWith('          <li>'), 'same indentation as its neighbours');
+});
+test('terms.html: the new section exists exactly once, right before Limitation of Liability', () => {
+  const t = page('terms.html'); const block = SECTION.join('\n') + '\n';
+  assert.equal(count(t, block), 1); assert.equal(count(t, 'Logos and Business Content (Pro)'), 1);
+  assert.ok(t.includes(block + '      <section class="mp-prose-section">\n        <h2>Limitation of Liability</h2>'));
+});
+test('the effective dates are byte-identical to the base', () => {
+  for (const [f, marker] of [['privacy.html', 'Business Logo (Pro, optional)'], ['terms.html', 'Logos and Business Content (Pro)']]) {
+    const now = effective(page(f)), was = effective(base(f, marker));
+    assert.equal(now.length, 1); assert.deepEqual(now, was, f);
+    assert.ok(now[0].includes('<p class="mp-hero-tagline">Effective date:'));
+  }
+});
+test('privacy.html differs from the base only by the two list items and the one Supabase phrase', () => {
+  const was = base('privacy.html', 'Business Logo (Pro, optional)').split('\n');
+  let now = page('privacy.html').split('\n').filter((l) => l.trim() !== LI_INFO && l.trim() !== LI_LOGO);
+  now = now.map((l) => l.split('Supabase, which hosts our database, file storage and sign-in').join('Supabase, which hosts our database and sign-in'));
+  assert.deepEqual(now, was);
+});
+test('terms.html differs from the base only by the one new section', () => {
+  const was = base('terms.html', 'Logos and Business Content (Pro)');
+  const now = page('terms.html').split(SECTION.join('\n') + '\n').join('');
+  assert.equal(now, was);
+});
+test('both pages keep all their links (terms gains the one link to the privacy page)', () => {
+  const p0 = hrefs(base('privacy.html', 'Business Logo (Pro, optional)')), p1 = hrefs(page('privacy.html'));
+  assert.deepEqual(p1, p0); assert.ok(p1.length > 3 && p1.some((h) => /terms\.html/.test(h)), 'navigation links present');
+  const t0 = hrefs(base('terms.html', 'Logos and Business Content (Pro)')), t1 = hrefs(page('terms.html'));
+  assert.deepEqual(t1, [...t0, '/privacy.html'].sort()); assert.ok(t1.some((h) => /privacy\.html/.test(h)));
+});
