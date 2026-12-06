@@ -409,6 +409,8 @@ async function addToTrello() {
   }
 }
 
+var _logoCatchUpTried = {};   // addresses already tried on this page load (memory only, no browser storage)
+
 async function _addToTrelloRun() {
   if (!_trelloConnected) {
     alert('Please set up your Trello connection in My Business Info first.');
@@ -496,6 +498,24 @@ async function _addToTrelloRun() {
   descLines.push('[View Estimate on ChemCalc](' + estimateLink + ')');
 
   var desc = descLines.join('\n');
+
+  // 3b. A logo saved before the copy existed is copied now, once per address per page load (kept in memory only: a failure is not retried
+  //     until the page is reloaded). The answer is ignored: a failure changes nothing, the logo-omitted sentence still applies.
+  //     logoImportCopy redraws the page header, so the live #printLogoImg holds the copy's address before the snapshot clones the page.
+  if (typeof logoCopyNeeded === 'function' && typeof logoImportCopy === 'function') {
+    try {
+      var logoProfile = (typeof getProfile === 'function') ? getProfile() : null;
+      var logoNeed = logoCopyNeeded(logoProfile, Date.now());
+      var logoKey = String((logoProfile && logoProfile.biz_logo_url) || '');
+      if ((logoNeed === 'make' || logoNeed === 'clear') && !_logoCatchUpTried[logoKey]) {
+        _logoCatchUpTried[logoKey] = true;   // marked BEFORE the call
+        setStatus('Preparing your logo…');
+        await logoImportCopy(15000);
+      }
+    } catch (e) {
+      console.warn('Logo copy before the PDF failed:', e);
+    }
+  }
 
   // 4. The PDF, made on the server from a clean copy of the page. Whatever goes wrong, the user decides about the card.
   var pdfBase64 = '', logoNote = '', pdfFailure = '';
@@ -966,6 +986,40 @@ function _snapBytesToBase64(bytes) {
   return btoa(parts.join(''));
 }
 
+/* A logo whose data address is over the server's cap (_SNAP_MAX_DATA_URI) is drawn smaller: longest side 900, then 600, then 400 pixels (never enlarged).
+   PNG stays PNG (keeps transparency); GIF, JPEG and WebP become JPEG at quality 0.85 on a WHITE background. The bytes are already in hand,
+   so the canvas is never tainted. Resolves { src } or { omit }. Never rejects. The server still re-checks every embedded image. */
+var _SNAP_SHRINK_SIDES = [900, 600, 400];
+var _SNAP_SHRINK_JPEG_QUALITY = 0.85;
+async function _snapShrink(bytes, kind) {
+  var bmp = null;
+  try {
+    bmp = await createImageBitmap(new Blob([bytes], { type: 'image/' + kind }));
+    var keepPng = kind === 'png';
+    for (var i = 0; i < _SNAP_SHRINK_SIDES.length; i++) {
+      var scale = Math.min(1, _SNAP_SHRINK_SIDES[i] / Math.max(bmp.width, bmp.height));
+      var w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
+      var canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      var cx = canvas.getContext('2d');
+      if (!keepPng) { cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h); }   // transparent areas must not turn black in a JPEG
+      cx.drawImage(bmp, 0, 0, w, h);
+      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, keepPng ? 'image/png' : 'image/jpeg', _SNAP_SHRINK_JPEG_QUALITY); });
+      if (!blob) continue;
+      var out = new Uint8Array(await blob.arrayBuffer());
+      var outKind = _snapLogoKind(out);
+      if (!outKind) continue;
+      var uri = 'data:image/' + outKind + ';base64,' + _snapBytesToBase64(out);
+      if (uri.length <= _SNAP_MAX_DATA_URI) return { src: uri };
+    }
+  } catch (e) {
+    /* falls through to the existing sentence */
+  } finally {
+    if (bmp && typeof bmp.close === 'function') { try { bmp.close(); } catch (e2) { /* ignored */ } }
+  }
+  return { omit: 'the image is too large' };
+}
+
 /* The logo as an embedded image: resolves { src } or { omit: '<short reason>' }. Never rejects. */
 async function _snapLogo(src) {
   src = String(src || '').trim();
@@ -981,7 +1035,12 @@ async function _snapLogo(src) {
       var kind0 = _snapLogoKind(head);
       if (!kind0) return { omit: 'the image is not a PNG, JPEG, GIF or WebP' };
       var uri = 'data:image/' + kind0 + ';base64,' + m[2].replace(/\s+/g, '');
-      if (uri.length > _SNAP_MAX_DATA_URI) return { omit: 'the image is too large' };
+      if (uri.length > _SNAP_MAX_DATA_URI) {   // too long for the server: decode the whole payload and draw it smaller
+        var whole = atob(m[2].replace(/\s+/g, ''));
+        var wholeBytes = new Uint8Array(whole.length);
+        for (var q = 0; q < whole.length; q++) wholeBytes[q] = whole.charCodeAt(q);
+        return await _snapShrink(wholeBytes, kind0);
+      }
       return { src: uri };
     }
     var res = await fetch(src, { mode: 'cors' });
@@ -993,7 +1052,7 @@ async function _snapLogo(src) {
   var kind = _snapLogoKind(bytes);
   if (!kind) return { omit: 'the image is not a PNG, JPEG, GIF or WebP' };
   var data = 'data:image/' + kind + ';base64,' + _snapBytesToBase64(bytes);
-  if (data.length > _SNAP_MAX_DATA_URI) return { omit: 'the image is too large' };
+  if (data.length > _SNAP_MAX_DATA_URI) return await _snapShrink(bytes, kind);
   return { src: data };
 }
 

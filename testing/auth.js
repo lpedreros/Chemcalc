@@ -43,7 +43,11 @@ const PROFILE_COLUMNS = 'id, created_at, email, full_name, company_name, estimat
   'stripe_customer_id, stripe_subscription_id, subscription_status, ' +
   'trello_board_id, trello_board_name, trello_list_id, trello_list_name, ' +
   'biz_name, biz_tagline, biz_phone, biz_email, biz_website, biz_address, biz_prefix, biz_logo_url, ' +
+  'biz_logo_copy_url, biz_logo_copy_source, biz_logo_copied_at, ' +
   'beta_tester, biz_custom_terms, trello_connected';
+// The three logo-copy columns (written only by the logo-import function, readable here). A page that reaches a database without them
+// (42703 column missing, 42501 no grant) must still read the profile, or every Pro user would look like a free user.
+const PROFILE_LOGO_COPY_COLUMNS = ', biz_logo_copy_url, biz_logo_copy_source, biz_logo_copied_at';
 
 async function loadProfile() {
   if (!currentUser) return;
@@ -54,10 +58,13 @@ async function loadProfile() {
     .single();
   // TRANSITIONAL: until migration add_profiles_trello_connected is applied, that column does not exist (42703) and the whole
   // select fails, which would make every Pro user look like a free user. Retry without it. Delete this once the migration is live.
-  if (error && error.code === '42703') {
+  // The same retry also drops the three logo-copy columns, and on 42501 (no grant) drops only those: ONE retry, then the answer is used.
+  if (error && (error.code === '42703' || error.code === '42501')) {
+    let retryColumns = PROFILE_COLUMNS.replace(PROFILE_LOGO_COPY_COLUMNS, '');
+    if (error.code === '42703') retryColumns = retryColumns.replace(', trello_connected', '');
     ({ data, error } = await _sb
       .from('profiles')
-      .select(PROFILE_COLUMNS.replace(', trello_connected', ''))
+      .select(retryColumns)
       .eq('id', currentUser.id)
       .single());
   }

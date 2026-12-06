@@ -5,6 +5,7 @@ against a fake Supabase client that records every call. Nothing touches Supabase
     python tools/verify/estimate_snapshot_browser_check.py flow    the client flow: popup, guard, failure question, logo cases, file names, call counts
     python tools/verify/estimate_snapshot_browser_check.py s4      the blank-space print rule: nearly full last page, before and after, three views
     python tools/verify/estimate_snapshot_browser_check.py chat    fast: saved chat history never reaches the snapshot (every view), a missing popup cancels
+    python tools/verify/estimate_snapshot_browser_check.py shrink    a logo over the server cap is drawn smaller (PNG stays PNG, others become JPEG on white), omitted when it cannot fit; the snapshot passes the real handler
     python tools/verify/estimate_snapshot_browser_check.py unfixed the same pages built by the Stage 3 trello.js WITHOUT the chat rule (git show 005cc90): the chat leaks (proves the tests bite)
 
 Options (environment):
@@ -18,7 +19,7 @@ Options (environment):
 
 Stdlib plus pypdf. One DevTools browser at a time (port 9372, shared with save_in_place_check.py). Exit code 0 only if every check passes.
 """
-import base64, hashlib, http.server, io, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
+import base64, hashlib, http.server, io, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -644,9 +645,191 @@ def run_s4():
         envx.close()
 
 
+# ---- T6: a logo over the server's cap is drawn smaller in the browser (the real createImageBitmap, canvas and trello.js) --------------------------
+SHRINK_JS = r"""
+(() => {
+  window.__rng = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  window.__stash = {};
+  window.__bytes = async (w, h, paint, type, q) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); paint(x, w, h);
+    const b = await new Promise((r) => c.toBlob(r, type, q)); return new Uint8Array(await b.arrayBuffer());
+  };
+  // gentle noise on a gradient; mode 'clear' leaves the left half fully transparent; mode 'random' is pure noise (cannot be shrunk under the cap)
+  window.__paint = (amp, seed, mode) => (x, w, h) => {
+    const img = x.createImageData(w, h), r = __rng(seed);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const o = (j * w + i) * 4;
+      if (mode === 'clear' && i < w / 2) { img.data[o + 3] = 0; continue; }
+      if (mode === 'random') { img.data[o] = r() * 256; img.data[o + 1] = r() * 256; img.data[o + 2] = r() * 256; img.data[o + 3] = 255; continue; }
+      const n = () => (r() * 2 - 1) * amp;
+      img.data[o] = Math.max(0, Math.min(255, (i * 255 / w) + n())); img.data[o + 1] = Math.max(0, Math.min(255, (j * 255 / h) + n())); img.data[o + 2] = Math.max(0, Math.min(255, 128 + n())); img.data[o + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+  };
+  window.__uriLen = (kind, bytes) => ('data:image/' + kind + ';base64,').length + Math.ceil(bytes.length / 3) * 4;
+  // find a picture whose data address is between 400,001 and 660,000 characters
+  window.__fit = async (name, type, kind, q, mode) => {
+    for (const [w, h] of [[1800, 600], [2400, 800], [3000, 1000], [3600, 1200]]) for (const amp of [0.04, 0.06, 0.09, 0.13, 0.18, 0.25, 0.33, 0.42, 0.52, 0.65, 0.8, 1, 1.3, 1.7, 2.2, 3, 4, 6, 9, 14, 22, 35, 60, 100, 160, 255]) {
+      const b = await __bytes(w, h, __paint(amp, 7, mode), type, q), len = __uriLen(kind, b);
+      if (len > 400000 && len <= 660000) { __stash[name] = b; return { name, w, h, amp, len, bytes: b.length }; }
+      if (len > 660000) break;
+    }
+    return null;
+  };
+  window.__gif = (w, h) => {
+    const out = []; const push = (...a) => { for (const v of a) out.push(v); };
+    push(0x47, 0x49, 0x46, 0x38, 0x39, 0x61, w & 255, w >> 8, h & 255, h >> 8, 0xF7, 0, 0);
+    for (let i = 0; i < 256; i++) push(i, i, i);
+    push(0x21, 0xF9, 4, 0x01, 0, 0, 0, 0);           // graphic control: index 0 is transparent
+    push(0x2C, 0, 0, 0, 0, w & 255, w >> 8, h & 255, h >> 8, 0, 8);
+    const bits = []; let acc = 0, n = 0;
+    const code = (c) => { acc |= c << n; n += 9; while (n >= 8) { bits.push(acc & 255); acc >>= 8; n -= 8; } };
+    let count = 0; code(256);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      code(i < w / 2 ? 0 : (i + j) & 255);
+      if (++count === 254) { code(256); count = 0; }
+    }
+    code(257); if (n > 0) bits.push(acc & 255);
+    for (let i = 0; i < bits.length; i += 255) { const part = bits.slice(i, i + 255); push(part.length); for (const v of part) out.push(v); }
+    push(0, 0x3B);
+    return new Uint8Array(out);
+  };
+  // a square noise PNG whose shrink stops at a given side (900, 600 or 400): scanned by amplitude, the bigger the noise the smaller the side that fits
+  window.__scan = async () => {
+    const found = {};
+    for (const amp of [0.3, 0.5, 0.7, 1, 1.3, 1.7, 2.2, 3, 4, 5, 6.5, 8, 10, 13, 17, 22, 30, 40, 55, 75, 100, 140, 200]) {
+      const b = await __bytes(1800, 1800, __paint(amp, 11, 'opaque'), 'image/png');
+      if (__uriLen('png', b) <= 400000) continue;
+      __stash.probe = b; const r = await __shrinkRun('probe', false);
+      const side = r.omit ? 0 : Math.max(r.w, r.h);
+      if (!found[side]) { found[side] = { amp, len: __uriLen('png', b), side }; __stash['png_side' + side] = b; }
+      if (side === 0) break;
+    }
+    return found;
+  };
+  // what the browser's own encoder makes of the same picture drawn the same way (white first, JPEG 0.85): the shrink must produce exactly that
+  window.__expectJpegLen = async (name, w, h) => {
+    const bmp = await createImageBitmap(new Blob([__stash[name]], { type: 'image/gif' }));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.drawImage(bmp, 0, 0, w, h);
+    const b = new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85))).arrayBuffer());
+    return __uriLen('jpeg', b);
+  };
+  window.__origFetch = window.fetch;
+  window.fetch = (u, o) => { const m = /^https:\/\/fake\.test\/(.+)$/.exec(String(u)); return m && __stash[m[1]] ? Promise.resolve(new Response(__stash[m[1]], { status: 200 })) : __origFetch(u, o); };
+  window.__look = async (src) => {
+    const kind = (/^data:image\/(\w+);/.exec(src) || [])[1] || null;
+    if (!kind) return { kind: null };
+    const img = new Image(); img.src = src; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const px = (a, b) => Array.from(x.getImageData(a, b, 1, 1).data);
+    return { kind, len: src.length, w: img.naturalWidth, h: img.naturalHeight, left: px(3, 3), right: px(c.width - 4, c.height - 4) };
+  };
+  window.__shrinkRun = async (name, asDataUri) => {
+    let input = 'https://fake.test/' + name;
+    if (asDataUri) { const b = __stash[name]; let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); input = 'data:application/octet-stream;base64,' + btoa(s); }
+    const r = await _snapLogo(input);
+    if (r.src) return Object.assign({ omit: null }, await __look(r.src));
+    return { omit: r.omit || null, none: !!r.none };
+  };
+  return 1;
+})()
+"""
+
+
+def run_shrink():
+    envx = Env(); br = envx.br
+    CAP = 400000
+    try:
+        envx.page({"id": "shrink", "data": gen(3, 5, 6), "logo": ""}, True)
+        br.ev(SHRINK_JS)
+        print("=== T6: the logo shrink ===")
+        # 1. a wide PNG with gentle noise: over the cap, but its 900-pixel version fits
+        fit = br.ev("__fit('png_big', 'image/png', 'png', undefined, 'opaque')", True)
+        check("T6 fixture: a PNG whose data address is between 400,001 and 660,000 characters exists", bool(fit), fit)
+        if fit:
+            print("   fixture PNG %dx%d (noise amplitude %d): data address %d characters" % (fit["w"], fit["h"], fit["amp"], fit["len"]))
+            for via, flag in (("a fetched address", False), ("a pasted data address", True)):
+                r = br.ev("__shrinkRun('png_big', %s)" % ("true" if flag else "false"), True)
+                print("   shrunk (%s): %s %dx%d, data address %s characters (before %d)" % (via, r.get("kind"), r.get("w", 0), r.get("h", 0), r.get("len"), fit["len"]))
+                check("T6 PNG over the cap (%s) comes back as a PNG under the cap" % via, r.get("kind") == "png" and r["len"] <= CAP, r)
+                check("T6 ...longest side 900, same aspect ratio (%s)" % via, max(r["w"], r["h"]) == 900 and abs(r["w"] / r["h"] - fit["w"] / fit["h"]) < 0.01, r)
+        # 2. a transparent PNG keeps its transparency
+        fit2 = None
+        for _ in range(1):
+            fit2 = br.ev("__fit('png_clear', 'image/png', 'png', undefined, 'clear')", True)
+        check("T6 fixture: a PNG with a transparent left half over the cap exists", bool(fit2), fit2)
+        if fit2:
+            r = br.ev("__shrinkRun('png_clear', false)", True)
+            print("   transparent PNG %dx%d: data address %d -> %s characters; left pixel %s, right pixel %s" % (fit2["w"], fit2["h"], fit2["len"], r.get("len"), r.get("left"), r.get("right")))
+            check("T6 a transparent PNG stays PNG, under the cap, with alpha 0 where it was transparent and 255 where it was not", r.get("kind") == "png" and r["len"] <= CAP and r["left"][3] == 0 and r["right"][3] == 255, r)
+        # 3. JPEG and WebP from the browser's own encoder, a GIF built here, all over the cap: they come back as JPEG, white where transparent
+        fj = br.ev("__fit('jpeg_big', 'image/jpeg', 'jpeg', 0.97, 'opaque')", True)
+        check("T6 fixture: a JPEG over the cap exists", bool(fj), fj)
+        if fj:
+            r = br.ev("__shrinkRun('jpeg_big', false)", True)
+            print("   JPEG %dx%d: data address %d -> %s characters, %s" % (fj["w"], fj["h"], fj["len"], r.get("len"), r.get("kind")))
+            check("T6 a JPEG over the cap comes back as a JPEG under the cap", r.get("kind") == "jpeg" and r["len"] <= CAP, r)
+        fw = br.ev("__fit('webp_big', 'image/webp', 'webp', 1, 'clear')", True)
+        check("T6 fixture: a WebP with a transparent left half over the cap exists", bool(fw), fw)
+        if fw:
+            r = br.ev("__shrinkRun('webp_big', false)", True)
+            print("   WebP %dx%d: data address %d -> %s characters, %s; left pixel %s" % (fw["w"], fw["h"], fw["len"], r.get("len"), r.get("kind"), r.get("left")))
+            check("T6 a WebP over the cap comes back as a JPEG under the cap, white where it was transparent", r.get("kind") == "jpeg" and r["len"] <= CAP and min(r["left"][:3]) >= 250, r)
+        g = br.ev("(() => { __stash.gif_big = __gif(600, 500); return { bytes: __stash.gif_big.length, len: __uriLen('gif', __stash.gif_big) }; })()")
+        check("T6 fixture: a GIF over the cap exists", g["len"] > CAP, g)
+        r = br.ev("__shrinkRun('gif_big', false)", True)
+        print("   GIF 600x500: data address %d -> %s characters, %s; left pixel %s" % (g["len"], r.get("len"), r.get("kind"), r.get("left")))
+        check("T6 a GIF over the cap comes back as a JPEG under the cap, white where it was transparent", r.get("kind") == "jpeg" and r["len"] <= CAP and min(r["left"][:3]) >= 250, r)
+        check("T6 ...a picture smaller than the target is never enlarged (600 x 500 stays 600 x 500)", (r.get("w"), r.get("h")) == (600, 500), r)
+        expect = br.ev("__expectJpegLen('gif_big', 600, 500)", True)
+        check("T6 ...encoded as JPEG at quality 0.85 (same length as the browser's own 0.85 encoding of the same picture)", r.get("len") == expect, (r.get("len"), expect))
+        # 3b. the three sizes: a picture that fits at 600 but not at 900, and one that fits at 400 but not at 600
+        found = br.ev("__scan()", True)
+        print("   scan of square noise PNGs (1800 x 1800): %s" % json.dumps(found))
+        for side in ("600", "400"):
+            check("T6 fixture: a PNG over the cap that only fits at %s pixels exists" % side, side in found, found)
+            if side in found:
+                r = br.ev("__shrinkRun('png_side%s', false)" % side, True)
+                print("   PNG that needs %s pixels: data address %d -> %s characters" % (side, found[side]["len"], r.get("len")))
+                check("T6 ...it comes back as a PNG, longest side %s, under the cap" % side, r.get("kind") == "png" and max(r["w"], r["h"]) == int(side) and r["len"] <= CAP, r)
+        # 4. a picture that cannot get under the cap even at 400 pixels, and a corrupt file: the existing sentence, no exception
+        br.ev("(async () => { const b = await __bytes(1800, 1800, __paint(0, 3, 'random'), 'image/png'); __stash.noise = b; return b.length; })()", True)
+        r = br.ev("__shrinkRun('noise', false)", True)
+        check("T6 a noise picture that cannot fit even at 400 pixels is omitted with the existing sentence", r.get("omit") == "the image is too large", r)
+        br.ev("(() => { const b = new Uint8Array(450000); b.set([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]); const r = __rng(5); for (let i = 8; i < b.length; i++) b[i] = r() * 256; __stash.corrupt = b; return 1; })()")
+        for flag in ("false", "true"):
+            try: r = br.ev("__shrinkRun('corrupt', %s)" % flag, True)
+            except RuntimeError as e: r = {"omit": "EXCEPTION: " + str(e)[:120]}   # an exception escaping the shrink is a failed check, not a crashed run
+            check("T6 a corrupt file (%s) returns an omit, not an exception" % ("pasted" if flag == "true" else "fetched"), r.get("omit") == "the image is too large", r)
+        # 5. the live page is untouched by a build that shrinks, and the snapshot is accepted by the real handler
+        if fit:
+            br.ev("window.loadBusinessInfo = () => ({ name: 'Business Name test', tagline: 'Test Tagline', phone: '1234567890', email: 'testing@testing.com', website: '', address: '', prefix: 'TST', logoUrl: 'https://fake.test/png_big', customTerms: '' }); 1")
+            br.ev("populatePrintHeader(); 1")
+            br.ev("(async () => { await _snapBuild('summary', collectEstimateData()); return 1; })()", True)   # a first build settles the page (header, mirrors); the second must change nothing
+            before = br.ev("document.documentElement.outerHTML.length")
+            s = br.ev("(async () => { const s = await _snapBuild('summary', collectEstimateData()); window.__snap = s; return { note: s.logoNote, len: s.html.length }; })()", True)
+            after = br.ev("document.documentElement.outerHTML.length")
+            html = br.ev("window.__snap.html")
+            imgs = re.findall(r'<img[^>]*\bsrc="(data:image/[a-z]+;base64,[A-Za-z0-9+/=]+)"', html)
+            print("   snapshot: %d bytes, %d embedded image(s), logo note %r" % (s["len"], len(imgs), s["note"]))
+            check("T6 the snapshot holds an <img> with a data address under the cap and no logo note", len(imgs) == 1 and len(imgs[0]) <= CAP and not s["note"], [len(i) for i in imgs])
+            check("T7 the build left the live page untouched", before == after, (before, after))
+            out = Path(env("ESTIMATE_SNAP_OUT") or tempfile.mkdtemp(prefix="shrink-snap-")) / "shrink"
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "snap_shrunk_logo_summary_from_estimate.html").write_text(html, encoding="utf-8")
+            node = shutil.which("node") or "node"
+            p = subprocess.run([node, "--test", str(Path(__file__).resolve().parent / "estimate_snapshot_server_accept.test.mjs")], env=dict(os.environ, ESTIMATE_SNAP_SHRINK=str(out)), capture_output=True, text=True, encoding="utf-8")
+            ok = p.returncode == 0 and "SKIPPED: ESTIMATE_SNAP_SHRINK" not in (p.stdout + p.stderr)
+            check("T6 the real handler.ts accepts the shrunk snapshot (200) and refuses it dirty", ok, (p.stdout + p.stderr)[-600:])
+        errs = br.ev("window.__errs")
+        check("T6 no page error", not errs, errs)
+    finally:
+        envx.close()
+
+
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "p1"
     if env("ESTIMATE_TRELLO_JS"): Site.js_override = Path(env("ESTIMATE_TRELLO_JS")).read_bytes()
-    {"p1": run_p1, "flow": run_flow, "s4": run_s4, "chat": run_chat, "unfixed": run_unfixed}[which]()
+    {"p1": run_p1, "flow": run_flow, "s4": run_s4, "chat": run_chat, "unfixed": run_unfixed, "shrink": run_shrink}[which]()
     print("\n%d of %d checks passed" % (sum(results), len(results)))
     sys.exit(0 if all(results) else 1)

@@ -235,7 +235,32 @@ async function saveBusinessInfo() {
   // does not reset the Trello connection to its old values, which the next save would then write back
   var live = (typeof getProfile === 'function') ? getProfile() : null;
   if (live) { Object.assign(live, profileUpdate); populatePrintHeader(); }
-  say('ok', '\u2713 Saved to your account', 5000);
+
+  // the logo copy (Pro only): a new or changed address is copied now, a cleared address has its copy removed
+  var saved = function () { say('ok', '\u2713 Saved to your account', 5000); };
+  var need = live ? logoCopyNeeded(live, Date.now()) : 'none';
+  var isProNow = (typeof window.isPro === 'function') ? window.isPro() : false;
+  if (need === 'none') {
+    if (live && isProNow && String(live.biz_logo_url || '').trim() !== '' && !logoAddressUsable(live.biz_logo_url)) {
+      say('info', 'Saved. Logo links must start with https:// and be no longer than 2000 characters to be copied. It still prints, but may be left out of PDFs attached to Trello.', 12000);
+    } else {
+      saved();
+    }
+    return;
+  }
+  say('pending', need === 'make' ? 'Copying your logo...' : 'Removing your old logo copy...');
+  if (saveBtn) saveBtn.disabled = true;
+  var copied;
+  try {
+    copied = await logoImportCopy(25000);
+  } catch (e) {
+    copied = { ok: false, reason: 'ChemCalc could not copy the logo right now' };
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+  if (copied && copied.ok) saved();
+  else if (need === 'make') say('info', 'Saved. Your logo could not be copied (' + ((copied && copied.reason) || 'ChemCalc could not copy the logo right now') + '). It still prints, but may be left out of PDFs attached to Trello.', 12000);
+  else say('info', 'Saved. Your old logo copy could not be removed; Save again to retry.', 12000);
 }
 
 function loadBusinessInfo() {
@@ -251,12 +276,118 @@ function loadBusinessInfo() {
       website: profile.biz_website || '',
       address: profile.biz_address || '',
       prefix:  profile.biz_prefix  || '',
-      logoUrl: profile.biz_logo_url || '',
+      logoUrl: profile.biz_logo_url || '',   // what the user pasted: the Business Info form shows this
+      // what to DRAW: the ChemCalc copy while it was made from the address that is saved now, otherwise the pasted address
+      logoSrc: (profile.biz_logo_copy_url && profile.biz_logo_copy_source === profile.biz_logo_url) ? profile.biz_logo_copy_url : (profile.biz_logo_url || ''),
       customTerms: profile.biz_custom_terms || ''
     };
   }
   return null;
 }
+
+/* -- The logo copy (Pro): the logo-import function copies the image at the saved Logo URL into ChemCalc's own storage -- */
+var LOGO_COPY_REFRESH_DAYS = 30;   // mirrors REFRESH_DAYS in the function: an older copy is made again
+var LOGO_ADDRESS_MAX_CHARS = 2000; // mirrors MAX_ADDRESS_CHARS: the function refuses anything longer or not https
+var LOGO_IMPORT_FUNCTION = 'logo-import';
+var LOGO_GENERIC_REASON = 'ChemCalc could not copy the logo right now';
+// the error codes the function sends (its own message is shown only for these)
+var LOGO_ERROR_CODES = ['unauthorized', 'pro_required', 'pro_check_failed', 'method', 'bad_address', 'blocked', 'folder_link', 'fetch_failed', 'site_refused',
+  'not_image', 'too_large', 'too_many_pixels', 'limit', 'limit_day', 'changed', 'storage_failed', 'db_unavailable', 'auth_unavailable', 'config', 'internal'];
+var _logoInflight = null;   // { address, promise }: one request per address at a time
+
+/* true only for an address the function can accept: https, and at most 2000 characters as stored (a refused call still counts toward its limits) */
+function logoAddressUsable(raw) {
+  raw = (raw === null || raw === undefined) ? '' : String(raw);
+  return raw.length <= LOGO_ADDRESS_MAX_CHARS && /^https:\/\//i.test(raw.trim());
+}
+
+/* 'make', 'clear' or 'none'. Free users are always 'none' (the function would refuse them). The function compares the RAW string. */
+function logoCopyNeeded(profile, nowMs) {
+  var pro = (typeof window.isPro === 'function') ? window.isPro() : false;
+  if (!pro || !profile) return 'none';
+  if (nowMs === undefined || nowMs === null) nowMs = Date.now();
+  var raw = (profile.biz_logo_url === null || profile.biz_logo_url === undefined) ? '' : String(profile.biz_logo_url);
+  var hasCopy = !!profile.biz_logo_copy_url;
+  if (raw.trim() === '') return hasCopy ? 'clear' : 'none';
+  if (!logoAddressUsable(raw)) return 'none';
+  if (hasCopy && profile.biz_logo_copy_source === raw) {
+    var at = Date.parse(profile.biz_logo_copied_at);
+    if (nowMs - at < LOGO_COPY_REFRESH_DAYS * 86400000) return 'none';   // an unreadable date is NaN: the comparison is false, so the copy is made again
+  }
+  return 'make';
+}
+
+// the function's own sentence, cleaned for the inside of brackets (no address, no long token, no final period, first letter lower-case)
+function _logoReasonText(message) {
+  var t = String(message || '').replace(/https?:\/\/\S+/gi, '').replace(/\b[A-Za-z0-9_-]{32,}\b/g, '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '').slice(0, 160);
+  if (!t) return '';
+  return /^[A-Z][A-Z]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
+}
+
+async function _logoImportRun(timeoutMs) {
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
+  var res;
+  try {
+    res = await _sb.functions.invoke(LOGO_IMPORT_FUNCTION, { body: {}, signal: ctrl.signal });
+  } catch (e) {
+    clearTimeout(timer);
+    return { ok: false, reason: ctrl.signal.aborted ? 'it took too long' : LOGO_GENERIC_REASON };
+  }
+  clearTimeout(timer);
+  if (ctrl.signal.aborted) return { ok: false, reason: 'it took too long' };
+  if (res && res.error) {
+    var detail = null, ctx = res.error.context;
+    if (ctx && typeof ctx.status === 'number') { try { detail = await ctx.json(); } catch (e) { detail = null; } }   // a gateway failure has no JSON body
+    // the function's sentence only when the body is the function's own shape: an `error` field that is one of its codes
+    if (detail && typeof detail === 'object' && typeof detail.error === 'string' && LOGO_ERROR_CODES.indexOf(detail.error) !== -1) {
+      var own = _logoReasonText(detail.message);
+      if (own) return { ok: false, reason: own };
+    }
+    return { ok: false, reason: LOGO_GENERIC_REASON };
+  }
+  var out = res && res.data;
+  if (!out || out.ok !== true || typeof out.status !== 'string') return { ok: false, reason: LOGO_GENERIC_REASON };
+
+  // apply an answer only if it is for the address the user has NOW (the server already refuses a changed address, but a late answer is not trusted)
+  var live = (typeof getProfile === 'function') ? getProfile() : null;
+  if (!live) return { ok: false, reason: LOGO_GENERIC_REASON };
+  var current = (live.biz_logo_url === null || live.biz_logo_url === undefined) ? '' : String(live.biz_logo_url);
+  var changed = { ok: false, reason: 'the address changed while it was being copied' };
+  if (out.status === 'removed' || out.status === 'none') {
+    if (current.trim() !== '') return changed;
+    live.biz_logo_copy_url = null; live.biz_logo_copy_source = null; live.biz_logo_copied_at = null;
+  } else if (out.status === 'copied' || out.status === 'unchanged') {
+    if (typeof out.copyUrl !== 'string' || !/^https:\/\//i.test(out.copyUrl) || typeof out.source !== 'string') return { ok: false, reason: LOGO_GENERIC_REASON };
+    if (out.source !== current) return changed;
+    live.biz_logo_copy_url = out.copyUrl; live.biz_logo_copy_source = out.source; live.biz_logo_copied_at = new Date().toISOString();
+  } else {
+    return { ok: false, reason: LOGO_GENERIC_REASON };
+  }
+  populatePrintHeader();   // #printLogoImg now draws the copy
+  return { ok: true, status: out.status, copyUrl: (typeof out.copyUrl === 'string' ? out.copyUrl : null), source: (typeof out.source === 'string' ? out.source : null) };
+}
+
+/* Ask the function to copy (or clear) the logo for the saved address. Never throws. Resolves { ok: true, status, copyUrl, source } or { ok: false, reason }.
+   One request per address at a time: a second call for the SAME address shares the first; a call for a DIFFERENT address waits for the first to settle. */
+function logoImportCopy(timeoutMs) {
+  var user = (typeof getUser === 'function') ? getUser() : null;
+  if (typeof _sb === 'undefined' || !_sb || !user) return Promise.resolve({ ok: false, reason: 'not signed in' });
+  var live = (typeof getProfile === 'function') ? getProfile() : null;
+  var address = (live && live.biz_logo_url !== null && live.biz_logo_url !== undefined) ? String(live.biz_logo_url) : '';
+  if (_logoInflight && _logoInflight.address === address) return _logoInflight.promise;
+  var before = _logoInflight ? _logoInflight.promise : Promise.resolve();
+  var entry = { address: address, promise: null };
+  entry.promise = before.then(function () {
+    return _logoImportRun(timeoutMs).catch(function () { return { ok: false, reason: LOGO_GENERIC_REASON }; });
+  }).then(function (r) {
+    if (_logoInflight === entry) _logoInflight = null;
+    return r;
+  });
+  _logoInflight = entry;
+  return entry.promise;
+}
+window.logoImportCopy = logoImportCopy;
 
 function populateBizInfoModal() {
   // With no business info there is nothing to fill in, but the Trello state below still has to be restored: a Business
@@ -311,7 +442,7 @@ function populatePrintHeader() {
     // Logo
     var logoEl = document.getElementById('printLogoImg');
     if (logoEl) {
-      if (co.logoUrl) logoEl.src = co.logoUrl;
+      if (co.logoSrc || co.logoUrl) logoEl.src = co.logoSrc || co.logoUrl;
       else logoEl.removeAttribute('src');
     }
   }

@@ -72,3 +72,22 @@ test('the chat block left in a snapshot is refused with leak_check (so the chat 
   }
   console.log('unfixed snapshots through the real handler:\n  ' + rows.join('\n  '));
 });
+
+// A logo that needed shrinking (estimate_snapshot_browser_check.py shrink writes the snapshot): the real handler accepts it, and its one embedded image is under the cap.
+//   ESTIMATE_SNAP_SHRINK=<that folder>
+test('a snapshot whose logo was shrunk in the browser is accepted by the real handler, with one embedded image under the 400,000-character cap', async (t) => {
+  const sdir = process.env.ESTIMATE_SNAP_SHRINK;
+  if (!sdir || !existsSync(sdir)) { t.skip('SKIPPED: ESTIMATE_SNAP_SHRINK is not set'); console.error('SKIPPED: ESTIMATE_SNAP_SHRINK is not set'); return; }
+  const files = readdirSync(sdir).filter((f) => /^snap_.*\.html$/.test(f));
+  assert.ok(files.length >= 1, 'a snapshot file');
+  for (const f of files) {
+    const html = readFileSync(join(sdir, f), 'utf8');
+    const imgs = [...html.matchAll(/<img[^>]*\bsrc="(data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+)"/g)].map((m) => m[1]);
+    assert.equal(imgs.length, 1, f + ': one embedded image'); assert.ok(imgs[0].length <= 400000, f + ': ' + imgs[0].length + ' characters');
+    const w = createWorld(); const res = await send(w, 'summary', html);
+    assert.equal(res.status, 200, f + ': ' + await res.clone().text());
+    assert.equal(w.cf.calls[w.cf.calls.length - 1].json.html, html, 'the html reached Cloudflare unchanged');
+    const big = html.replace(imgs[0], imgs[0] + 'A'.repeat(400001 - imgs[0].length + 4));   // the same page with an image one step over the cap is refused
+    const r2 = await send(createWorld(), 'summary', big); assert.ok([400, 413, 422].includes(r2.status), 'an over-cap image is refused, got ' + r2.status);
+  }
+});
