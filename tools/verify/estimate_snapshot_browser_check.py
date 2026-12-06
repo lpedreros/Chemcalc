@@ -4,11 +4,15 @@ against a fake Supabase client that records every call. Nothing touches Supabase
     python tools/verify/estimate_snapshot_browser_check.py p1      before/after print, server-side acceptance files, leak text, nothing changed on screen
     python tools/verify/estimate_snapshot_browser_check.py flow    the client flow: popup, guard, failure question, logo cases, file names, call counts
     python tools/verify/estimate_snapshot_browser_check.py s4      the blank-space print rule: nearly full last page, before and after, three views
+    python tools/verify/estimate_snapshot_browser_check.py chat    fast: saved chat history never reaches the snapshot (every view), a missing popup cancels
+    python tools/verify/estimate_snapshot_browser_check.py unfixed the same pages built by the Stage 3 trello.js WITHOUT the chat rule (git show 005cc90): the chat leaks (proves the tests bite)
 
 Options (environment):
     ESTIMATE_BOOTSTRAP_CSS  path of bootstrap 5.3.0 bootstrap.min.css (the page's CDN link is served from it; no network needed)
     ESTIMATE_QA_JSON        path of a real QA estimate (collectEstimateData shape); without it a built-in estimate is used
     ESTIMATE_LOGO           path of a JPEG/PNG logo for the Pro fixtures; without it a tiny built-in PNG is used
+    ESTIMATE_TRELLO_JS      path of a trello.js to serve instead of the file in testing/ (the mutation run uses it)
+    ESTIMATE_CHAT_FIRST_ONLY  1 = the chat mode uses only the first fixture (faster, for the mutation run)
     ESTIMATE_SNAP_OUT       folder where p1 writes the snapshots and the two PDFs of every case (for the server test and for Leo)
     ESTIMATE_CSS_BEFORE     path of the style.css WITHOUT the blank-space rule (s4); default: git show HEAD:testing/style.css of the file
 
@@ -62,6 +66,7 @@ def logo_bytes(kind):
 class Site(http.server.SimpleHTTPRequestHandler):
     snaps = {}          # '/__snap/<n>.html' -> bytes
     css_override = None  # bytes served as /style.css instead of the file (s4)
+    js_override = None   # bytes served as /trello.js instead of the file (mutation run, unfixed mode)
 
     def __init__(self, *a, **k): super().__init__(*a, directory=str(SITE), **k)
     def log_message(self, *a): pass
@@ -80,6 +85,7 @@ class Site(http.server.SimpleHTTPRequestHandler):
             kind = urllib.parse.parse_qs(u.query).get("k", ["real"])[0]
             if kind == "fail": return self._send(404, b"no", "text/plain")
             return self._send(200, logo_bytes(kind), "application/octet-stream")
+        if u.path == "/trello.js" and Site.js_override is not None: return self._send(200, Site.js_override, "application/javascript")
         if u.path == "/style.css" and Site.css_override is not None: return self._send(200, Site.css_override, "text/css")
         if u.path in ("/estimate.html", "/"):
             html = (Path(SITE) / "estimate.html").read_text(encoding="utf-8")
@@ -229,13 +235,19 @@ class Env:
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.br = Browser2(); self.ws = self.br.ws
 
-    def page(self, fx, pro=True):
+    def page(self, fx, pro=True, chat=False):
         cfg = {"user": USER, "profile": PRO if pro else base.FREE}
-        self.br.open(self.url + "/estimate.html", FAKE.replace("__CFG__", json.dumps(cfg)))
+        seed = ("try { sessionStorage.setItem('chatbot_history', %s); sessionStorage.setItem('chemcalc_user_tier', 'pro'); } catch (e) {}\n" % json.dumps(json.dumps(chat_history()))) if chat else ""
+        self.br.open(self.url + "/estimate.html", seed + FAKE.replace("__CFG__", json.dumps(cfg)))
         logo = ("%s/__logo?k=%s" % (self.url, fx["logo"])) if fx.get("logo") else ""
         self.br.ev("window.loadBusinessInfo = () => ({ name: 'Business Name test', tagline: 'Test Tagline', phone: '1234567890', email: 'testing@testing.com', website: '', address: '', prefix: 'TST', logoUrl: %s, customTerms: '' }); 1" % json.dumps(logo))
         self.br.ev("loadDraft(%s); 1" % json.dumps(fx["data"])); time.sleep(0.8)
         self.br.ev("_trelloConnected = true; _trelloListId = 'L1'; _trelloListName = 'List'; _trelloBoardName = 'Board'; 1")
+        if chat:   # the real chatbot.js restores the saved messages 1 to 2.5 s after load: wait for it, the test is about a page that HAS the chat
+            for _ in range(100):
+                if self.br.ev("(document.getElementById('chatbot-messages') || { textContent: '' }).textContent.indexOf('Markup %') !== -1"): break
+                time.sleep(0.1)
+            else: raise RuntimeError("the saved chat history was not restored by chatbot.js")
 
     def restart(self):
         try: self.br.close()
@@ -253,10 +265,111 @@ def settle(env_, fmt):
     time.sleep(0.4)
 
 
+# ---- the Pro chatbot: saved history in the exact format testing/chatbot.js writes (saveHistory: [{cls, html}] under 'chatbot_history') ----
+def chat_history():
+    esc = lambda t: t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return [
+        {"cls": "chatbot-message user-message", "html": "<p>" + esc("Quote for Maria Delgado, phone 555-867-5309, hull blister repair on her sloop") + "</p>"},
+        {"cls": "chatbot-message bot-message", "html": "<p>" + esc("Blisters need grinding, drying and an epoxy barrier coat.") + "</p>"},
+        {"cls": "chatbot-message user-message", "html": "<p>" + esc("Where do I set Markup % and see the gross profit?") + "</p>"},
+        {"cls": "chatbot-message bot-message", "html": "<p>" + esc("These might help:") + "</p><div class=\"chatbot-section-title\">&#x1F6E0; Recommended Products:</div><div class=\"chatbot-products\"><div class=\"chatbot-product-item\">"
+                                                       "<a href=\"https://www.amazon.com/dp/B000TEST1?tag=chemcalc-20\" target=\"_blank\" rel=\"noopener noreferrer\">West System epoxy kit</a></div></div>"
+                                                       "<p class=\"amazon-disclosure-note\">As an Amazon Associate I earn from qualifying purchases.</p>"},
+    ]
+
+
+CHAT_SEEDS = ["Maria Delgado", "555-867-5309", "Markup %", "gross profit", "West System epoxy kit", "B000TEST1", "blister"]
+KIDS_JS = "Array.from(document.body.children).map(e => [e.tagName.toLowerCase(), e.id || '', String(e.getAttribute('class') || ''), (e.textContent || '').trim().length])"
+
+
+def odd_body_children(kids):
+    # allowed direct children of body in a snapshot: the print header, the estimate container, and any empty container or svg
+    return [k for k in kids if not ((k[0] == "div" and "print-header-block" in k[2].split()) or (k[0] == "main" and "est-container" in k[2].split()) or k[3] == 0)]
+
+
+def chat_checks(tag, html, before, after, kids, view="summary"):
+    bare = strip_style(html)
+    seeds = [x for x in CHAT_SEEDS if not (view == "internal" and x in ("Markup %", "gross profit"))]   # the Internal Copy itself legitimately shows these two phrases (its Markup % column)
+    found = [x for x in seeds if x in html]
+    check("S3a %s: no chat node (id or class) in the snapshot markup and none of the %d seeded chat texts anywhere in it" % (tag, len(seeds)), "chatbot" not in bare.lower() and not found, [found, bare.lower().count("chatbot")])
+    odd = odd_body_children(kids)
+    check("S3b %s: direct children of body are only print header, estimate container, or empty %s" % (tag, [(k[0], k[1] or k[2][:20], k[3]) for k in kids]), not odd, odd)
+    check("S3e %s: after the build the live page still has the chat block with its 4 messages, same size, same scroll" % tag,
+          before["chat"] == after["chat"] and before["chat"][0] is True and before["chat"][1] == 4 and before["scroll"] == after["scroll"], [before["chat"], after["chat"]])
+
+
+def popup_missing(envx):
+    br = envx.br
+    fx = {"id": "qa_logo", "data": gen(3, 5, 6), "logo": "png"}
+    for view in ("itemized", "internal"):
+        envx.page(fx)
+        br.ev("window.__mock.keepHtml = true; window.__confirms.length = 0; window.__alerts.length = 0; window.__confirmAnswer = true; 1")
+        br.ev("setFormat(%s); 1" % json.dumps(view)); time.sleep(0.3)
+        br.ev("document.getElementById('trelloPdfChoiceModal').remove(); 1")
+        direct = br.ev("_pdfAskView(%s).then(v => v === null)" % json.dumps(view), True)
+        br.ev("window.__p = addToTrello(); 1"); br.ev("window.__p", True)
+        calls = br.ev("window.__mock.calls")
+        saves = len([c for c in calls if c["table"] == "estimates" and c["op"] in ("insert", "update") and c["payload"] and "estimate_data" in c["payload"]])
+        fn_calls = [c for c in calls if c["table"] == "fn:trello"]
+        pdfs = br.ev("window.__mock.pdfCalls")
+        busy = br.ev("[window._trelloAddBusy, document.getElementById('addToTrelloBtn').disabled]")
+        check("S4 %s with the popup element missing: _pdfAskView resolves null; nothing saved, rendered or created; guard released" % view,
+              direct is True and saves == 0 and not pdfs and not fn_calls and busy == [False, False], [direct, saves, len(pdfs), len(fn_calls), busy])
+    envx.page(fx)   # the Summary view needs no choice, so the missing popup changes nothing there
+    br.ev("window.__mock.keepHtml = true; setFormat('summary'); document.getElementById('trelloPdfChoiceModal').remove(); window.__p = addToTrello(); 1"); br.ev("window.__p", True)
+    calls = br.ev("window.__mock.calls")
+    check("S4 summary with the popup element missing: still one PDF request and one card", len(br.ev("window.__mock.pdfCalls")) == 1 and len([c for c in calls if c["table"] == "fn:trello" and c["payload"].get("action") == "card"]) == 1)
+
+
+def run_chat():
+    envx = Env()
+    try:
+        fxs = fixtures()[:1] if env("ESTIMATE_CHAT_FIRST_ONLY") else fixtures()
+        for fx in fxs:
+            for T in ("summary", "itemized", "internal"):
+                envx.page(fx, chat=True)
+                settle(envx, T)
+                envx.br.ev("window.scrollTo({ top: 120, behavior: 'instant' }); 1"); time.sleep(0.3)
+                before = envx.br.ev(STATE_JS)
+                envx.br.ev("(async () => { window.__snap = await _snapBuild(%s, collectEstimateData()); return 1; })()" % json.dumps(T), True)
+                after = envx.br.ev(STATE_JS)
+                html = envx.br.ev("window.__snap.html")
+                Site.snaps["/__snap/chat.html"] = html.encode("utf-8")
+                ws2, tid = envx.br.new_tab()
+                ws2.call("Page.navigate", {"url": envx.url + "/__snap/chat.html"}); ws2.wait_event("Page.loadEventFired")
+                kids = ws2.call("Runtime.evaluate", {"expression": KIDS_JS, "returnByValue": True})["result"]["value"]
+                ws2.s.close(); urllib.request.urlopen("http://127.0.0.1:%d/json/close/%s" % (base.PORT, tid), timeout=5).read()
+                chat_checks("%s %s" % (fx["id"], T), html, before, after, kids, T)
+        popup_missing(envx)
+    finally:
+        envx.close()
+
+
+def run_unfixed():
+    sha = "005cc9026163a2757c85d0ccac214d6d0132b43f"
+    Site.js_override = subprocess.run(["git", "show", sha + ":testing/trello.js"], capture_output=True, check=True, cwd=str(Path(__file__).resolve().parents[2])).stdout
+    envx = Env()
+    try:
+        for fx in fixtures():
+            for T in ("summary", "itemized", "internal"):
+                envx.page(fx, chat=True)
+                settle(envx, T)
+                envx.br.ev("(async () => { window.__snap = await _snapBuild(%s, collectEstimateData()); return 1; })()" % json.dumps(T), True)
+                html = envx.br.ev("window.__snap.html")
+                found = [x for x in CHAT_SEEDS if x in html and not (T == "internal" and x in ("Markup %", "gross profit"))]
+                if OUT:
+                    (OUT / "unfixed").mkdir(parents=True, exist_ok=True)
+                    (OUT / "unfixed" / ("snap_%s_%s_from_%s.html" % (fx["id"], T, T))).write_bytes(html.encode("utf-8"))
+                check("UNFIXED %s %s (trello.js of %s): the chat block IS in the snapshot, with %d of the seeded texts, so the S3 checks bite" % (fx["id"], T, sha[:7], len(found)), "chemcalc-chatbot" in strip_style(html) and len(found) >= 5, found)
+    finally:
+        envx.close()
+
+
 STATE_JS = """(() => {
   const els = Array.from(document.querySelectorAll('*'));
   return { body: document.body.className, html: document.documentElement.className, dnone: els.map(e => e.classList.contains('d-none') ? 1 : 0).join(''),
     values: Array.from(document.querySelectorAll('input, textarea, select')).map(e => (e.type === 'checkbox' ? String(e.checked) : e.value)).join('|'),
+    chat: [!!document.getElementById('chemcalc-chatbot'), document.querySelectorAll('#chatbot-messages .chatbot-message').length, (document.getElementById('chatbot-messages') || { innerHTML: '' }).innerHTML.length],
     scroll: [window.scrollX, window.scrollY], fmt: [window.currentFormat, window.currentPrintStyle], n: els.length };
 })()"""
 
@@ -276,7 +389,7 @@ def run_p1():
                 for F in ([T] if T == "internal" else [T, "internal"]):
                     for attempt in range(8):   # headless Edge now and then refuses to print for a whole browser session: start a fresh browser and redo this case
                         try:
-                            envx.page(fx)
+                            envx.page(fx, chat=True)
                             settle(envx, T)
                             n_before, text_before = pdf_info(envx.br.print_pdf())
                             pdf_orig = envx.br.print_pdf()
@@ -293,6 +406,7 @@ def run_p1():
                             ws2, tid = envx.br.new_tab()
                             ws2.call("Page.navigate", {"url": envx.url + path}); ws2.wait_event("Page.loadEventFired"); time.sleep(0.5)
                             pdf_snap = envx.br.print_pdf(ws2)
+                            kids = ws2.call("Runtime.evaluate", {"expression": KIDS_JS, "returnByValue": True})["result"]["value"]
                             n_after, text_after = pdf_info(pdf_snap)
                             ws2.s.close()
                             urllib.request.urlopen("http://127.0.0.1:%d/json/close/%s" % (base.PORT, tid), timeout=5).read()
@@ -301,6 +415,7 @@ def run_p1():
                             rows.append((fx["id"], T, F, n_before, n_after, same_text, snap["bytes"], snap["ms"], same_state, snap["logoNote"]))
                             check("P1 %s %s (built from %s): pages %d -> %d, text identical %s" % (fx["id"], T, F, n_before, n_after, same_text), n_before == n_after and same_text,
                                   "" if same_text else [text_before[:200], text_after[:200]])
+                            chat_checks("P1 %s %s (built from %s)" % (fx["id"], T, F), html, before, after, kids, T)
                             check("P5 %s %s (built from %s): classes, d-none states, form values and scroll unchanged" % (fx["id"], T, F), same_state, [k for k in before if before[k] != after[k]])
                             if OUT:
                                 OUT.mkdir(parents=True, exist_ok=True)
@@ -376,6 +491,9 @@ def run_flow():
                 finish()
                 check("C2 %s, %s: no save, no render, no card, popup closed, guard released" % (view, how), est_ins() == 0 and not pdf_calls() and not fn() and not popup_open() and busy()[0] is False and busy()[1] is False,
                       [est_ins(), len(pdf_calls()), len(fn()), busy()])
+
+        print("=== C2b: the popup element is missing: cancel, never attach ===")
+        popup_missing(envx)
 
         print("=== C1: double press, guard released after every way out ===")
         reset("summary"); br.ev("window.__p = addToTrello(); window.__p2 = addToTrello(); 1"); b = busy(); finish()
@@ -528,6 +646,7 @@ def run_s4():
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "p1"
-    {"p1": run_p1, "flow": run_flow, "s4": run_s4}[which]()
+    if env("ESTIMATE_TRELLO_JS"): Site.js_override = Path(env("ESTIMATE_TRELLO_JS")).read_bytes()
+    {"p1": run_p1, "flow": run_flow, "s4": run_s4, "chat": run_chat, "unfixed": run_unfixed}[which]()
     print("\n%d of %d checks passed" % (sum(results), len(results)))
     sys.exit(0 if all(results) else 1)

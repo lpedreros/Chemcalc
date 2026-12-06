@@ -49,3 +49,26 @@ test('P3 every client snapshot is accepted (200) with the html unchanged; the sa
   }
   console.log('P3 accepted ' + rows.length + ' snapshots:\n' + rows.map((r) => '  ' + r.join(' | ')).join('\n'));
 });
+
+// The chat block: the same pages built by the Stage 3 trello.js WITHOUT the chat rule (estimate_snapshot_browser_check.py unfixed writes them
+// to <ESTIMATE_SNAP_OUT>/unfixed) carry the saved chat history, and the real handler refuses every customer view with leak_check.
+//   ESTIMATE_SNAP_UNFIXED=<that folder>
+test('the chat block left in a snapshot is refused with leak_check (so the chat rule is what makes the snapshots pass)', async (t) => {
+  const udir = process.env.ESTIMATE_SNAP_UNFIXED;
+  if (!udir || !existsSync(udir)) { t.skip('SKIPPED: ESTIMATE_SNAP_UNFIXED is not set'); console.error('SKIPPED: ESTIMATE_SNAP_UNFIXED is not set'); return; }
+  const files = readdirSync(udir).filter((f) => /^snap_.*\.html$/.test(f)).sort();
+  assert.ok(files.length >= 15, 'at least 15 snapshots, got ' + files.length);
+  const rows = [];
+  for (const f of files) {
+    const view = /_(summary|itemized|internal)_from_/.exec(f)[1];
+    const w = createWorld();
+    const res = await send(w, view, readFileSync(join(udir, f), 'utf8'));
+    const body = await res.clone().json().catch(() => ({}));
+    rows.push(`${f} -> ${res.status} ${body.error || ''} ${body.message || ''}`);
+    if (view === 'internal') continue;   // the internal copy is not leak-checked: it is meant to show cost
+    assert.equal(res.status, 422, f);
+    assert.equal(body.error, 'leak_check', f);
+    assert.equal(w.cfCalls(), 0, 'Cloudflare not reached');
+  }
+  console.log('unfixed snapshots through the real handler:\n  ' + rows.join('\n  '));
+});

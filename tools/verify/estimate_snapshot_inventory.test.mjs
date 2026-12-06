@@ -135,3 +135,22 @@ test('the scanner itself: tokens, hidden attribute, comments and scripts', () =>
   const html = '<div class="a d-none b"></div><!-- <p class="d-none"> --><script>var s = \'<i class="d-none">\';</script><span hidden></span><div id="x" class="modal-box" onclick="a>b"></div><p class="modalish">';
   assert.deepEqual(inventory(html).map(key), ['div.a | d-none', 'span | [hidden]', 'div#x | modal-box', 'p.modalish | modalish']);
 });
+
+// The chat block is not in estimate.html: testing/chatbot.js injects it into every page. It is the one node the print stylesheet hides by id
+// (not by a d-none token), so the table above cannot list it; this test pins what the snapshot builder relies on.
+test('P2 the Pro chatbot: injected as ONE top-level block with the id the snapshot builder removes, and saved in the format the tests seed', () => {
+  const bot = readFileSync(new URL('../../testing/chatbot.js', import.meta.url), 'utf8');
+  const page = readFileSync(PAGE, 'utf8');
+  const trello = readFileSync(new URL('../../testing/trello.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../testing/style.css', import.meta.url), 'utf8');
+  assert.match(page, /<script src="\/chatbot\.js"><\/script>/, 'estimate.html loads chatbot.js');
+  assert.equal((bot.match(/<div id="chemcalc-chatbot">/g) || []).length, 1, 'chatbot.js injects one block with that id');
+  assert.match(bot, /insertAdjacentHTML\('beforeend'/, 'appended to body');
+  assert.match(bot, /history\.push\(\{ cls: m\.className, html: m\.innerHTML \}\)/, 'saved format [{cls, html}] (the tests seed exactly this)');
+  assert.match(bot, /const HISTORY_KEY = 'chatbot_history'/);
+  assert.match(css, /#chemcalc-chatbot \{ display: none !important; \}/, 'print hides it by id');
+  assert.match(trello, /if \(id === 'chemcalc-chatbot'\) \{ remove\(el\); return; \}/, 'the snapshot builder removes it in every view, as the first rule');
+  const clean = trello.slice(trello.indexOf('function _snapCleanTree'));
+  assert.ok(clean.indexOf("id === 'chemcalc-chatbot'") < clean.indexOf('var hiddenToken'), 'before the other rules');
+  assert.ok(clean.indexOf("id === 'chemcalc-chatbot'") < clean.indexOf('if (customer)'), 'not conditional on the customer views');
+});

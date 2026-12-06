@@ -1063,6 +1063,8 @@ function _snapCleanTree(root, T, counts) {
     var tag = el.localName.toLowerCase();
     var classes = _snapTokens(el);
     var id = (el.getAttribute('id') || '').toLowerCase();
+    // the chat block is not part of the estimate: its text must never leave the browser (every view)
+    if (id === 'chemcalc-chatbot') { remove(el); return; }
     // the two nodes print shows although they carry d-none
     if (classes.indexOf('print-header-block') !== -1) {
       if (classes.indexOf('d-none') !== -1) { _snapRemoveToken(el, 'd-none'); tokensRemoved++; classes = _snapTokens(el); }
@@ -1291,7 +1293,7 @@ function _pdfFileLabel(view) { return view === 'itemized' ? 'Itemized' : view ==
 function _pdfAskView(current) {
   var choices = _pdfChoices(current), modal = document.getElementById('trelloPdfChoiceModal');
   if (!choices) return Promise.resolve(current);
-  if (!modal) return Promise.resolve(current);   // the page has no popup markup: attach the view the user is on
+  if (!modal) return Promise.resolve(null);   // no popup markup: a choice cannot be made, so cancel (never attach a copy without the warning)
   return new Promise(function (resolve) {
     var list = document.getElementById('trelloPdfChoiceButtons'), warn = document.getElementById('trelloPdfChoiceWarning');
     var done = false;
