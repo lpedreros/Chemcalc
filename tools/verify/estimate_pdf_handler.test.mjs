@@ -588,7 +588,8 @@ test('T56 page counter: a 20-page PDF passes, a 21-page PDF is 502; object strea
 test('T56b the counter agrees with the real Cloudflare PDFs (ESTIMATE_PDF_FIXTURES)', async (t) => {
   const dir = process.env.ESTIMATE_PDF_FIXTURES;
   if (!dir || !existsSync(dir)) { t.skip('SKIPPED: ESTIMATE_PDF_FIXTURES is not set'); console.error('SKIPPED T56b: ESTIMATE_PDF_FIXTURES is not set'); return; }
-  const expected = { 'CF_1_Summary_QA.pdf': 3, 'CF_2_Itemized_QA.pdf': 4, 'CF_3_Internal_Copy_QA.pdf': 4, 'CF_4_Itemized_LONGNAMES.pdf': 4, 'CF_5_Internal_Copy_LONGNAMES.pdf': 4 };
+  // expected counts belong to the Stage 1b fixture folder (spike2/stage1b): the QA Summary is 2 pages since Stage 1b
+  const expected = { 'CF_1_Summary_QA.pdf': 2, 'CF_2_Itemized_QA.pdf': 4, 'CF_3_Internal_Copy_QA.pdf': 4, 'CF_4_Itemized_LONGNAMES.pdf': 4, 'CF_5_Internal_Copy_LONGNAMES.pdf': 4 };
   const files = readdirSync(dir).filter((f) => /^CF_.*\.pdf$/.test(f));
   assert.ok(files.length >= 3, 'at least 3 real Cloudflare PDFs');
   for (const f of files) {
@@ -953,6 +954,12 @@ test('T86 a comment opener inside an unquoted url( ... ) is refused (css_url_com
   // the same opener outside any url( is an ordinary comment, and a url( without one is judged by the url rules only
   assert.equal(reasonOf(css('a{b:c} /* note */ d{e:f}')), 'ok');
   assert.equal(reasonOf(css('a{b:url(data:image/png;base64,AAAA)} /* note */')), 'ok');
+});
+
+test('T87 a comment opener inside an unquoted url( ... ) hides a live external url from a naive stripper: refused as css_url_comment', () => {
+  const css = 'a{b:url(#x/*)} b{background:url(http://evil.test/p.png)} /* c */ )';
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>E</title><style>${css}</style></head><body class="print-summary"><p>x</p></body></html>`;
+  assert.equal(reasonOf(html), 'unsafe_html/css_url_comment');
 });
 
 /* ====================== GOLDEN CORPUS (T68) ====================== */

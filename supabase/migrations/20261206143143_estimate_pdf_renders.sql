@@ -1,5 +1,5 @@
 -- ============================================================================
--- PROPOSED -- NOT APPLIED. Project rnrzjlfpwxzomupnxikt.
+-- APPLIED 2026-12-06 as version 20261206143143 (Sentinel). Project rnrzjlfpwxzomupnxikt.
 -- Render log for the `estimate-pdf` Edge Function: the per-user limits (3 per minute, 40 per day) and the shared daily
 -- Cloudflare Browser Run budget are counted from this table.
 --

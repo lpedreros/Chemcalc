@@ -3,3 +3,6 @@
 *.css text eol=lf
 *.py text eol=lf
 *.lbi text eol=lf
+*.ts text eol=lf
+*.mjs text eol=lf
+*.sql text eol=lf

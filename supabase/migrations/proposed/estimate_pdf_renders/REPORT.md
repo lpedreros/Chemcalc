@@ -1,5 +1,7 @@
 # PROPOSED -- NOT APPLIED: estimate_pdf_renders
 
+This migration was applied on 2026-12-06 as version 20261206143143 and its file now lives in supabase/migrations/.
+
 Render log for the `estimate-pdf` Edge Function. The function counts this table for its per-user limits (3 per rolling minute, 40 per rolling day) and for the shared daily Cloudflare Browser Run budget. Project `rnrzjlfpwxzomupnxikt`.
 
 | File | What |
