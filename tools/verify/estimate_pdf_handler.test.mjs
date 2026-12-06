@@ -888,6 +888,73 @@ test('T83 Cloudflare timing: each call is armed with a 35,000 ms abort timer; an
   }
 });
 
+test('T84 CSS time bombs: 2.4 MB of "url(", "url(x)", "url(url(", quoted strings and empty comments inside a <style> are judged in under 500 ms each (the comment scan is linear)', () => {
+  const page = (css) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>E</title><style>a{b:${css}}</style></head><body class="print-summary"><p>x</p></body></html>`;
+  const bombs = { open_url: 'url('.repeat(600000), closed_url: 'url(x)'.repeat(400000), nested_url: 'url(url('.repeat(300000) + ')', strings: '"a" '.repeat(600000), comments: '/**/'.repeat(600000) };
+  for (const [name, css] of Object.entries(bombs)) {
+    const html = page(css);
+    const t0 = performance.now();
+    try { H.checkSnapshot('summary', html); } catch { /* refused is fine; slow is not */ }
+    const ms = performance.now() - t0;
+    assert.ok(ms < 500, `${name}: ${ms.toFixed(0)} ms`);
+  }
+});
+
+test('T85 the 90-day prune runs exactly once for every request that wrote a log row, whatever its outcome, and never for a request refused before the insert; a failing prune changes nothing', async () => {
+  const deletes = () => w.calls.filter((c) => c.method === 'DELETE');
+  const cutoff = () => `estimate_pdf_renders?created_at=lt.${encodeURIComponent(new Date(w.now() - 90 * DAY).toISOString())}`;
+  const cases = {
+    'a 200 success': { status: 200, setup: () => {} },
+    'b 429 per minute': { status: 429, setup: () => { for (let i = 0; i < 3; i++) w.addRow({ user_id: UID_A, ms: 10 }); } },
+    'c 503 busy_today': { status: 503, setup: () => { for (let i = 0; i < 1000; i++) w.addRow({ ms: 1 }); } },
+    'd 502 Cloudflare 500': { status: 502, setup: () => cfNext({ status: 500, body: 'x' }) },
+  };
+  for (const [name, c] of Object.entries(cases)) {
+    for (const mode of ['clean', 'throws', 'answers 500']) {
+      w = createWorld();
+      c.setup();
+      if (mode === 'throws') w.fail.deleteThrow = true;
+      if (mode === 'answers 500') { const real = w.fetch; w.fetch = async (url, init = {}) => { if ((init.method || 'GET') !== 'DELETE') return real(url, init); w.calls.push({ method: 'DELETE', url: String(url) }); return new Response('boom', { status: 500 }); }; }
+      const res = await send('summary', SUMMARY());
+      assert.equal(res.status, c.status, `${name} (${mode}): status`);
+      const b = await body(res);
+      if (c.status === 200) assert.ok(typeof b.pdfBase64 === 'string' && !('error' in b), `${name} (${mode}): a PDF reply`);
+      else assert.ok(typeof b.error === 'string' && !('pdfBase64' in b), `${name} (${mode}): an error reply`);
+      assert.equal(deletes().length, 1, `${name} (${mode}): exactly one delete`);
+      assert.ok(deletes()[0].url.endsWith(`/rest/v1/${cutoff()}`), `${name} (${mode}): the cutoff is now minus 90 days to the millisecond (${deletes()[0].url})`);
+    }
+  }
+  // refused before the insert: no delete at all
+  const refusedBefore = {
+    'bad JSON 400': () => send('summary', null, { raw: '{nope' }),
+    'leak phrase 422': () => send('summary', SUMMARY('<table><tbody><tr><td class="col-cost">12.00</td></tr></tbody></table>')),
+    'Free user 403': () => send('summary', SUMMARY(), { token: 'tokF' }),
+    'no Authorization 401': () => send('summary', SUMMARY(), { token: null }),
+  };
+  for (const [name, go] of Object.entries(refusedBefore)) {
+    w = createWorld();
+    const res = await go();
+    assert.ok([400, 401, 403, 422].includes(res.status), `${name}: got ${res.status}`);
+    assert.equal(w.rows.length, 0, `${name}: no row`);
+    assert.equal(deletes().length, 0, `${name}: no delete`);
+  }
+  w = createWorld();
+  assert.equal((await send('summary', null, { method: 'OPTIONS' })).status, 204);
+  assert.equal(deletes().length, 0, 'OPTIONS: no delete');
+});
+
+test('T86 a comment opener inside an unquoted url( ... ) is refused (css_url_comment): a browser reads it as part of the address, so stripping it as a comment would hide a live external url', () => {
+  const css = (c) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>E</title><style>${c}</style></head><body class="print-summary"><p>x</p></body></html>`;
+  // browser view: the first url() ends at its ")", so the second url() is live; a comment-stripper that starts at the "/*" inside the first one would swallow it
+  const bypass = 'a{b:url(data:image/png;base64,AAAA/*)} x{y:url(http://evil.test/p.png)} z{w:1} /* c */';
+  assert.equal(reasonOf(css(bypass)), 'unsafe_html/css_url_comment');
+  assert.equal(reasonOf(css('a{b:URL( x/*y*/z )}')), 'unsafe_html/css_url_comment', 'upper case, spaces');
+  assert.equal(reasonOf(css('a{b:url(x/*y')), 'unsafe_html/css_url_comment', 'an unclosed url( runs to the end of the text');
+  // the same opener outside any url( is an ordinary comment, and a url( without one is judged by the url rules only
+  assert.equal(reasonOf(css('a{b:c} /* note */ d{e:f}')), 'ok');
+  assert.equal(reasonOf(css('a{b:url(data:image/png;base64,AAAA)} /* note */')), 'ok');
+});
+
 /* ====================== GOLDEN CORPUS (T68) ====================== */
 test('T68 the real snapshot bodies of the QA estimate (three views, Free, Pro no-logo) pass once the contract is applied; a snapshot with its scripts, links and onerror attributes left in is refused', async (t) => {
   const dir = process.env.ESTIMATE_PDF_CORPUS;

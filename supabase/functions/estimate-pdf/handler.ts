@@ -328,22 +328,49 @@ function decodeEntities(s: string): string {
   }
 }
 
+// Comments are removed the way a browser reads CSS: a "/*" inside a quoted string, or inside an unquoted url( ... ), is NOT a comment.
+// (Sentinel review of c4c1a8e, finding 1: a string such as content:"/*" used to hide a live url() from every check below.)
+function stripCssComments(raw: string): string {
+  const n = raw.length;
+  let out = '';
+  let run = 0;
+  let i = 0;
+  let urlCleanEnd = -1;   // raw up to this index was already searched for "/*" by an earlier url( check, so a later url( inside it need not search again (keeps the scan linear)
+  while (i < n) {
+    const c = raw.charCodeAt(i);
+    if (c === 34 || c === 39) {                                        // " or ': a string runs to its closing quote on the same line
+      let j = i + 1;
+      while (j < n && raw.charCodeAt(j) !== c && raw.charCodeAt(j) !== 10 && raw.charCodeAt(j) !== 13 && raw.charCodeAt(j) !== 12) j++;
+      if (j >= n || raw.charCodeAt(j) !== c) fail('unsafe_html', 'css_string');   // R:css_string_unterminated
+      i = j + 1;
+      continue;
+    }
+    if (c === 47 && raw.charCodeAt(i + 1) === 42) {                    // /*
+      const b = raw.indexOf('*/', i + 2);
+      if (b === -1) fail('unsafe_html', 'css_comment');   // R:css_comment_unterminated
+      out += raw.slice(run, i) + ' ';
+      i = b + 2;
+      run = i;
+      continue;
+    }
+    if ((c === 117 || c === 85) && raw.slice(i, i + 4).toLowerCase() === 'url(') {   // u or U: an unquoted url token holds no comments
+      if (i + 4 > urlCleanEnd) {
+        const close = raw.indexOf(')', i + 4);
+        const stop = close === -1 ? n : close;
+        if (raw.slice(i + 4, stop).indexOf('/*') !== -1) fail('unsafe_html', 'css_url_comment');   // R:css_url_comment
+        urlCleanEnd = stop;
+      }
+      i += 4;
+      continue;
+    }
+    i++;
+  }
+  return out + raw.slice(run);
+}
+
 // g. CSS (a <style> element's raw text or a decoded style attribute): after removing comments
 function checkCss(raw: string): void {
-  let css = raw;
-  if (css.indexOf('/*') !== -1) {
-    let out = '';
-    let i = 0;
-    for (;;) {
-      const a = css.indexOf('/*', i);
-      if (a === -1) { out += css.slice(i); break; }
-      const b = css.indexOf('*/', a + 2);
-      if (b === -1) fail('unsafe_html', 'css_comment');   // R:css_comment_unterminated
-      out += css.slice(i, a) + ' ';
-      i = b + 2;
-    }
-    css = out;
-  }
+  const css = stripCssComments(raw);
   if (css.indexOf('\\') !== -1) fail('unsafe_html', 'css_backslash');   // R:css_backslash
   for (let at = css.indexOf('@'); at !== -1; at = css.indexOf('@', at + 1)) {
     let k = at + 1;
@@ -650,11 +677,12 @@ async function updateRow(d: Deps, id: string, columns: Record<string, unknown>):
   try { await rest(d, `estimate_pdf_renders?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(columns) }); } catch (e) { console.error('estimate-pdf: log update failed:', (e as Error).name); }
 }
 
-async function admit(d: Deps, uid: string, view: string): Promise<Admission> {
+async function admit(d: Deps, uid: string, view: string, ctx: Ctx): Promise<Admission> {
   const now = (d.now ?? Date.now)();
   const rowId = await insertRow(d, uid, view);   // R:insert_first
+  ctx.logged = true;   // a log row exists from here on, so handle() prunes the log whatever the outcome
   // 2. this user: more than 3 in the last 60 s, or more than 40 in 24 h (the new row is included)
-  const mine = await readRows(d, `user_id=eq.${uid}&created_at=gte.${encodeURIComponent(new Date(now - DAY_MS).toISOString())}&select=id,status,created_at&order=created_at.desc&limit=${USER_ROWS_READ}`);
+  const mine = await readRows(d, `user_id=eq.${uid}&created_at=gte.${encodeURIComponent(new Date(now - DAY_MS).toISOString())}&status=in.(started,ok,failed)&select=id,status,created_at&order=created_at.desc&limit=${USER_ROWS_READ}`);
   const own = mine.filter((r) => counted(r.status));
   const lastMinute = own.filter((r) => Date.parse(String(r.created_at)) > now - LIMIT_MINUTE_MS).length;
   if (lastMinute > LIMIT_PER_MINUTE) { await updateRow(d, rowId, { status: 'limited' }); throw new HttpError('limit', undefined, 'per_minute'); }   // R:limit_minute
@@ -745,6 +773,7 @@ interface Ctx {
   cfStatus: number;
   reason: string;
   rowId: string;
+  logged: boolean;         // true once the log row is inserted (admit sets it)
 }
 
 async function render(d: Deps, html: string, ctx: Ctx): Promise<Rendered> {
@@ -828,12 +857,17 @@ function logLine(d: Deps, outcome: string, code: string, ctx: Ctx): void {
 
 /* ---------- entry ---------- */
 
+// Deletes log rows older than RETENTION_DAYS. Best effort: a throw or a non-2xx answer is ignored and never changes the reply.
+async function pruneLog(d: Deps): Promise<void> {
+  try { await rest(d, `estimate_pdf_renders?created_at=lt.${encodeURIComponent(new Date((d.now ?? Date.now)() - RETENTION_DAYS * DAY_MS).toISOString())}`, { method: 'DELETE' }); } catch { /* ignored */ }
+}
+
 export async function handle(req: Request, d: Deps): Promise<Response> {
   const cors = corsHeaders(req, d.allowedOrigins ?? ALLOWED_ORIGINS);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (req.method !== 'POST') return reply(405, { error: 'method', message: ERRORS.method[1] }, cors);   // R:method_post_only
 
-  const ctx: Ctx = { view: '', inBytes: 0, htmlChars: 0, pdfBytes: 0, ms: null, msSource: '-', cfStatus: 0, reason: '', rowId: '' };
+  const ctx: Ctx = { view: '', inBytes: 0, htmlChars: 0, pdfBytes: 0, ms: null, msSource: '-', cfStatus: 0, reason: '', rowId: '', logged: false };
   try {
     if (!d.env.SUPABASE_URL || !d.env.SUPABASE_ANON_KEY || !d.env.SUPABASE_SERVICE_ROLE_KEY) throw new HttpError('config', undefined, 'supabase_env');
     if (!d.env.CF_ACCOUNT_ID || !d.env.CF_API_TOKEN) throw new HttpError('config', undefined, 'cf_env');   // R:config_cf
@@ -854,7 +888,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     checkSnapshot(view, html);
 
     // 7. limits (insert-first)
-    const adm = await admit(d, uid, view);
+    const adm = await admit(d, uid, view, ctx);
     ctx.rowId = adm.rowId;
 
     // 8 and 9. render and verify. From here on the row is updated whatever happens.
@@ -868,8 +902,6 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     }
     ctx.pdfBytes = rendered.bytes.length;
     await updateRow(d, adm.rowId, { status: 'ok', ms: rendered.ms });
-    // 10. retention (best effort, errors ignored), then reply
-    try { await rest(d, `estimate_pdf_renders?created_at=lt.${encodeURIComponent(new Date((d.now ?? Date.now)() - RETENTION_DAYS * DAY_MS).toISOString())}`, { method: 'DELETE' }); } catch { /* ignored */ }
     logLine(d, 'ok', 'ok', ctx);
     return reply(200, { pdfBase64: toBase64(rendered.bytes), pages: rendered.pages, bytes: rendered.bytes.length }, cors);
   } catch (e) {
@@ -880,5 +912,8 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     }
     console.error('estimate-pdf: unexpected error:', scrub((e as Error)?.name, [d.env.CF_API_TOKEN, d.env.CF_ACCOUNT_ID]));
     return reply(500, { error: 'internal', message: 'Something went wrong. Please try again.' }, cors);
+  } finally {
+    // 10. retention: once for every request that wrote a log row, whatever its outcome, before the reply goes out (best effort)
+    if (ctx.logged) await pruneLog(d);   // R:prune_call
   }
 }

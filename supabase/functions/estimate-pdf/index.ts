@@ -3,7 +3,7 @@
 // limits renders per user and per day, renders the page with Cloudflare Browser Run and returns the PDF as base64.
 // All logic lives in handler.ts (it has no imports, so it also runs under Node for the tests).
 //
-// NOT DEPLOYED. Deploy (Atlas, after Sentinel's review and Leo's yes):  supabase functions deploy estimate-pdf
+// NOT DEPLOYED. Sentinel deploys it (deploy_edge_function with verify_jwt on; CLI form: supabase functions deploy estimate-pdf), only after its code review is CLEAR and Leo says yes. Atlas never deploys.
 //   verify_jwt stays ON (the gateway then rejects missing and malformed tokens before this code starts); the handler still
 //   verifies the user itself, because the public anon key is also a validly signed project JWT and passes the gateway check.
 // Env:
