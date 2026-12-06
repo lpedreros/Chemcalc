@@ -190,26 +190,33 @@ test('a small file that declares 5000 x 5000 pixels is too_many_pixels for each 
   }
   assert.deepEqual(await edge(png, 0, 10), { status: 422, err: 'not_image' }, 'a zero side cannot be read');
 });
-test('a body over 500,000 bytes stops reading (the reader is cancelled, at most the cap plus one chunk was read); exactly 500,000 passes', async () => {
+test('a body over 1,000,000 bytes stops reading (the reader is cancelled, at most the cap plus one chunk was read); exactly 1,000,000 passes', async () => {
   const chunk = 64 * 1024;
   const mk = (total) => { const all = pad(png(10, 10, 200), total); const chunks = []; for (let i = 0; i < all.length; i += chunk) chunks.push(all.subarray(i, i + chunk)); return chunks; };
   let w = world(); w.setAddress(ADDR); const big = site(w, ADDR, null, { chunks: mk(2_000_000) });
   let r = await call(w); assert.equal(r.status, 413); assert.equal((await body(r)).error, 'too_large');
-  assert.equal(big.stats.cancelled, true, 'the reader was cancelled'); assert.ok(big.stats.bytesRead <= 500000 + chunk, 'read ' + big.stats.bytesRead);
+  assert.equal(big.stats.cancelled, true, 'the reader was cancelled'); assert.ok(big.stats.bytesRead <= 1000000 + chunk, 'read ' + big.stats.bytesRead);
   assert.equal(w.objects.size, 0); assert.equal(w.log[0].reason, 'too_large');
-  w = world(); w.setAddress(ADDR); const exact = site(w, ADDR, null, { chunks: mk(500000) });
-  r = await call(w); assert.equal(r.status, 200, 'exactly 500,000 bytes is fine'); assert.equal(w.uploads[0].size, 500000); void exact;
-  w = world(); w.setAddress(ADDR); site(w, ADDR, null, { chunks: mk(500001) });
-  r = await call(w); assert.equal(r.status, 413, '500,001 is over');
+  w = world(); w.setAddress(ADDR); const exact = site(w, ADDR, null, { chunks: mk(1000000) });
+  r = await call(w); assert.equal(r.status, 200, 'exactly 1,000,000 bytes is fine'); assert.equal(w.uploads[0].size, 1000000); void exact;
+  w = world(); w.setAddress(ADDR); site(w, ADDR, null, { chunks: mk(1000001) });
+  r = await call(w); assert.equal(r.status, 413, '1,000,001 is over');
 });
 test('a declared Content-Length over the cap is refused without reading a byte', async () => {
-  const w = world(); w.setAddress(ADDR); const s = site(w, ADDR, png(), { headers: { 'Content-Length': '500001' } });
+  const w = world(); w.setAddress(ADDR); const s = site(w, ADDR, png(), { headers: { 'Content-Length': '1000001' } });
   const r = await call(w); assert.equal(r.status, 413);
   assert.equal(s.stats?.reads ?? 0, 0, 'no body read'); assert.equal(s.stats?.cancelled, true);
-  const w2 = world(); w2.setAddress(ADDR); site(w2, ADDR, png(), { headers: { 'Content-Length': '500000' } });
-  assert.equal((await call(w2)).status, 200, 'a declared 500000 is not refused early');
+  const w2 = world(); w2.setAddress(ADDR); site(w2, ADDR, png(), { headers: { 'Content-Length': '1000000' } });
+  assert.equal((await call(w2)).status, 200, 'a declared 1000000 is not refused early');
   const w3 = world(); w3.setAddress(ADDR); site(w3, ADDR, png(), { headers: { 'Content-Length': '12' } });   // a lying header: the bytes actually read decide
   assert.equal((await call(w3)).status, 200);
+});
+
+test('a valid image of 900,000 bytes copies (above the old 500 KB limit); one of 400,000 bytes still copies', async () => {
+  for (const total of [900000, 400000]) {
+    const w = world(); w.setAddress(ADDR); site(w, ADDR, pad(png(10, 10, 200), total));
+    const r = await call(w); assert.equal(r.status, 200, total + ' bytes copies'); assert.equal(w.uploads[0].size, total);
+  }
 });
 
 /* ====================== 5. Drive and Dropbox through redirects ====================== */
@@ -486,7 +493,7 @@ test('a missing environment value is 500 config and nothing is called', async ()
 test('every error answer has the shape { error, message } with the fixed sentence of the table (never server text)', async () => {
   const sentences = { bad_address: 'That logo address is not a web address we can use. It must start with https://.', blocked: 'ChemCalc cannot download from that address.', folder_link: 'That is a folder link. Paste the link to the logo file itself.',
     fetch_failed: 'ChemCalc could not download that address. Check the link and try again.', site_refused: 'That website would not let ChemCalc download the image. If it is in Google Drive or Dropbox, set sharing to "Anyone with the link" and paste that link.',
-    not_image: 'That link does not open a PNG, JPEG, GIF or WebP picture. If it is in Google Drive or Dropbox, set sharing to "Anyone with the link" and paste that link.', too_large: 'That image is bigger than 500 KB.',
+    not_image: 'That link does not open a PNG, JPEG, GIF or WebP picture. If it is in Google Drive or Dropbox, set sharing to "Anyone with the link" and paste that link.', too_large: 'That image is bigger than 1 MB.',
     too_many_pixels: 'That image has too many pixels. Use one that is 4096 pixels or less on each side and no more than 16 million pixels in total.', storage_failed: 'ChemCalc could not save the copy. Please try again.' };
   const status = { bad_address: 400, blocked: 400, folder_link: 400, fetch_failed: 502, site_refused: 502, not_image: 422, too_large: 413, too_many_pixels: 422, storage_failed: 502 };
   for (const [code, s] of Object.entries(sentences)) { const e = new H.HttpError(code); assert.equal(e.message, s); assert.equal(e.status, status[code]); }

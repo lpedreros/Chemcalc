@@ -16,7 +16,7 @@
      4 limits, insert-first, BEFORE any outbound request   5 make the address ready (Drive / Dropbox share links), check it, download it
      6 check the bytes (type from the first bytes, pixel size from the header)   7 store   8 record (conditional write), prune   9 reply
 
-   LIMITS: per user 3 per rolling 60 s and 20 per 24 h; 500,000 bytes; one 10 s deadline for DNS, connect, headers, every redirect and the body.
+   LIMITS: per user 3 per rolling 60 s and 20 per 24 h; 1,000,000 bytes; one 10 s deadline for DNS, connect, headers, every redirect and the body.
    The log table (logo_import_log) holds only: when, which account, the outcome and a fixed reason code. Never an address, host, file or image.
 
    No imports on purpose: the file runs unchanged under Node for the tests and under Deno in Supabase (fetch, DNS, env and the clock are injected).
@@ -44,7 +44,7 @@ export interface Deps {
 /* ---------- every number in one place ---------- */
 
 export const ALLOWED_ORIGINS = ['https://chemcalc.co', 'https://testing.chemcalc.co'];
-export const MAX_COPY_BYTES = 500000;
+export const MAX_COPY_BYTES = 1000000;
 export const FETCH_TIMEOUT_MS = 10000;          // one deadline: DNS, connect, headers, every redirect hop and the body
 export const MAX_REDIRECTS = 3;
 export const MAX_ADDRESS_CHARS = 2000;
@@ -75,7 +75,7 @@ const ERRORS = {
   fetch_failed:     [502, 'ChemCalc could not download that address. Check the link and try again.'],
   site_refused:     [502, 'That website would not let ChemCalc download the image. If it is in Google Drive or Dropbox, set sharing to "Anyone with the link" and paste that link.'],
   not_image:        [422, 'That link does not open a PNG, JPEG, GIF or WebP picture. If it is in Google Drive or Dropbox, set sharing to "Anyone with the link" and paste that link.'],
-  too_large:        [413, 'That image is bigger than 500 KB.'],
+  too_large:        [413, 'That image is bigger than 1 MB.'],
   too_many_pixels:  [422, 'That image has too many pixels. Use one that is 4096 pixels or less on each side and no more than 16 million pixels in total.'],
   limit:            [429, 'Too many logo copies just now. Wait a minute and try again.'],
   limit_day:        [429, 'You have reached the daily limit for copying logos. Your logo still prints.'],

@@ -1,6 +1,6 @@
 // supabase/functions/logo-import/index.ts
 // Copies a Pro user's business logo into ChemCalc's own storage: reads the caller's saved Logo URL from their own profiles row,
-// downloads the image once (https only, public internet only, at most 500 KB, PNG/JPEG/GIF/WebP checked by content), keeps the copy in the
+// downloads the image once (https only, public internet only, at most 1 MB, PNG/JPEG/GIF/WebP checked by content), keeps the copy in the
 // public bucket `business-logos` and records the copy on their profile. Google Drive and Dropbox share links are turned into direct
 // download addresses first. The browser calls it with an EMPTY body: nothing the caller sends is used.
 // All logic lives in handler.ts (it has no imports, so it also runs under Node for the tests).

@@ -173,7 +173,7 @@ test('T3 errors: no body gives the generic phrase; the function\'s own sentence 
   assert.equal(await reason({ data: { ok: true, status: 'copied', copyUrl: 'http://x/y', source: ADDR }, error: null }), GENERIC, 'a copy address that is not https is not trusted');
 });
 test('T3b every status of the function shows the function\'s own sentence, never invented text', async () => {
-  const cases = [[409, 'changed', 'The address changed while it was being copied.'], [413, 'too_large', 'That image is bigger than 500 KB.'], [422, 'too_many_pixels', 'The picture has too many pixels.'],
+  const cases = [[409, 'changed', 'The address changed while it was being copied.'], [413, 'too_large', 'That image is bigger than 1 MB.'], [422, 'too_many_pixels', 'The picture has too many pixels.'],
     [429, 'limit_day', 'You have copied 20 logos today.'], [502, 'fetch_failed', 'ChemCalc could not download the image.'], [403, 'pro_required', 'The logo copy is a Pro feature.'], [400, 'folder_link', 'That link is a folder.']];
   for (const [status, code, message] of cases) {
     const w = world(); w.invokeImpl = async () => errBody(status, { error: code, message });
