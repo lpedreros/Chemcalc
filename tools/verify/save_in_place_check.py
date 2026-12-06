@@ -80,7 +80,7 @@ class Browser:
         exe = next((b for b in BROWSERS if b and os.path.exists(b)), None)
         if not exe: raise SystemExit("no Chrome/Edge found; set CHEMCALC_BROWSER")
         self.prof = tempfile.mkdtemp(prefix="savecheck-")
-        self.proc = subprocess.Popen([exe, "--headless=new", "--disable-gpu", "--remote-debugging-port=%d" % PORT, "--remote-allow-origins=*",
+        self.proc = subprocess.Popen([exe, "--headless=" + os.environ.get("CHEMCALC_HEADLESS", "new"), "--disable-gpu", "--remote-debugging-port=%d" % PORT, "--remote-allow-origins=*",
                                       "--user-data-dir=" + self.prof, "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         page = None
         for _ in range(60):
@@ -150,7 +150,7 @@ FAKE = r"""
     auth: { getSession: async () => ({ data: { session: session() }, error: null }), getUser: async () => ({ data: { user: st.user }, error: null }),
             onAuthStateChange: cb => ({ data: { subscription: { unsubscribe() {} } } }), signOut: async () => ({ error: null }) },
     from: query,
-    functions: { invoke: async (name, o) => { st.calls.push({ table: 'fn:' + name, op: 'invoke', payload: o && o.body }); st.cards++; return { data: { card: { id: 'card-' + st.cards } }, error: null }; } },
+    functions: { invoke: async (name, o) => { if (name === 'estimate-pdf') return { data: { pdfBase64: 'JVBERi0xLjQK', pages: 1, bytes: 9 }, error: null }; st.calls.push({ table: 'fn:' + name, op: 'invoke', payload: o && o.body }); st.cards++; return { data: { card: { id: 'card-' + st.cards } }, error: null }; } },
     storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: '' } }) }) }
   };
   Object.defineProperty(window, 'supabase', { configurable: true, get() { return { createClient: () => client }; }, set() {} });
@@ -258,8 +258,8 @@ def main():
         print("=== T9: Add to Trello on a loaded estimate ===")
         page(); br.ev("openLoadDraftModal(); 1"); time.sleep(0.8); br.ev("document.querySelector('#savedEstimatesList .saved-item').click(); 1"); time.sleep(1.0)
         br.ev("_trelloConnected = true; _trelloListId = 'L1'; _trelloListName = 'List'; _trelloBoardName = 'Board'; 1"); clear()
-        br.ev("addToTrello(); 1"); time.sleep(1.2)
-        ups = calls(op="update"); fn = calls("fn:trello")
+        br.ev("setFormat('summary'); addToTrello(); 1"); time.sleep(3.0)   # Stage 3: the Summary view has no popup; the PDF is made by the estimate-pdf function (faked above), then the card, then the attach
+        ups = calls(op="update"); fn = [c for c in calls("fn:trello") if c["payload"] and c["payload"].get("action") == "card"]
         link_ok = bool(fn) and fn[0]["payload"]["desc"].rstrip().endswith("[View Estimate on ChemCalc](https://chemcalc.co/estimate.html?draft=E1)")
         tr = [c for c in ups if c["payload"].get("trello_card_id")]
         check("T9 Add to Trello on a loaded estimate -> 0 inserts, 1 content update on E1, 1 card, card link ends ?draft=E1, trello_card_id update targets E1",

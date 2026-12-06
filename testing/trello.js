@@ -371,8 +371,45 @@ async function trelloSaveBoardList() {
   _trelloSetStatus('Board and list saved.', false);
 }
 
-/* -- Main: Add to Trello ----------------------------------- */
+/* -- Main: Add to Trello -----------------------------------
+   Order (Stage 3): guard on, the choice popup (Itemized and Internal only), save the estimate, collect the data, make the PDF
+   on the server, THEN create the card, THEN attach. The PDF is made before the card exists, so a failed render never leaves a
+   card behind without the user's say. A second card is never created: if the PDF cannot be made the user is asked, and if the
+   attach fails after the card exists the user is told and nothing is retried. */
+var _trelloAddBusy = false;   // the in-flight guard: set at the first press, cleared in a finally on every way out
+var _trelloAddBtnText = null;
+
+function _trelloAddBusyUI(on) {
+  var btn = document.getElementById('addToTrelloBtn');
+  if (!btn) return;
+  if (on) {
+    _trelloAddBtnText = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = 'Adding to Trello…';
+  } else {
+    btn.disabled = false;
+    if (_trelloAddBtnText !== null) btn.innerHTML = _trelloAddBtnText;
+    _trelloAddBtnText = null;
+  }
+}
+
 async function addToTrello() {
+  if (_trelloAddBusy) return;   // a second press while one is running does nothing
+  _trelloAddBusy = true;
+  _trelloAddBusyUI(true);
+  try {
+    await _addToTrelloRun();
+  } catch (e) {
+    var st = document.getElementById('trelloSendStatus');
+    if (st) st.textContent = '';
+    alert('Failed to create Trello card: ' + ((e && e.message) || 'unknown error'));
+  } finally {
+    _trelloAddBusy = false;
+    _trelloAddBusyUI(false);
+  }
+}
+
+async function _addToTrelloRun() {
   if (!_trelloConnected) {
     alert('Please set up your Trello connection in My Business Info first.');
     return;
@@ -385,9 +422,14 @@ async function addToTrello() {
   var statusEl = document.getElementById('trelloSendStatus');
   function setStatus(msg) { if (statusEl) statusEl.textContent = msg; }
 
-  setStatus('Saving estimate\u2026');
+  // 1. Which version goes on the card: the view the user is on; Itemized and Internal ask first, Summary does not
+  var current = _snapView(window.currentPrintStyle);
+  var view = await _pdfAskView(current);
+  if (!view) return;   // Cancel: nothing is saved, rendered or created
 
-  // 0. Auto-save estimate to Supabase to get a shareable UUID
+  setStatus('Saving estimate…');
+
+  // 2. Auto-save estimate to Supabase to get a shareable UUID
   var estimateUUID = null;
   try {
     if (typeof window.saveCurrentEstimate === 'function' || typeof saveEstimateToSupabase === 'function') {
@@ -403,7 +445,7 @@ async function addToTrello() {
     console.warn('Auto-save for Trello link failed:', e);
   }
 
-  // 2. Build card content
+  // 3. Build card content
   var data = (typeof collectEstimateData === 'function') ? collectEstimateData() : {};
   var clientName = estimateClientName(data.clientCompany, data.clientFirst, data.clientLast);
   var contactName = [data.clientFirst, data.clientLast].map(function (v) { return String(v || '').trim(); }).filter(Boolean).join(' ');
@@ -455,8 +497,26 @@ async function addToTrello() {
 
   var desc = descLines.join('\n');
 
-  // 3. Create Trello card
-  setStatus('Creating Trello card\u2026');
+  // 4. The PDF, made on the server from a clean copy of the page. Whatever goes wrong, the user decides about the card.
+  var pdfBase64 = '', logoNote = '', pdfFailure = '';
+  setStatus('Making the PDF… this can take up to a minute');
+  try {
+    var snap = await _snapBuild(view, data);
+    logoNote = snap.logoNote;
+    var made = await _pdfRequest(view, snap.html);
+    pdfBase64 = made.pdfBase64;
+    if (pdfBase64.length > 2000000) throw Object.assign(new Error('the PDF is too large'), { reason: 'the PDF is too large for Trello here' });
+  } catch (e) {
+    pdfBase64 = '';
+    pdfFailure = (e && e.reason) || (e && e.snapshotTooLarge ? 'the estimate page is too large to send' : 'the page could not be prepared');
+  }
+  if (pdfFailure) {
+    setStatus('');
+    if (!confirm('The PDF could not be made (' + pdfFailure + '). Create the Trello card without it?')) return;   // No: nothing is created, the estimate stays saved
+  }
+
+  // 5. Create Trello card
+  setStatus('Creating Trello card…');
   try {
     var cardRes = await _trelloCall({ action: 'card', idList: _trelloListId, name: cardName, desc: desc });
     var card = cardRes.card;
@@ -476,38 +536,801 @@ async function addToTrello() {
       }
     }
 
-    // Attach the client-ready PDF (Summary, or Itemized when that is selected; never the Internal Copy).
-    // The card already exists, so a failure here is reported and never creates another card.
+    // Attach the PDF made above. The card already exists, so a failure here is reported and never creates another card.
     var attachError = '';
-    setStatus('Attaching estimate PDF\u2026');
-    try {
-      if (!card || !card.id) throw new Error('Trello did not return the new card');
-      var pdfStyle = (window.currentPrintStyle === 'itemized') ? 'itemized' : 'summary';
-      var pdfBlob = await _capturePrintPDF(pdfStyle);
-      if (!pdfBlob) throw new Error('the PDF tool did not load');
-      var pdfBase64 = await _blobToBase64(pdfBlob);
-      if (pdfBase64.length > 2000000) throw new Error('the PDF is too large');
-      await _trelloCall({
-        action: 'attach',
-        idCard: card.id,
-        filename: estimateFileName(data, pdfStyle === 'itemized' ? 'Itemized' : ''),
-        pdfBase64: pdfBase64
-      });
-    } catch (e) {
-      attachError = (e && e.message) || 'unknown error';
+    if (pdfBase64) {
+      setStatus('Attaching estimate PDF…');
+      try {
+        if (!card || !card.id) throw new Error('Trello did not return the new card');
+        await _trelloCall({
+          action: 'attach',
+          idCard: card.id,
+          filename: estimateFileName(data, _pdfFileLabel(view)),
+          pdfBase64: pdfBase64
+        });
+      } catch (e) {
+        attachError = (e && e.message) || 'unknown error';
+      }
     }
 
     setStatus('');
     var cardWhere = 'Card added to Trello: "' + _trelloListName + '" on "' + _trelloBoardName + '"';
-    if (attachError) {
-      alert(cardWhere + ', but the estimate PDF could not be attached (' + attachError + '). Print the estimate to PDF and attach it on the card by hand.');
+    var logoSentence = (pdfBase64 && logoNote) ? ' Your logo could not be included in the PDF (' + logoNote + ').' : '';
+    if (!pdfBase64) {
+      alert(cardWhere + ', without a PDF.');
+    } else if (attachError) {
+      alert(cardWhere + ', but the estimate PDF could not be attached (' + attachError + '). Print the estimate to PDF and attach it on the card by hand.' + logoSentence);
     } else {
-      alert(cardWhere + ', with the estimate PDF attached.');
+      alert(cardWhere + ', with the estimate PDF attached.' + logoSentence);
     }
   } catch (e) {
     setStatus('');
     alert('Failed to create Trello card: ' + e.message);
   }
+}
+
+/* ============================================================================================================================
+   SERVER-MADE PDF (Stage 3): a clean copy of the estimate page (the SNAPSHOT) goes to the `estimate-pdf` Edge Function, which
+   has Cloudflare print it with the real print layout and sends the PDF back. The function REFUSES, and never repairs, a page
+   that breaks its rules (supabase/functions/estimate-pdf/handler.ts, SNAPSHOT_CONTRACT.md), so everything below makes the page
+   clean BEFORE it is sent. Pure helpers (_snapRewriteCss, _snapMediaQuery, _snapLogoKind, _pdfReasonText, _pdfChoices ...) are
+   tested in node (tools/verify/estimate_snapshot_client.test.mjs); the DOM work is tested in a real browser
+   (tools/verify/estimate_snapshot_browser_check.py).
+   ============================================================================================================================ */
+
+var _PDF_FUNCTION = 'estimate-pdf';
+var _PDF_ABORT_MS = 130000;            // the function can legitimately take about 116 s; Supabase cuts at 150 s
+var _SNAP_MAX_BYTES = 2500000;         // the server's cap on the whole request body, in UTF-8 bytes
+var _SNAP_MAX_DATA_URI = 400000;       // the server's cap on one embedded image (characters of the data URI)
+var _SNAP_PAGE_W = 720;                // 7.5in, the printable width of a Letter page with 0.5in margins, in CSS px
+
+/* ---- the server's allowlists, kept in ONE place here and checked against handler.ts by the node test ---- */
+var _SNAP_TAGS = ['html', 'head', 'meta', 'title', 'style', 'body', 'div', 'span', 'p', 'label', 'strong', 'b', 'em', 'i', 'u', 'small', 'sub', 'sup',
+  'br', 'hr', 'a', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'colgroup', 'col', 'caption',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'section', 'header', 'footer', 'main', 'aside', 'img', 'input', 'select', 'option', 'textarea',
+  'svg', 'g', 'path', 'line', 'circle', 'rect', 'polyline', 'polygon', 'symbol', 'use'];
+var _SNAP_SVG_TAGS = ['svg', 'g', 'path', 'line', 'circle', 'rect', 'polyline', 'polygon', 'symbol', 'use'];
+var _SNAP_SVG_ATTRS = ['viewbox', 'width', 'height', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'd', 'points', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'transform'];
+// 'hidden' is the one global attribute of the server that is NOT sent: a node that carries it is deleted, and the server refuses it
+var _SNAP_GLOBAL_ATTRS = ['class', 'id', 'style', 'lang', 'dir', 'role', 'title', 'aria-hidden', 'aria-label'];
+var _SNAP_TAG_ATTRS = {
+  meta: ['charset'], a: ['href'], img: ['src', 'alt', 'width', 'height'],
+  input: ['type', 'value', 'placeholder', 'checked', 'disabled', 'readonly', 'size'],
+  td: ['colspan', 'rowspan', 'scope'], th: ['colspan', 'rowspan', 'scope'], col: ['span'], colgroup: ['span'],
+  textarea: ['rows', 'cols', 'placeholder', 'readonly', 'disabled'], option: ['value', 'selected'],
+  svg: _SNAP_SVG_ATTRS.concat(['xmlns']), g: _SNAP_SVG_ATTRS, path: _SNAP_SVG_ATTRS, line: _SNAP_SVG_ATTRS, circle: _SNAP_SVG_ATTRS, rect: _SNAP_SVG_ATTRS,
+  polyline: _SNAP_SVG_ATTRS, polygon: _SNAP_SVG_ATTRS, symbol: _SNAP_SVG_ATTRS, use: _SNAP_SVG_ATTRS.concat(['href'])
+};
+var _SNAP_INPUT_TYPES = ['text', 'number', 'date', 'email', 'tel', 'checkbox'];
+var _SNAP_AT_RULES = ['media', 'page', 'keyframes', 'supports'];
+// elements that go with their whole subtree; any other tag the server does not know is unwrapped (its children stay), a custom element (hyphen) goes
+var _SNAP_DELETE_TAGS = ['script', 'noscript', 'link', 'base', 'template', 'iframe', 'object', 'embed', 'form', 'button', 'canvas', 'style', 'video', 'audio',
+  'source', 'track', 'picture', 'map', 'area', 'dialog', 'frame', 'frameset', 'applet', 'foreignobject', 'head'];
+// what a customer view must not carry (the server's LEAK_* lists); the cost columns are emptied, not deleted (see _snapEmptyCostCell)
+var _SNAP_LEAK_CLASSES = ['col-cost', 'col-markup', 'col-retail', 'markup-control', 'markup-input', 'cost-input', 'markup-row-input', 'internal-summary', 'internal-label'];
+var _SNAP_LEAK_IDS = ['internalsummary', 'sumcostmaterials', 'grossprofit', 'marginpct', 'materialsmarkup'];
+var _SNAP_COST_COLUMNS = ['col-cost', 'col-markup', 'col-retail'];
+// the exact inline box of an emptied cost cell (SNAPSHOT_CONTRACT.md): the print CSS keeps those columns in the grid at zero width
+var _SNAP_ZERO_BOX = 'display:table-cell !important; width:0 !important; min-width:0 !important; max-width:0 !important; padding:0 !important; border:0 !important; font-size:0 !important; line-height:0 !important; overflow:hidden !important';
+
+function _snapHas(list, v) { return list.indexOf(v) !== -1; }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   CSS: the text of the page's stylesheets, rewritten so that the server accepts it and Cloudflare (which evaluates width
+   media queries at about 816 px, while the PDF page is 720 px wide) lays the page out as the real print does.
+   --------------------------------------------------------------------------------------------------------------------- */
+
+/* Truth of one width condition at 720 px: true, false, or null when it is not a width condition this code understands. */
+function _snapWidthTruth(inner) {
+  var W = _SNAP_PAGE_W;
+  function len(v) {
+    var m = /^\s*(-?\d*\.?\d+)\s*(px|em|rem)?\s*$/i.exec(v);
+    if (!m) return null;
+    var n = parseFloat(m[1]), u = (m[2] || '').toLowerCase();
+    if (u === 'px') return n;
+    if (u === 'em' || u === 'rem') return n * 16;   // in a media query an em is the browser's initial font size
+    return n === 0 ? 0 : null;
+  }
+  function cmp(a, op, b) { return op === '<' ? a < b : op === '<=' ? a <= b : op === '>' ? a > b : op === '>=' ? a >= b : a === b; }
+  var s = String(inner).trim(), m = /^(min-width|max-width|width)\s*:\s*(.+)$/i.exec(s);
+  if (m) {
+    var v = len(m[2]);
+    if (v === null) return null;
+    var name = m[1].toLowerCase();
+    return name === 'min-width' ? W >= v : name === 'max-width' ? W <= v : W === v;
+  }
+  var parts = s.split(/\s*(<=|>=|<|>|=)\s*/);   // [a, op, b] or [a, op, b, op, c]
+  if (parts.length === 3 && /^width$/i.test(parts[0])) { var b1 = len(parts[2]); return b1 === null ? null : cmp(W, parts[1], b1); }
+  if (parts.length === 3 && /^width$/i.test(parts[2])) { var a1 = len(parts[0]); return a1 === null ? null : cmp(a1, parts[1], W); }
+  if (parts.length === 5 && /^width$/i.test(parts[2])) {
+    var lo = len(parts[0]), hi = len(parts[4]);
+    return (lo === null || hi === null) ? null : (cmp(lo, parts[1], W) && cmp(W, parts[3], hi));
+  }
+  return null;
+}
+
+/* The top-level pieces of a media condition: [{word:'and'|'or'|null, text}] split at and / or outside parentheses. */
+function _snapSplitCond(str) {
+  var out = [], depth = 0, cur = '', word = null, i = 0, s = String(str);
+  while (i < s.length) {
+    var ch = s.charAt(i);
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (depth === 0 && /\s/.test(ch)) {
+      var m = /^\s+(and|or)\s+/i.exec(s.slice(i));
+      if (m && cur.trim()) { out.push({ word: word, text: cur.trim() }); word = m[1].toLowerCase(); cur = ''; i += m[0].length; continue; }
+    }
+    cur += ch;
+    i++;
+  }
+  if (cur.trim()) out.push({ word: word, text: cur.trim() });
+  return out;
+}
+
+/* One term of a media condition: "(feature)", "((nested))", "not (term)". Returns { c: true|false|null, s: text }. */
+function _snapEvalTerm(t) {
+  t = String(t).trim();
+  var neg = /^not\s+/i.exec(t);
+  if (neg) {
+    var r0 = _snapEvalTerm(t.slice(neg[0].length));
+    return r0.c === null ? { c: null, s: 'not ' + r0.s } : { c: !r0.c, s: '' };
+  }
+  if (t.charAt(0) === '(' && t.charAt(t.length - 1) === ')') {
+    var inner = t.slice(1, -1).trim(), w = _snapWidthTruth(inner);
+    if (w !== null) return { c: w, s: '' };
+    if (inner.charAt(0) === '(' || /^not\s/i.test(inner)) {
+      var r = _snapEvalCond(inner);
+      return r.c === null ? { c: null, s: '(' + r.s + ')' } : r;
+    }
+    return { c: null, s: '(' + inner + ')' };
+  }
+  return { c: null, s: t };
+}
+
+/* A media condition (terms joined by and, or by or): width conditions become constants and are simplified away. */
+function _snapEvalCond(str) {
+  var parts = _snapSplitCond(str);
+  if (!parts.length) return { c: null, s: '' };
+  var isOr = parts.length > 1 && parts[1].word === 'or';
+  var kept = [], i;
+  for (i = 0; i < parts.length; i++) {
+    var r = _snapEvalTerm(parts[i].text);
+    if (r.c === null) { kept.push(r.s); continue; }
+    if (isOr) { if (r.c) return { c: true, s: '' }; } else if (!r.c) return { c: false, s: '' };
+  }
+  if (!kept.length) return { c: !isOr, s: '' };
+  return { c: null, s: kept.join(isOr ? ' or ' : ' and ') };
+}
+
+/* One media query of a list ("screen and (min-width: 768px)") with its width conditions decided for a 720 px page. The media
+   TYPE (print, screen, all) and every other feature stay as they are: Chromium decides those. */
+function _snapMediaQuery(q) {
+  q = String(q).trim();
+  if (!q) return q;
+  var typed = /^(not\s+|only\s+)?([a-z][a-z-]*)(?:\s+and\s+([\s\S]+))?$/i.exec(q);
+  if (!typed || /^not\s*\(/i.test(q) || /^(and|or|not|only)$/i.test(typed[2])) {
+    var pure = _snapEvalCond(q);
+    return pure.c === true ? 'all' : pure.c === false ? 'not all' : pure.s;
+  }
+  var negated = /^not/i.test(typed[1] || ''), type = typed[2].toLowerCase();
+  if (!typed[3]) return negated ? 'not ' + type : type;
+  var r = _snapEvalCond(typed[3]);
+  if (r.c === false) return negated ? 'all' : 'not all';
+  if (r.c === true) return negated ? 'not ' + type : type;
+  return (negated ? 'not ' : '') + type + ' and ' + r.s;
+}
+
+function _snapMediaQueryList(list) {
+  var out = [], depth = 0, cur = '', s = String(list);
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  out.push(cur);
+  return out.map(_snapMediaQuery).join(', ');
+}
+
+/* Comments out, the way a browser reads CSS: a slash-star inside a quoted string or inside an unquoted url( ... ) is not a comment. */
+function _snapStripCssComments(css) {
+  var s = String(css), n = s.length, out = '', i = 0, run = 0;
+  while (i < n) {
+    var c = s.charAt(i);
+    if (c === '"' || c === "'") {
+      var j = i + 1;
+      while (j < n && s.charAt(j) !== c && s.charAt(j) !== '\n' && s.charAt(j) !== '\r' && s.charAt(j) !== '\f') {
+        if (s.charAt(j) === '\\') j++;   // an escaped quote does not end the string
+        j++;
+      }
+      if (j >= n || s.charAt(j) !== c) throw new Error('a stylesheet has a string that does not close');
+      i = j + 1;
+      continue;
+    }
+    if (c === '/' && s.charAt(i + 1) === '*') {
+      var e = s.indexOf('*/', i + 2);
+      if (e === -1) throw new Error('a stylesheet has a comment that does not close');
+      out += s.slice(run, i) + ' ';
+      i = e + 2;
+      run = i;
+      continue;
+    }
+    if ((c === 'u' || c === 'U') && s.substr(i, 4).toLowerCase() === 'url(') {
+      var q = s.charAt(i + 4);
+      if (q !== '"' && q !== "'") {   // an unquoted url token runs to its ")" and holds no comments
+        var close = s.indexOf(')', i + 4);
+        i = close === -1 ? n : close;
+        continue;
+      }
+    }
+    i++;
+  }
+  return out + s.slice(run);
+}
+
+/* CSS backslash escapes decoded to their character. In a string the character is kept when it is safe to write back; an escape that
+   would produce a quote, a backslash or a line break, or any escape outside a string (in a selector or a name), cannot be decoded
+   without changing what the rule means, so the whole declaration or rule is reported as unusable (ok:false) and left out. */
+function _snapDecodeCssEscapes(text) {
+  var s = String(text), out = '', i = 0, quote = '', n = s.length;
+  if (s.indexOf('\\') === -1) return { ok: true, text: s, decoded: 0 };
+  var decoded = 0;
+  while (i < n) {
+    var c = s.charAt(i);
+    if (c === '\\') {
+      var m = /^\\([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?/.exec(s.slice(i, i + 9));
+      var ch, used;
+      if (m) {
+        var cp = parseInt(m[1], 16);
+        if (cp === 0 || (cp >= 0xD800 && cp <= 0xDFFF) || cp > 0x10FFFF) return { ok: false, text: '', decoded: decoded };
+        ch = String.fromCodePoint(cp);
+        used = m[0].length;
+      } else if (i + 1 < n && !/[\n\r\f]/.test(s.charAt(i + 1))) {
+        ch = s.charAt(i + 1);
+        used = 2;
+      } else {
+        return { ok: false, text: '', decoded: decoded };
+      }
+      if (!quote) return { ok: false, text: '', decoded: decoded };   // an escape in a name or selector
+      if (ch === '"' || ch === "'" || ch === '\\' || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(ch)) return { ok: false, text: '', decoded: decoded };
+      out += ch;
+      decoded++;
+      i += used;
+      continue;
+    }
+    if (quote) { if (c === quote) quote = ''; } else if (c === '"' || c === "'") quote = c;
+    out += c;
+    i++;
+  }
+  return { ok: true, text: out, decoded: decoded };
+}
+
+/* The server's declaration checks, run on the text of one declaration or selector (comments and backslashes already handled). */
+var _SNAP_BAD_FUNCTION_RE = /(?<![A-Za-z0-9_])(?:-(?:webkit|moz|o|ms)-)?(?:image-set|src|cross-fade|element|paint|image|expression)\s*\(/i;
+function _snapCssTextOk(t) {
+  if (t.indexOf('\\') !== -1) return false;
+  for (var at = t.indexOf('@'); at !== -1; at = t.indexOf('@', at + 1)) {
+    var k = at + 1;
+    while (k < t.length && /[A-Za-z0-9_-]/.test(t.charAt(k))) k++;
+    if (!_snapHas(_SNAP_AT_RULES, t.slice(at + 1, k).toLowerCase())) return false;
+  }
+  if (_SNAP_BAD_FUNCTION_RE.test(t)) return false;
+  var low = t.toLowerCase();
+  if (low.indexOf('javascript:') !== -1 || low.indexOf('vbscript:') !== -1) return false;
+  for (var u = low.indexOf('url('); u !== -1; u = low.indexOf('url(', u + 1)) {
+    var p = u + 4;
+    while (p < t.length && /\s/.test(t.charAt(p))) p++;
+    var q = '';
+    if (t.charAt(p) === '"' || t.charAt(p) === "'") { q = t.charAt(p); p++; }
+    if (t.charAt(p) === '#') {
+      p++;
+      var s0 = p;
+      while (p < t.length && /[A-Za-z0-9_-]/.test(t.charAt(p))) p++;
+      if (p === s0) return false;
+    } else if (low.indexOf('data:image/', p) === p) {
+      var m = /^data:image\/(png|jpeg|gif|webp);base64,/.exec(low.slice(p, p + 40));
+      if (!m) return false;
+      var ds = p;
+      p += m[0].length;
+      var b0 = p;
+      while (p < t.length && /[A-Za-z0-9+\/]/.test(t.charAt(p))) p++;
+      while (p < t.length && t.charAt(p) === '=' && p - b0 < 400000) p++;
+      if (p === b0 || p - ds > _SNAP_MAX_DATA_URI) return false;
+    } else return false;
+    if (q) { if (t.charAt(p) !== q) return false; p++; }
+    while (p < t.length && /\s/.test(t.charAt(p))) p++;
+    if (t.charAt(p) !== ')') return false;
+  }
+  return true;
+}
+
+/* Index of the first of the stop characters outside strings and parentheses, or -1. */
+function _snapCssScan(s, from, stops) {
+  var depth = 0, quote = '';
+  for (var i = from; i < s.length; i++) {
+    var c = s.charAt(i);
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; continue; }
+    if (c === '"' || c === "'") { quote = c; continue; }
+    if (c === '(') { depth++; continue; }
+    if (c === ')') { if (depth > 0) depth--; continue; }
+    if (depth === 0 && stops.indexOf(c) !== -1) return i;
+  }
+  return -1;
+}
+
+/* Index of the "}" that closes the block whose "{" is at `open`. */
+function _snapCssBlockEnd(s, open) {
+  var depth = 0, quote = '', paren = 0;
+  for (var i = open; i < s.length; i++) {
+    var c = s.charAt(i);
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; continue; }
+    if (c === '"' || c === "'") { quote = c; continue; }
+    if (c === '(') { paren++; continue; }
+    if (c === ')') { if (paren > 0) paren--; continue; }
+    if (paren > 0) continue;
+    if (c === '{') depth++;
+    else if (c === '}') { depth--; if (depth === 0) return i; }
+  }
+  return -1;
+}
+
+/* The list of rules and declarations between two braces (or the whole sheet), rewritten. */
+function _snapCssList(s, st) {
+  var out = '', i = 0, n = s.length;
+  while (i < n) {
+    while (i < n && /\s/.test(s.charAt(i))) i++;
+    if (i >= n) break;
+    var stop = _snapCssScan(s, i, ';{}');
+    if (stop === -1) { out += _snapCssDecl(s.slice(i), st); break; }   // the last declaration of a body has no ";"
+    var c = s.charAt(stop);
+    if (c === '}') { var frag = s.slice(i, stop); if (frag.trim()) { var dd = _snapCssDecl(frag, st); out += dd; } i = stop + 1; continue; }
+    if (c === ';') { out += _snapCssDecl(s.slice(i, stop), st); i = stop + 1; continue; }
+    // a block: prelude { body }
+    var end = _snapCssBlockEnd(s, stop);
+    if (end === -1) { st.dropped++; break; }
+    var prelude = s.slice(i, stop).trim(), body = s.slice(stop + 1, end);
+    i = end + 1;
+    if (prelude.charAt(0) === '@') {
+      var nm = /^@([A-Za-z0-9_-]+)/.exec(prelude), name = nm ? nm[1].toLowerCase() : '';
+      if (!_snapHas(_SNAP_AT_RULES, name)) { st.droppedAtRules++; continue; }
+      var dec = _snapDecodeCssEscapes(prelude);
+      if (!dec.ok || !_snapCssTextOk(dec.text)) { st.dropped++; continue; }
+      var head = dec.text;
+      if (name === 'media') {
+        var q = head.slice(6).trim();
+        var evaluated = _snapMediaQueryList(q);
+        if (evaluated !== q) st.mediaEvaluated++;
+        head = '@media ' + evaluated;
+      }
+      var inner = _snapCssList(body, st);
+      if (inner.trim()) out += head + '{' + inner + '}';
+      continue;
+    }
+    var dsel = _snapDecodeCssEscapes(prelude);
+    if (!dsel.ok || !_snapCssTextOk(dsel.text)) { st.dropped++; continue; }
+    var innerBody = _snapCssList(body, st);
+    if (innerBody.trim()) out += dsel.text + '{' + innerBody + '}';
+  }
+  return out;
+}
+
+function _snapCssDecl(raw, st) {
+  var t = raw.trim();
+  if (!t) return '';
+  if (t.charAt(0) === '@') { st.droppedAtRules++; return ''; }   // @import, @charset, @namespace ...
+  var dec = _snapDecodeCssEscapes(t);
+  if (!dec.ok || !_snapCssTextOk(dec.text)) { st.dropped++; return ''; }
+  st.decoded += dec.decoded;
+  return dec.text + ';';
+}
+
+/* The whole rewrite: { css, stats }. Throws only when the text is not readable CSS at all (an unclosed string or comment). */
+function _snapRewriteCss(css) {
+  var st = { dropped: 0, droppedAtRules: 0, mediaEvaluated: 0, decoded: 0 };
+  var plain = _snapStripCssComments(css);
+  return { css: _snapCssList(plain, st), stats: st };
+}
+
+/* An inline style attribute: the same declaration checks; an empty result means "remove the attribute". */
+function _snapCleanInlineStyle(value) {
+  var st = { dropped: 0, droppedAtRules: 0, mediaEvaluated: 0, decoded: 0 };
+  var plain = _snapStripCssComments(value);
+  var out = '', pieces = [], from = 0;
+  for (;;) {
+    var semi = _snapCssScan(plain, from, ';');
+    if (semi === -1) { pieces.push(plain.slice(from)); break; }
+    pieces.push(plain.slice(from, semi));
+    from = semi + 1;
+  }
+  pieces.forEach(function (p) { var d = _snapCssDecl(p, st); if (d) out += (out ? ' ' : '') + d; });
+  return out;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   Logo (Leo's decision 12): only PNG, JPEG, GIF and WebP go in; the type comes from the first bytes, not from a header.
+   --------------------------------------------------------------------------------------------------------------------- */
+function _snapLogoKind(bytes) {
+  var b = bytes;
+  if (!b || b.length < 12) return null;
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) return 'png';
+  if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'jpeg';
+  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return 'gif';
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'webp';
+  return null;
+}
+
+function _snapBytesToBase64(bytes) {
+  var parts = [];
+  for (var i = 0; i < bytes.length; i += 0x8000) parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
+  return btoa(parts.join(''));
+}
+
+/* The logo as an embedded image: resolves { src } or { omit: '<short reason>' }. Never rejects. */
+async function _snapLogo(src) {
+  src = String(src || '').trim();
+  if (!src) return { none: true };
+  var bytes;
+  try {
+    if (/^data:/i.test(src)) {
+      var m = /^data:[^,;]*(;base64)?,([\s\S]*)$/i.exec(src);
+      if (!m || !m[1]) return { omit: 'the image is not a PNG, JPEG, GIF or WebP' };
+      var bin = atob(m[2].slice(0, 64).replace(/[^A-Za-z0-9+\/]/g, '').slice(0, 64 - (64 % 4)));
+      var head = new Uint8Array(bin.length);
+      for (var k = 0; k < bin.length; k++) head[k] = bin.charCodeAt(k);
+      var kind0 = _snapLogoKind(head);
+      if (!kind0) return { omit: 'the image is not a PNG, JPEG, GIF or WebP' };
+      var uri = 'data:image/' + kind0 + ';base64,' + m[2].replace(/\s+/g, '');
+      if (uri.length > _SNAP_MAX_DATA_URI) return { omit: 'the image is too large' };
+      return { src: uri };
+    }
+    var res = await fetch(src, { mode: 'cors' });
+    if (!res.ok) return { omit: 'the image could not be loaded' };
+    bytes = new Uint8Array(await res.arrayBuffer());
+  } catch (e) {
+    return { omit: 'the image could not be loaded' };
+  }
+  var kind = _snapLogoKind(bytes);
+  if (!kind) return { omit: 'the image is not a PNG, JPEG, GIF or WebP' };
+  var data = 'data:image/' + kind + ';base64,' + _snapBytesToBase64(bytes);
+  if (data.length > _SNAP_MAX_DATA_URI) return { omit: 'the image is too large' };
+  return { src: data };
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   The live page to a clone (synchronous, in the view being attached), then the clone to a clean page.
+   --------------------------------------------------------------------------------------------------------------------- */
+
+function _snapView(v) { return v === 'itemized' || v === 'internal' ? v : 'summary'; }
+
+/* A copy of the real page showing view T. The page is switched to T, copied, and switched back in one synchronous block, so
+   the browser never paints the other view. The form values are written into the copy (cloneNode does not copy them). */
+function _snapCloneLive(T) {
+  var F = _snapView(typeof window.currentFormat === 'string' ? window.currentFormat : window.currentPrintStyle);
+  if (typeof populatePrintHeader === 'function') populatePrintHeader();
+  if (typeof syncAllPrintMirrors === 'function') syncAllPrintMirrors();
+  var clone = null;
+  try {
+    if (T !== F && typeof setFormat === 'function') setFormat(T);
+    clone = document.documentElement.cloneNode(true);
+    var live = document.querySelectorAll('input, textarea, select');
+    var copy = clone.querySelectorAll('input, textarea, select');
+    for (var i = 0; i < live.length && i < copy.length; i++) {
+      var a = live[i], b = copy[i], tag = a.tagName;
+      if (tag === 'INPUT') {
+        var type = (a.type || '').toLowerCase();
+        if (type === 'checkbox' || type === 'radio') { if (a.checked) b.setAttribute('checked', ''); else b.removeAttribute('checked'); }
+        else b.setAttribute('value', a.value);
+      } else if (tag === 'TEXTAREA') {
+        b.textContent = a.value;
+      } else {
+        var opts = b.querySelectorAll('option');
+        for (var o = 0; o < opts.length; o++) { if (o === a.selectedIndex) opts[o].setAttribute('selected', ''); else opts[o].removeAttribute('selected'); }
+      }
+    }
+  } finally {
+    if (T !== F && typeof setFormat === 'function') setFormat(F);
+  }
+  return clone;
+}
+
+function _snapTokens(el) {
+  var c = el.getAttribute && el.getAttribute('class');
+  return c ? String(c).toLowerCase().split(/\s+/).filter(Boolean) : [];
+}
+function _snapRemoveToken(el, token) {
+  var left = (el.getAttribute('class') || '').split(/\s+/).filter(function (t) { return t && t.toLowerCase() !== token; });
+  if (left.length) el.setAttribute('class', left.join(' ')); else el.removeAttribute('class');
+}
+
+/* A cost cell of a customer view: emptied and given the zero-width box, NOT deleted (see the contract, finding 2). */
+function _snapEmptyCostCell(el) {
+  while (el.firstChild) el.removeChild(el.firstChild);
+  var keep = {}, names = ['colspan', 'rowspan'];
+  names.forEach(function (n) { if (el.hasAttribute(n)) keep[n] = el.getAttribute(n); });
+  while (el.attributes.length) el.removeAttribute(el.attributes[0].name);
+  Object.keys(keep).forEach(function (n) { el.setAttribute(n, keep[n]); });
+  el.setAttribute('style', _SNAP_ZERO_BOX);
+}
+
+/* The rules of dispatch decision D14 b to e, applied to the clone. Returns counts for the report. */
+function _snapCleanTree(root, T, counts) {
+  var customer = T !== 'internal';
+  var deleted = 0, unwrapped = 0, emptied = 0, tokensRemoved = 0;
+  function remove(el) { if (el.parentNode) el.parentNode.removeChild(el); deleted++; }
+
+  function visit(el) {
+    var tag = el.localName.toLowerCase();
+    var classes = _snapTokens(el);
+    var id = (el.getAttribute('id') || '').toLowerCase();
+    // the two nodes print shows although they carry d-none
+    if (classes.indexOf('print-header-block') !== -1) {
+      if (classes.indexOf('d-none') !== -1) { _snapRemoveToken(el, 'd-none'); tokensRemoved++; classes = _snapTokens(el); }
+    } else if (id === 'customersummary') {
+      if (T !== 'summary') { remove(el); return; }
+      if (classes.indexOf('d-none') !== -1) { _snapRemoveToken(el, 'd-none'); tokensRemoved++; classes = _snapTokens(el); }
+    }
+    var hiddenToken = el.hasAttribute('hidden') || classes.some(function (t) { return t === 'd-none' || t === 'd-print-none' || t === 'help-popover' || t.indexOf('modal') === 0; });
+    if (hiddenToken) { remove(el); return; }
+    if (tag.indexOf('-') !== -1 || _snapHas(_SNAP_DELETE_TAGS, tag)) { remove(el); return; }
+    if (customer) {
+      if (classes.indexOf('print-internal-label') !== -1 || _snapHas(_SNAP_LEAK_IDS, id) || (id === 'internalsummary')) { remove(el); return; }
+      var isCost = classes.some(function (t) { return _snapHas(_SNAP_COST_COLUMNS, t); });
+      if (isCost && (tag === 'th' || tag === 'td')) { _snapEmptyCostCell(el); emptied++; return; }
+      if (classes.some(function (t) { return _snapHas(_SNAP_LEAK_CLASSES, t); })) { remove(el); return; }
+    }
+    var allowed = _snapHas(_SNAP_TAGS, tag);
+    var svgNs = el.namespaceURI === 'http://www.w3.org/2000/svg';
+    if (!allowed && svgNs) { remove(el); return; }
+    if (tag === 'input') {
+      var type = (el.getAttribute('type') || 'text').toLowerCase();
+      if (!_snapHas(_SNAP_INPUT_TYPES, type)) { remove(el); return; }
+    }
+    // children first (the list is copied: a child may remove itself)
+    Array.prototype.slice.call(el.children).forEach(visit);
+    if (!allowed) {   // a tag the server does not know (nav, abbr, code ...): its children stay
+      var parent = el.parentNode;
+      while (el.firstChild) parent.insertBefore(el.firstChild, el);
+      parent.removeChild(el);
+      unwrapped++;
+      return;
+    }
+    _snapCleanAttributes(el, tag);
+  }
+  Array.prototype.slice.call(root.children).forEach(visit);
+  if (counts) { counts.deleted = deleted; counts.unwrapped = unwrapped; counts.emptied = emptied; counts.tokensRemoved = tokensRemoved; }
+}
+
+var _SNAP_CTRL_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
+
+function _snapCleanAttributes(el, tag) {
+  var names = Array.prototype.map.call(el.attributes, function (a) { return a.name; });
+  var perTag = _SNAP_TAG_ATTRS[tag] || [];
+  names.forEach(function (name) {
+    var lname = name.toLowerCase();
+    if (!_snapHas(_SNAP_GLOBAL_ATTRS, lname) && !_snapHas(perTag, lname)) { el.removeAttribute(name); return; }
+    var value = el.getAttribute(name);
+    var plainValue = value.replace(_SNAP_CTRL_RE, '');   // control characters out (the global regex is only used with replace)
+    if (plainValue !== value) { value = plainValue; el.setAttribute(name, value); }
+    if (lname === 'style') {
+      var cleaned;
+      try { cleaned = _snapCleanInlineStyle(value); } catch (e) { cleaned = ''; }
+      if (cleaned) el.setAttribute('style', cleaned); else el.removeAttribute('style');
+    } else if (tag === 'a' && lname === 'href') {
+      var t = value.trim();
+      if (!/^(https?:\/\/|mailto:|tel:|#)/i.test(t) || /[\u0000- \u007f-\u009f]/.test(t)) el.removeAttribute('href');
+    } else if (tag === 'use' && lname === 'href') {
+      if (!/^#[A-Za-z0-9_.:-]*$/.test(value.trim())) el.removeAttribute('href');
+    } else if (tag === 'svg' && lname === 'xmlns') {
+      if (value !== 'http://www.w3.org/2000/svg') el.removeAttribute('xmlns');
+    } else if (tag === 'meta' && lname === 'charset') {
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(value)) el.removeAttribute('charset');
+    }
+  });
+  if (tag === 'img') {   // an image that is not an embedded raster image is deleted by the caller (_snapKeepImages)
+    return;
+  }
+}
+
+/* Every img that does not end up with a valid embedded raster src is deleted. The logo is handled by _snapLogo before this. */
+function _snapKeepImages(root) {
+  var removed = 0;
+  Array.prototype.slice.call(root.querySelectorAll('img')).forEach(function (img) {
+    var src = (img.getAttribute('src') || '').trim();
+    var m = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.exec(src);
+    if (!m || src.length > _SNAP_MAX_DATA_URI) { img.parentNode.removeChild(img); removed++; }
+  });
+  return removed;
+}
+
+function _snapStripComments(root) {
+  var walker = document.createTreeWalker(root, 128 /* NodeFilter.SHOW_COMMENT */, null), nodes = [], n;
+  while ((n = walker.nextNode())) nodes.push(n);
+  nodes.forEach(function (c) { c.parentNode.removeChild(c); });
+  return nodes.length;
+}
+
+var _snapSheetCache = {};   // href -> text; Bootstrap is fetched once per page load
+
+/* The text of the page's stylesheets in document order: the page's own links (never the web-font sheet) and its inline style elements. */
+async function _snapCollectCss(doc) {
+  var parts = [];
+  var sheets = doc.querySelectorAll('link[rel~="stylesheet"], style');
+  for (var i = 0; i < sheets.length; i++) {
+    var el = sheets[i];
+    if (el.localName === 'style') { parts.push(el.textContent); continue; }
+    var href = el.href;
+    if (!href || /fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(href)) continue;
+    if (_snapSheetCache[href] === undefined) {
+      var res = await fetch(href, { mode: 'cors' });
+      if (!res.ok) throw new Error('the page styles could not be loaded');
+      _snapSheetCache[href] = await res.text();
+    }
+    parts.push(_snapSheetCache[href]);
+  }
+  return parts.join('\n');
+}
+
+/* The snapshot for view T: { html, bytes, logoNote, counts, ms }. Throws an Error with a short plain message when it cannot be built. */
+async function _snapBuild(T, data) {
+  var t0 = Date.now();
+  var clone = _snapCloneLive(T);           // synchronous: the live page is back to its own view when this returns
+  var counts = {};
+  // body classes: exactly one print-<T>, customer-view for the customer views, pro-user (this is a Pro-only feature)
+  var body = clone.querySelector('body');
+  if (!body) throw new Error('the page has no body');
+  ['print-summary', 'print-itemized', 'print-internal', 'fmt-summary', 'fmt-itemized', 'fmt-internal', 'customer-view', 'pro-user', 'free-user'].forEach(function (c) { body.classList.remove(c); });
+  body.classList.add('print-' + T, 'fmt-' + T, 'pro-user');
+  if (T !== 'internal') body.classList.add('customer-view');
+  // the Pro logo (async, but only on the clone's own copy of the address)
+  var logoNote = '';
+  var logoEl = clone.querySelector('#printLogoImg');
+  if (logoEl) {
+    var logo = await _snapLogo(logoEl.getAttribute('src') || '');   // the address populatePrintHeader() just wrote, read from the clone
+    if (logo.src) { logoEl.setAttribute('src', logo.src); logoEl.removeAttribute('srcset'); }
+    else { logoEl.setAttribute('src', 'x:'); if (logo.omit) logoNote = logo.omit; }
+  }
+  _snapCleanTree(clone, T, counts);
+  if (logoEl && logoEl.getAttribute('src') === 'x:' && logoEl.parentNode) logoEl.parentNode.removeChild(logoEl);
+  counts.imagesDropped = _snapKeepImages(clone);
+  counts.comments = _snapStripComments(clone);
+  // head: charset, title, ONE style element
+  var css = await _snapCollectCss(document);
+  var rewritten = _snapRewriteCss(css);
+  counts.css = rewritten.stats;
+  var head = clone.querySelector('head');
+  if (head) { while (head.firstChild) head.removeChild(head.firstChild); } else { head = document.createElement('head'); clone.insertBefore(head, clone.firstChild); }
+  var meta = document.createElement('meta'); meta.setAttribute('charset', 'utf-8'); head.appendChild(meta);
+  var title = document.createElement('title');
+  title.textContent = estimateTitle(data) + (T === 'itemized' ? ' (Itemized)' : T === 'internal' ? ' (Internal)' : '');
+  head.appendChild(title);
+  var style = document.createElement('style'); style.textContent = rewritten.css; head.appendChild(style);
+  _snapCleanAttributes(clone, 'html');
+  var html = '<!DOCTYPE html>\n' + clone.outerHTML;
+  html = html.replace(_SNAP_CTRL_RE, '');
+  var bytes = new TextEncoder().encode(html).length;
+  if (bytes > _SNAP_MAX_BYTES) { var big = new Error('the estimate page is too large to send'); big.snapshotTooLarge = true; throw big; }
+  return { html: html, bytes: bytes, logoNote: logoNote, counts: counts, ms: Date.now() - t0 };
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   Asking the function, and saying why it failed.
+   --------------------------------------------------------------------------------------------------------------------- */
+
+/* A short reason a person can read, from whatever the server answered. Never a URL, a token or the page text. */
+function _pdfReasonText(status, detail, networkName) {
+  function clean(t) {
+    return String(t || '').replace(/https?:\/\/\S+/gi, '').replace(/\b[A-Za-z0-9_-]{32,}\b/g, '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '').slice(0, 160);
+  }
+  // lower-case the first letter so the sentence fits inside the brackets, but leave an acronym (PDF) alone
+  function lowerFirst(t) { return /^[A-Z][A-Z]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }
+  if (networkName === 'AbortError' || networkName === 'timeout') return 'it took too long';
+  if (detail && typeof detail === 'object' && typeof detail.error === 'string') {
+    if (detail.error === 'leak_check') return 'the estimate text contains a phrase ChemCalc keeps off customer PDFs ("Gross Profit", "Markup %", "Your Cost"); please reword it';
+    var msg = clean(detail.message);
+    if (typeof detail.message === 'string' && msg) return lowerFirst(msg);   // the function's own plain sentence
+    var own = clean(detail.error);   // the trello function's shape: { error: <text> }
+    if (own && !/^[a-z_]+$/.test(own)) return lowerFirst(own);
+  }
+  if (status === 401) return 'you are not signed in';
+  if (status === 403) return 'the PDF needs a Pro plan';
+  if (status === 400) return 'the estimate page could not be accepted';
+  if (status === 413) return 'the estimate page is too large';
+  if (status === 422) return 'the estimate page was not accepted';
+  if (status === 429) return 'too many PDFs just now, wait a minute';
+  if (status === 502 || status === 503 || status === 500) return 'the PDF service is not available right now';
+  if (status) return 'the PDF service answered with an error';
+  return 'no connection to the PDF service';
+}
+
+/* Ask the function for the PDF of a snapshot. Resolves { pdfBase64, pages, bytes }; rejects with an Error whose .reason is for the user. */
+async function _pdfRequest(view, html) {
+  if (typeof _sb === 'undefined' || !_sb) { var e0 = new Error('not signed in'); e0.reason = _pdfReasonText(401); throw e0; }
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, _PDF_ABORT_MS);
+  var res;
+  try {
+    res = await _sb.functions.invoke(_PDF_FUNCTION, { body: { view: view, html: html }, signal: ctrl.signal });
+  } catch (e) {
+    clearTimeout(timer);
+    var e1 = new Error('request failed'); e1.reason = _pdfReasonText(0, null, ctrl.signal.aborted ? 'timeout' : (e && e.name)); throw e1;
+  }
+  clearTimeout(timer);
+  if (res && res.error) {
+    var status = 0, detail = null;
+    var ctx = res.error.context;
+    if (ctx && typeof ctx.status === 'number') {
+      status = ctx.status;
+      try { detail = await ctx.json(); } catch (e) { detail = null; }   // a gateway failure has no JSON body
+    }
+    var e2 = new Error('the PDF could not be made');
+    e2.reason = _pdfReasonText(status, detail, ctrl.signal.aborted ? 'timeout' : (status ? '' : (ctx && ctx.name) || res.error.name));
+    throw e2;
+  }
+  var out = res && res.data;
+  if (!out || typeof out.pdfBase64 !== 'string' || !out.pdfBase64) { var e3 = new Error('no PDF in the answer'); e3.reason = 'the PDF service sent no file'; throw e3; }
+  return out;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   The choice popup (Itemized and Internal only) and the file name.
+   --------------------------------------------------------------------------------------------------------------------- */
+
+var _PDF_INTERNAL_WARNING = 'This copy shows your wholesale cost and markup for every material. Everyone on the Trello board can read the card.';
+
+/* The buttons for the view the user is on; null for Summary (no popup). An "instead" choice is never MORE revealing than the current view. */
+function _pdfChoices(current) {
+  if (current === 'itemized') return [{ view: 'itemized', label: 'Attach Itemized (current view)' }, { view: 'summary', label: 'Attach Summary instead' }];
+  if (current === 'internal') return [{ view: 'internal', label: 'Attach Internal Copy (current view)' }, { view: 'itemized', label: 'Attach Itemized instead' }, { view: 'summary', label: 'Attach Summary instead' }];
+  return null;
+}
+
+function _pdfFileLabel(view) { return view === 'itemized' ? 'Itemized' : view === 'internal' ? 'Internal' : ''; }
+
+/* Shows the popup and resolves with the chosen view, or null for Cancel, the X, a click on the overlay or the Escape key. */
+function _pdfAskView(current) {
+  var choices = _pdfChoices(current), modal = document.getElementById('trelloPdfChoiceModal');
+  if (!choices) return Promise.resolve(current);
+  if (!modal) return Promise.resolve(current);   // the page has no popup markup: attach the view the user is on
+  return new Promise(function (resolve) {
+    var list = document.getElementById('trelloPdfChoiceButtons'), warn = document.getElementById('trelloPdfChoiceWarning');
+    var done = false;
+    function finish(value) {
+      if (done) return;
+      done = true;
+      document.removeEventListener('keydown', onKey, true);
+      modal.removeEventListener('click', onOverlay);
+      modal.style.display = 'none';
+      resolve(value);
+    }
+    function onKey(ev) { if (ev.key === 'Escape') { ev.stopPropagation(); finish(null); } }
+    function onOverlay(ev) { if (ev.target === modal) finish(null); }
+    if (warn) { warn.textContent = current === 'internal' ? _PDF_INTERNAL_WARNING : ''; warn.style.display = current === 'internal' ? '' : 'none'; }
+    list.textContent = '';
+    choices.forEach(function (c, n) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = (n === 0 ? 'btn-modal-primary' : 'btn-modal-secondary') + ' trello-pdf-choice-btn';
+      b.setAttribute('data-view', c.view);
+      b.textContent = c.label;
+      b.addEventListener('click', function () { finish(c.view); });
+      list.appendChild(b);
+    });
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn-modal-secondary trello-pdf-choice-btn trello-pdf-choice-cancel';
+    cancel.setAttribute('data-view', '');
+    cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', function () { finish(null); });
+    list.appendChild(cancel);
+    var x = document.getElementById('trelloPdfChoiceClose');
+    if (x) x.onclick = function () { finish(null); };
+    document.addEventListener('keydown', onKey, true);
+    modal.addEventListener('click', onOverlay);
+    modal.style.display = 'flex';
+    var first = list.querySelector('button');
+    if (first) first.focus();
+  });
 }
 
 /* -- Blob to base64, in chunks so a large PDF cannot overflow the call stack -- */

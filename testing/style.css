@@ -3369,6 +3369,17 @@ body,
 }
 
 /* ============================================================
+   PRINT: NO EXTRA BLANK SPACE AT THE END OF THE LAST PAGE
+   The rule just above, .est-container { padding-bottom: 5rem !important; }, is meant for the floating action bar on a phone
+   screen, but it also matches while printing (the printable width of 7.5in is 720px, under the 767px breakpoint) and adds about
+   0.83in of blank space at the end of the last page, which can push a nearly full last page onto an extra blank page.
+   Later in the file and the same specificity, so this wins.
+   ============================================================ */
+@media print {
+  .est-container { padding-bottom: 0 !important; }
+}
+
+/* ============================================================
    HELP MODAL CONTENT
    Used by the Help modal on estimate.html, kits.html, services.html and the
    five calculator pages (mekpcalc, clothcalc, awlgrip, epifanespoly,
@@ -6636,3 +6647,13 @@ h2.trello-setup-title{
 .chatbot-message p.amazon-disclosure-note{margin:.5rem 0 0;color:var(--chrome-ink-600);}
 /* kits.html already carries the sentence in its own disclosure paragraphs; products.html is also injected there as the fallback list. */
 #product-list-container .products-direct-disclosure{display:none;}
+
+/* ============================================================
+   ADD TO TRELLO: WHICH VERSION (popup in estimate.html, buttons made by trello.js _pdfAskView)
+   Uses the shared .modal-overlay / .modal-box / .btn-modal-* rules; only what they do not cover is here.
+   ============================================================ */
+.trello-pdf-choice-box { max-width: 460px; }
+.trello-pdf-warning { color: #c0392b; font-weight: 600; font-size: 0.9rem; line-height: 1.4; margin: 0 0 1rem; }
+.trello-pdf-choice-buttons { display: flex; flex-direction: column; gap: 0.6rem; }
+.trello-pdf-choice-btn { width: 100%; padding: 0.6rem 0.9rem; font-size: 0.95rem; text-align: center; }
+.trello-pdf-choice-btn.btn-modal-secondary { font-size: 0.95rem; }

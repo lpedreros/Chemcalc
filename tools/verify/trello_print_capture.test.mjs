@@ -167,9 +167,18 @@ test('title: anything other than itemized is the Summary title (never "(Internal
   assert.equal(_printPdfTitle(data, 'internal'), ctx.estimateTitle(data));
   assert.equal(_printPdfTitle(data, undefined), ctx.estimateTitle(data));
 });
-test('capture: addToTrello attaches the print capture and never the Internal Copy', () => {
-  const body = extractFunction(trelloSrc, 'addToTrello');
-  assert.ok(body.includes('_capturePrintPDF(pdfStyle)'));
-  assert.ok(!body.includes('_generateEstimatePDF('));
-  assert.ok(body.includes("(window.currentPrintStyle === 'itemized') ? 'itemized' : 'summary'"));
+// Stage 3: addToTrello no longer uses the old html2canvas/jsPDF capture (those helpers and the tests above stay, unused). It guards against a
+// double press, asks which version (Itemized and Internal only), saves, builds a clean snapshot of the view, asks the estimate-pdf function for
+// the PDF, asks the user if that fails, creates the card, and only then attaches. The behaviour itself runs in estimate_snapshot_browser_check.py (flow).
+test('capture: addToTrello (Stage 3 flow) guards, asks, saves, snapshots, requests the PDF, creates the card, then attaches the chosen view', () => {
+  const wrapper = extractFunction(trelloSrc, 'addToTrello');
+  assert.ok(wrapper.includes('_trelloAddBusy') && wrapper.includes('_addToTrelloRun()') && wrapper.includes('finally'));
+  const body = extractFunction(trelloSrc, '_addToTrelloRun');
+  assert.ok(!body.includes('_capturePrintPDF(') && !body.includes('_generateEstimatePDF('));
+  const steps = ['_snapView(window.currentPrintStyle)', '_pdfAskView(current)', 'saveCurrentEstimate', '_snapBuild(view, data)', '_pdfRequest(view, snap.html)',
+    "confirm('The PDF could not be made (", "action: 'card'", "action: 'attach'", 'estimateFileName(data, _pdfFileLabel(view))'];
+  const at = steps.map((s) => { const i = body.indexOf(s); assert.ok(i >= 0, 'missing: ' + s); return i; });
+  assert.deepEqual(at, [...at].sort((x, y) => x - y), 'order: popup, save, snapshot, PDF, question, card, attach');
+  assert.equal((body.match(/action: 'card'/g) || []).length, 1, 'exactly one place creates a card');
+  assert.equal((body.match(/action: 'attach'/g) || []).length, 1, 'exactly one attach, never retried');
 });

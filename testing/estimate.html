@@ -784,6 +784,17 @@
   </div>
 </div>
 
+<!-- ===== ADD TO TRELLO: WHICH VERSION (Itemized and Internal Copy only; trello.js fills the buttons) ===== -->
+<div class="modal-overlay" id="trelloPdfChoiceModal" style="display:none;">
+  <div class="modal-box trello-pdf-choice-box" role="dialog" aria-modal="true" aria-labelledby="trelloPdfChoiceTitle">
+    <button class="modal-close" id="trelloPdfChoiceClose" type="button" aria-label="Close">&#10005;</button>
+    <h3 class="modal-title" id="trelloPdfChoiceTitle">Which version goes on the Trello card?</h3>
+    <p class="modal-sub">ChemCalc attaches it to the card as a PDF.</p>
+    <p class="trello-pdf-warning" id="trelloPdfChoiceWarning" style="display:none;"></p>
+    <div class="trello-pdf-choice-buttons" id="trelloPdfChoiceButtons"></div>
+  </div>
+</div>
+
 <!-- ===== LOAD DRAFT MODAL ===== -->
 <div class="modal-overlay" id="loadDraftModal" style="display:none;" onclick="overlayClose(event,'loadDraftModal')">
   <div class="modal-box modal-wide" onclick="event.stopPropagation()">
