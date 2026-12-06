@@ -63,10 +63,10 @@ m('call:not_on_window', 'estimate.js', 'window.logoImportCopy = logoImportCopy;'
 m('save:button_stays_disabled_after_the_copy', 'estimate.js', '  } finally {\n    if (saveBtn) saveBtn.disabled = false;\n  }', '  } finally {\n  }');
 m('save:free_user_sees_https_sentence', 'estimate.js', 'if (live && isProNow && String(live.biz_logo_url', 'if (live && String(live.biz_logo_url');
 m('save:no_profile_means_make', 'estimate.js', "var need = live ? logoCopyNeeded(live, Date.now()) : 'none';", "var need = live ? logoCopyNeeded(live, Date.now()) : 'make';");
-m('save:clear_failure_sentence_is_the_copy_one', 'estimate.js', "else say('info', 'Saved. Your old logo copy could not be removed; Save again to retry.', 12000);", "else say('info', 'Saved. Your logo could not be copied (' + ((copied && copied.reason) || '') + '). It still prints, but may be left out of PDFs attached to Trello.', 12000);");
+m('save:clear_failure_sentence_is_the_copy_one', 'estimate.js', "else say('info', 'Saved. Your old logo copy could not be removed; Save again to retry.', 12000);", "else say('info', 'Saved. Your logo could not be copied (' + ((copied && copied.reason) || '') + '). Your logo may be left out of PDFs attached to Trello.', 12000);");
 m('save:failure_sentence_without_reason', 'estimate.js', "'Saved. Your logo could not be copied (' + ((copied && copied.reason) || 'ChemCalc could not copy the logo right now') + ').", "'Saved. Your logo could not be copied.");
 m('save:no_pending_message', 'estimate.js', "say('pending', need === 'make' ? 'Copying your logo...' : 'Removing your old logo copy...');", '');
-m('save:status_timeout_short', 'estimate.js', "to be copied. It still prints, but may be left out of PDFs attached to Trello.', 12000);", "to be copied. It still prints, but may be left out of PDFs attached to Trello.', 5000);");
+m('save:status_timeout_short', 'estimate.js', "to be copied. Your logo may be left out of PDFs attached to Trello.', 12000);", "to be copied. Your logo may be left out of PDFs attached to Trello.', 5000);");
 
 /* ---- trello.js: the catch-up ---- */
 m('catchup:once_per_address_removed', 'trello.js', "&& !_logoCatchUpTried[logoKey]) {", "&& true) {");

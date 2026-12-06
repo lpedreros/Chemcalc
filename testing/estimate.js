@@ -242,7 +242,7 @@ async function saveBusinessInfo() {
   var isProNow = (typeof window.isPro === 'function') ? window.isPro() : false;
   if (need === 'none') {
     if (live && isProNow && String(live.biz_logo_url || '').trim() !== '' && !logoAddressUsable(live.biz_logo_url)) {
-      say('info', 'Saved. Logo links must start with https:// and be no longer than 2000 characters to be copied. It still prints, but may be left out of PDFs attached to Trello.', 12000);
+      say('info', 'Saved. Logo links must start with https:// and be no longer than 2000 characters to be copied. Your logo may be left out of PDFs attached to Trello.', 12000);
     } else {
       saved();
     }
@@ -259,7 +259,7 @@ async function saveBusinessInfo() {
     if (saveBtn) saveBtn.disabled = false;
   }
   if (copied && copied.ok) saved();
-  else if (need === 'make') say('info', 'Saved. Your logo could not be copied (' + ((copied && copied.reason) || 'ChemCalc could not copy the logo right now') + '). It still prints, but may be left out of PDFs attached to Trello.', 12000);
+  else if (need === 'make') say('info', 'Saved. Your logo could not be copied (' + ((copied && copied.reason) || 'ChemCalc could not copy the logo right now') + '). Your logo may be left out of PDFs attached to Trello.', 12000);
   else say('info', 'Saved. Your old logo copy could not be removed; Save again to retry.', 12000);
 }
 

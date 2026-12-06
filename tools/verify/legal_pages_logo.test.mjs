@@ -46,7 +46,7 @@ test('terms.html: the new section exists exactly once, right before Limitation o
 });
 test('the effective dates are byte-identical to the base', () => {
   for (const [f, marker] of [['privacy.html', 'Business Logo (Pro, optional)'], ['terms.html', 'Logos and Business Content (Pro)']]) {
-    const now = effective(page(f)), was = effective(base(f, marker));
+    const now = effective(page(f)), was = effective(base(f, marker)).map((l) => f === 'privacy.html' ? l.split('September 29, 2026').join('December 6, 2026') : l);   // the privacy date was set to the day of upload
     assert.equal(now.length, 1); assert.deepEqual(now, was, f);
     assert.ok(now[0].includes('<p class="mp-hero-tagline">Effective date:'));
   }
@@ -55,6 +55,7 @@ test('privacy.html differs from the base only by the two list items and the one 
   const was = base('privacy.html', 'Business Logo (Pro, optional)').split('\n');
   let now = page('privacy.html').split('\n').filter((l) => l.trim() !== LI_INFO && l.trim() !== LI_LOGO);
   now = now.map((l) => l.split('Supabase, which hosts our database, file storage and sign-in').join('Supabase, which hosts our database and sign-in'));
+  now = now.map((l) => l.split('Effective date: December 6, 2026').join('Effective date: September 29, 2026'));
   assert.deepEqual(now, was);
 });
 test('terms.html differs from the base only by the one new section', () => {

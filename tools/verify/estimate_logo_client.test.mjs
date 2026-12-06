@@ -248,7 +248,7 @@ test('T4 a Pro save with a new address: Copying your logo... then Saved to your 
 test('T4 a failed copy shows the info sentence with the reason and re-enables the button', async () => {
   const w = world(); w.invokeImpl = async () => errBody(422, { error: 'not_image', message: 'The address did not give an image.' });
   const msgs = await saveFlow(w);
-  assert.equal(msgs[msgs.length - 1], 'Saved. Your logo could not be copied (the address did not give an image). It still prints, but may be left out of PDFs attached to Trello.');
+  assert.equal(msgs[msgs.length - 1], 'Saved. Your logo could not be copied (the address did not give an image). Your logo may be left out of PDFs attached to Trello.');
   assert.equal(lastStatus(w)[0], 'info'); assert.equal(lastStatus(w)[2], 12000); assert.equal(w.saveBtn.disabled, false);
 });
 test('T4 the button is re-enabled even when the copy throws', async () => {
@@ -264,7 +264,7 @@ test('T4 a Free user\'s save makes NO logo call and shows no logo message', asyn
 test('T4 a Pro save with an http:// address makes NO call and shows the https sentence; a 2001-character address too', async () => {
   let w = world(); w.el('bizLogoUrl').value = 'http://logos.example.org/a.png'; let msgs = await saveFlow(w);
   assert.equal(w.invokes.length, 0);
-  assert.equal(msgs[msgs.length - 1], 'Saved. Logo links must start with https:// and be no longer than 2000 characters to be copied. It still prints, but may be left out of PDFs attached to Trello.'); assert.equal(lastStatus(w)[2], 12000);
+  assert.equal(msgs[msgs.length - 1], 'Saved. Logo links must start with https:// and be no longer than 2000 characters to be copied. Your logo may be left out of PDFs attached to Trello.'); assert.equal(lastStatus(w)[2], 12000);
   w = world(); w.el('bizLogoUrl').value = pad(2001); msgs = await saveFlow(w); assert.equal(w.invokes.length, 0); assert.match(msgs[msgs.length - 1], /^Saved\. Logo links must start with https:\/\//);
 });
 test('T4 a Pro save with no logo at all says only Saved to your account', async () => {
