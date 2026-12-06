@@ -46,3 +46,40 @@ test('the checker itself: a third raw non-breaking space, a zero-width space, a 
   assert.equal(findProblems(h, 'a\r\nb').length, 1);
   assert.equal(findProblems(h, 'caf— dash ok').length, 0);
 });
+
+/* ---- every function folder: handler.ts runs under Node and Deno unchanged, never switches certificate checking off, never reaches the network by itself ---- */
+const FOLDERS = readdirSync(FUNCTIONS).filter((n) => statSync(join(FUNCTIONS, n)).isDirectory());
+const read = (n, f) => readFileSync(join(FUNCTIONS, n, f), 'utf8');
+const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');   // code only: comments may name what the code must not do
+const TLS = ['ignoreCertificate', 'rejectUnauthorized', 'NODE_TLS_REJECT_UNAUTHORIZED', 'createHttpClient', 'caCerts', 'unsafely-ignore'];
+
+test('every function folder (logo-import included) has handler.ts and index.ts, and index.ts imports only ./handler.ts', () => {
+  assert.ok(FOLDERS.includes('logo-import') && FOLDERS.includes('estimate-pdf'), FOLDERS.join());
+  for (const n of FOLDERS) {
+    const imports = read(n, 'index.ts').split('\n').filter((l) => /^\s*import\s/.test(l));
+    assert.deepEqual(imports.map((l) => l.trim()), ["import { handle } from './handler.ts';"], n);
+  }
+});
+test('no function source names a way to ignore certificate errors (handler.ts and index.ts, comments included)', () => {
+  for (const n of FOLDERS) for (const f of ['handler.ts', 'index.ts']) for (const w of TLS) assert.ok(!read(n, f).includes(w), `${n}/${f} contains ${w}`);
+});
+test('no handler.ts has an import, a require, eval, new Function, XMLHttpRequest, a WebSocket, a Deno-only API or a network call that is not the injected fetch', () => {
+  for (const n of FOLDERS) {
+    const code = strip(read(n, 'handler.ts'));
+    assert.ok(!/^\s*import[\s{*]/m.test(code), `${n}: no import statement`);
+    for (const [re, what] of [[/\brequire\s*\(/, 'require('], [/\beval\s*\(/, 'eval('], [/\bnew\s+Function\b/, 'new Function'], [/\bXMLHttpRequest\b/, 'XMLHttpRequest'], [/\bWebSocket\b/, 'WebSocket'], [/\bDeno\b/, 'Deno'], [/\bprocess\.env\b/, 'process.env'], [/\bimport\s*\(/, 'dynamic import'], [/(^|[^.\w$])fetch\s*\(/, 'a bare fetch( call (only the injected d.fetch)']])
+      assert.ok(!re.test(code), `${n}/handler.ts contains ${what}`);
+  }
+});
+test('logo-import: no bypass or test hook in handler.ts or index.ts (no host rewriting, no environment switch, no insecure option), and the default Deps are the real fetch and DNS only', () => {
+  for (const f of ['handler.ts', 'index.ts']) {
+    const code = strip(read('logo-import', f));
+    for (const re of [/\b(TEST_?MODE|IS_?TEST|FOR_?TESTS?|NODE_ENV)\b/i, /\bBYPASS\b/i, /\bINSECURE\b/i, /\bSKIP_?CHECK/i, /\bALLOW_(LOCAL|PRIVATE|HTTP)/i, /\bDeno\.env\.get\(\s*['"](?!SUPABASE_URL|SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)/, /\bhttp:\/\//])
+      assert.ok(!re.test(code), `logo-import/${f} matches ${re}`);
+  }
+  const index = strip(read('logo-import', 'index.ts'));
+  assert.match(index, /Deno\.resolveDns\(host, type,/);
+  assert.match(index, /e instanceof Deno\.errors\.NotFound\) return \[\]/, 'only a NotFound answer is an empty list');
+  assert.match(index, /await Promise\.all\(\[one\('A'\), one\('AAAA'\)\]\)/, 'both A and AAAA are looked up, and either failing fails the whole lookup');
+  assert.match(index, /\n    fetch,\n    resolveHost,\n/, 'the real fetch and the DNS function above, nothing else');
+});
