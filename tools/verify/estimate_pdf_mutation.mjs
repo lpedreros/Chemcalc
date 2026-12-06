@@ -67,6 +67,8 @@ mutants.push({ name: 'order:insert_after_the_counts', special: true, apply: (s) 
 mutants.push({ name: 'order:global_check_skipped_for_started', special: true, apply: (s) => replaceOnce(s, "&status=in.(started,ok,failed)&select=ms", "&status=in.(ok,failed)&select=ms") });
 mutants.push({ name: 'order:user_read_without_status_filter', special: true, apply: (s) => replaceOnce(s, "&status=in.(started,ok,failed)&select=id", "&select=id") });
 mutants.push({ name: 'memo:css_url_scan_restarts_every_time', special: true, apply: (s) => replaceOnce(s, "if (i + 4 > urlCleanEnd) {", "if (true) {") });
+mutants.push({ name: 'code:limit_day_reported_as_limit', special: true, apply: (s) => replaceOnce(s, "throw new HttpError('limit_day', undefined, 'per_day')", "throw new HttpError('limit', undefined, 'per_day')") });
+mutants.push({ name: 'code:limit_day_message_is_the_minute_one', special: true, apply: (s) => replaceOnce(s, "'You have reached the limit of 10 PDFs for Trello today.'", "'Too many PDFs just now. Wait a minute and try again.'") });
 mutants.push({ name: 'prune:flag_never_set', special: true, apply: (s) => replaceOnce(s, "ctx.logged = true;", "ctx.logged = false;") });
 mutants.push({ name: 'prune:wrong_cutoff', special: true, apply: (s) => replaceOnce(s, "(d.now ?? Date.now)() - RETENTION_DAYS * DAY_MS", "(d.now ?? Date.now)() - RETENTION_DAYS * DAY_MS + 1") });
 

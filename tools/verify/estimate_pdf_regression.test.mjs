@@ -38,14 +38,14 @@ const iso = (w, agoMs) => new Date(w.clockMs - agoMs).toISOString();
 const quiet = () => { const l = console.log, e = console.error, i = console.info, wn = console.warn; console.log = console.error = console.info = console.warn = () => {}; return () => { console.log = l; console.error = e; console.info = i; console.warn = wn; }; };
 test('F2 refused rows cannot push real renders out of the per-user 100-row window', async () => {
   const w = F.createWorld();
-  for (let i = 0; i < 40; i++) w.addRow({ user_id: F.UID_A, status: 'ok', ms: 1000, created_at: iso(w, 3 * 3600000 + i * 20 * 60000) });
+  for (let i = 0; i < 10; i++) w.addRow({ user_id: F.UID_A, status: 'ok', ms: 1000, created_at: iso(w, 3 * 3600000 + i * 20 * 60000) });
   for (let i = 0; i < 100; i++) w.addRow({ user_id: F.UID_A, status: 'limited', ms: null, created_at: iso(w, 5 * 60000 + i * 60000) });
   const q = quiet(); let s; try { s = await press(w); } finally { q(); }
   assert.equal(s, 429);
 });
 test('F2 a flood of refused presses does not reopen the day cap', async () => {
   const w = F.createWorld();
-  for (let i = 0; i < 40; i++) w.addRow({ user_id: F.UID_A, status: 'ok', ms: 1000, created_at: iso(w, 3 * 3600000 + i * 20 * 60000) });
+  for (let i = 0; i < 10; i++) w.addRow({ user_id: F.UID_A, status: 'ok', ms: 1000, created_at: iso(w, 3 * 3600000 + i * 20 * 60000) });
   const q = quiet(); let last;
   try { for (let i = 0; i < 110; i++) { await press(w); w.advance(200); } w.advance(61000); last = await press(w); } finally { q(); }
   assert.equal(last, 429);

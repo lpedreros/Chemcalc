@@ -458,13 +458,17 @@ test('T47 3 renders inside 60 s pass, the 4th is 429 limit with no Cloudflare ca
   w.advance(61000);
   assert.equal((await send('summary', SUMMARY())).status, 200, 'a minute later it passes again');
 });
-test('T48 40 renders in 24 h pass, the 41st is 429', async () => {
-  await ok(40, 61000);
-  assert.equal(w.cfCalls(), 40);
+test('T48 10 renders in 24 h pass, the 11th is 429 limit_day with the daily sentence, no Cloudflare call, and its row is marked limited', async () => {
+  await ok(10, 61000);
+  assert.equal(w.cfCalls(), 10);
   const r = await send('summary', SUMMARY());
   assert.equal(r.status, 429);
-  assert.equal(w.cfCalls(), 40);
-  w.advance(DAY - 40 * 61000 + 1000);
+  const b = await body(r);
+  assert.equal(b.error, 'limit_day');
+  assert.equal(b.message, 'You have reached the limit of 10 PDFs for Trello today.');
+  assert.equal(w.cfCalls(), 10);
+  assert.equal(w.rows[w.rows.length - 1].status, 'limited');
+  w.advance(DAY - 10 * 61000 + 1000);
   assert.equal((await send('summary', SUMMARY())).status, 200, 'a day later it passes again');
 });
 const DAY = 86400000;

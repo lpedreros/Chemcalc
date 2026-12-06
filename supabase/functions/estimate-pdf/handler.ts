@@ -15,7 +15,7 @@
      5 sanitize + structure check (REFUSE, NEVER REPAIR)   6 leak check (summary / itemized)
      7 limits (insert-first)   8 render (Cloudflare Browser Run)   9 verify the PDF   10 update the log row, prune, reply
 
-   LIMITS: per user 3 per rolling 60 s and 40 per 24 h; global budget 80 % of Cloudflare's free 600,000 browser ms a day.
+   LIMITS: per user 3 per rolling 60 s and 10 per 24 h; global budget 80 % of Cloudflare's free 600,000 browser ms a day.
    The log table (estimate_pdf_renders) holds only: when, which account, which view, how long, the outcome. Never any content.
 
    SECRETS: CF_ACCOUNT_ID and CF_API_TOKEN (Edge Function secrets). Supabase's own URL / anon key / service role key come from
@@ -58,7 +58,7 @@ export const MAX_PDF_BYTES = 1200000;           // trello's attach limit is 1,50
 export const MAX_PDF_PAGES = 20;
 export const LIMIT_PER_MINUTE = 3;
 export const LIMIT_MINUTE_MS = 60000;
-export const LIMIT_PER_DAY = 40;
+export const LIMIT_PER_DAY = 10;
 export const DAY_MS = 86400000;
 export const USER_ROWS_READ = 100;
 export const GLOBAL_BUDGET_MS = 480000;         // 80 % of Cloudflare's free 600,000 browser ms per UTC day
@@ -93,6 +93,7 @@ const ERRORS = {
   view_mismatch:        [422, 'The estimate page does not match the requested view.'],
   non_print_content:    [422, 'The estimate page contains content that is not meant to print.'],
   limit:                [429, 'Too many PDFs just now. Wait a minute and try again.'],
+  limit_day:            [429, 'You have reached the limit of 10 PDFs for Trello today.'],
   config:               [500, 'PDF making is not available right now.'],
   render_failed:        [502, 'Could not make the PDF. Please try again.'],
   busy:                 [503, 'PDF making is busy. Please try again in a minute.'],
@@ -681,12 +682,12 @@ async function admit(d: Deps, uid: string, view: string, ctx: Ctx): Promise<Admi
   const now = (d.now ?? Date.now)();
   const rowId = await insertRow(d, uid, view);   // R:insert_first
   ctx.logged = true;   // a log row exists from here on, so handle() prunes the log whatever the outcome
-  // 2. this user: more than 3 in the last 60 s, or more than 40 in 24 h (the new row is included)
+  // 2. this user: more than 3 in the last 60 s, or more than 10 in 24 h (the new row is included)
   const mine = await readRows(d, `user_id=eq.${uid}&created_at=gte.${encodeURIComponent(new Date(now - DAY_MS).toISOString())}&status=in.(started,ok,failed)&select=id,status,created_at&order=created_at.desc&limit=${USER_ROWS_READ}`);
   const own = mine.filter((r) => counted(r.status));
   const lastMinute = own.filter((r) => Date.parse(String(r.created_at)) > now - LIMIT_MINUTE_MS).length;
   if (lastMinute > LIMIT_PER_MINUTE) { await updateRow(d, rowId, { status: 'limited' }); throw new HttpError('limit', undefined, 'per_minute'); }   // R:limit_minute
-  if (own.length > LIMIT_PER_DAY) { await updateRow(d, rowId, { status: 'limited' }); throw new HttpError('limit', undefined, 'per_day'); }   // R:limit_day
+  if (own.length > LIMIT_PER_DAY) { await updateRow(d, rowId, { status: 'limited' }); throw new HttpError('limit_day', undefined, 'per_day'); }   // R:limit_day
   // 3. everybody: the rows of the current UTC day against Cloudflare's free browser-time allowance
   const t = new Date(now);
   const dayStart = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())).toISOString();
