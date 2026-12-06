@@ -1,4 +1,4 @@
-// PROPOSED -- NOT APPLIED. Rehearses 20261206190000_logo_import.sql and rollback.sql on a local PGlite replica (default privileges as on Supabase).
+// Rehearses (the migration is applied; this file stays as its rehearsal) 20261206202348_logo_import.sql and rollback.sql on a local PGlite replica (default privileges as on Supabase).
 // profiles is a STAND-IN with the live grant shape (column SELECT + 17 column UPDATEs for `authenticated`, REFERENCES for `anon`, no table-level SELECT/UPDATE);
 // storage.buckets / storage.objects are STAND-INS too, with a copy of the live delete-guard trigger on buckets. Bucket behaviour on the real project is NOT verified here.
 // Uses the PGlite install in ../trello_vault/node_modules. Run: node rehearse_grants.mjs
@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const require = createRequire(new URL('../trello_vault/package.json', import.meta.url));
 const { pathToFileURL } = await import('node:url'); const { PGlite } = await import(pathToFileURL(require.resolve('@electric-sql/pglite')).href);
-const mig = readFileSync(new URL('./20261206190000_logo_import.sql', import.meta.url), 'utf8');
+const mig = readFileSync(new URL('../../20261206202348_logo_import.sql', import.meta.url), 'utf8');
 const rb = readFileSync(new URL('./rollback.sql', import.meta.url), 'utf8');
 const db = new PGlite();
 const UPD = ['biz_address','biz_custom_terms','biz_email','biz_logo_url','biz_name','biz_phone','biz_prefix','biz_tagline','biz_website','company_name','estimate_prefix','full_name','logo_url','trello_board_id','trello_board_name','trello_list_id','trello_list_name'];

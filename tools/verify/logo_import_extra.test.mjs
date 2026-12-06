@@ -120,3 +120,15 @@ test('a text body with a WebP-looking chunk is not an image through the whole ha
   const w = world(); w.site(ADDR, { status: 200, headers: { 'Content-Type': 'image/webp' }, body: pad([...enc('hello world!'), ...enc('VP8X'), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 60) });
   const r = await call(w); assert.equal(r.status, 422); assert.equal((await body(r)).error, 'not_image'); assert.deepEqual(w.objectsOf(), []);
 });
+
+/* ---- two header cases found by Sentinel's review of the mutation list ---- */
+test('a lossless WebP that declares 1 x 16384 pixels is refused too_many_pixels', () => {
+  const b = webpLossless(1, 16384, 40);
+  assert.equal(b[20], 0x2f);
+  const bits = b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] * 16777216);
+  assert.equal(bits & 0x3fff, 0, 'width - 1 is 0'); assert.equal(Math.floor(bits / 16384), 16383, 'height - 1 is 16383');
+  refuses(b, 'too_many_pixels');
+});
+test('a JPEG whose first frame header has a length field of 1 is refused not_image', () => {
+  refuses(Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x01, 0x08, 0x00, 0x20, 0x00, 0x30, 0x03]));
+});

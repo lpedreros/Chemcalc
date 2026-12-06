@@ -1,5 +1,5 @@
 -- ============================================================================
--- PROPOSED -- NOT APPLIED. Sentinel applies it after review. Project rnrzjlfpwxzomupnxikt (shared by testing.chemcalc.co and chemcalc.co).
+-- APPLIED on 2026-12-06 as version 20261206202348 (Sentinel, after review); the statements below are unchanged from what was proposed. Project rnrzjlfpwxzomupnxikt (shared by testing.chemcalc.co and chemcalc.co).
 -- Database pieces of the logo copy: the `logo-import` Edge Function downloads the image at a Pro user's Logo URL once, keeps a copy
 -- in ChemCalc's own storage and records it on the user's profile. Pages then draw the copy.
 --

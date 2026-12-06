@@ -1,3 +1,6 @@
+> APPLIED 2026-12-06 as version 20261206202348; the migration file now lives at `supabase/migrations/20261206202348_logo_import.sql`.
+> Functions `logo-import` v1 and `estimate-pdf` v2 were deployed from a396d72 unchanged.
+
 # PROPOSED -- NOT APPLIED: logo_import
 
 Database pieces for the logo copy: the `logo-import` Edge Function (separate commit, NOT deployed) downloads the image at a Pro user's saved Logo URL once, keeps a copy in ChemCalc's own storage and records it on the profile. Project `rnrzjlfpwxzomupnxikt`.
