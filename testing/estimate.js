@@ -1051,6 +1051,21 @@ function toggleScope(btn) {
 }
 
 /* -- Summary -- */
+/* The two lines between the job rows and the total, in both summary blocks: Labor subtotal (with two or more jobs, or
+   whenever a Materials line shows) and Materials (only above $0.00, at the price the customer pays). Display only: the
+   figures are the ones updateSummary() already added up. */
+function updateSummaryLines(matVal, laborTotal) {
+  var showMaterials = matVal > 0;
+  var showLabor = showMaterials || document.querySelectorAll('.repair-card').length >= 2;
+  [['customerLaborRow', 'customerLabor', showLabor, laborTotal], ['laborRow', 'sumLabor', showLabor, laborTotal],
+   ['customerMaterialsRow', 'customerMaterials', showMaterials, matVal], ['materialsRow', null, showMaterials, matVal]].forEach(function (line) {
+    var row = document.getElementById(line[0]);
+    if (!row) return;
+    row.classList.toggle('summary-line-off', !line[2]);
+    if (line[1]) setText(line[1], fmtCurrency(line[3]));
+  });
+}
+
 function updateLaborSummary() {
   var laborRows = document.getElementById('laborSummaryRows');
   var customerRepairRows = document.getElementById('customerRepairRows');
@@ -1068,7 +1083,8 @@ function updateLaborSummary() {
     // Internal summary row
     var div = document.createElement('div');
     div.className = 'summary-row';
-    div.innerHTML = '<span>' + escHtml(name) + ' (Labor)</span><span>' + val + '</span>';
+    // the suffix is its own element so the customer's Itemized print can hide it (the Internal Copy keeps it)
+    div.innerHTML = '<span>' + escHtml(name) + '<span class="job-suffix"> (Labor)</span></span><span>' + val + '</span>';
     laborRows.appendChild(div);
 
     // Customer summary row
@@ -1094,6 +1110,7 @@ function updateSummary() {
   document.getElementById('grandTotal').textContent = fmtCurrency(grand);
   document.getElementById('grandTotalCustomer').textContent = fmtCurrency(grand);
   document.getElementById('sumMaterials').textContent = fmtCurrency(matVal);
+  updateSummaryLines(matVal, laborTotal);
 
   // Internal cost summary
   var matCost = calcSectionCost('materialsBody');
@@ -1192,7 +1209,24 @@ function syncPrintMirror(ta) {
 }
 function syncAllPrintMirrors() {
   document.querySelectorAll('.print-mirror').forEach(function (m) { syncPrintMirror(m.previousElementSibling); });
+  markBlankPrintFields();   // the same moments (print, Save as PDF, the Trello snapshot) need the blank boxes marked
 }
+/* Optional client and boat boxes that are empty do not print: their column gets .print-blank (style.css hides it in
+   print only), and a row whose boxes are all empty gets it too, so it leaves no gap. */
+function markBlankPrintFields() {
+  var rows = [];
+  ['clientFirst', 'clientLast', 'boatName', 'boatNumber', 'boatYear', 'boatHIN'].forEach(function (id) {
+    var input = document.getElementById(id);
+    if (!input) return;
+    var col = input.parentElement;
+    col.classList.toggle('print-blank', !input.value.trim());
+    if (rows.indexOf(col.parentElement) === -1) rows.push(col.parentElement);
+  });
+  rows.forEach(function (row) {
+    row.classList.toggle('print-blank', Array.prototype.every.call(row.children, function (c) { return c.classList.contains('print-blank'); }));
+  });
+}
+window.addEventListener('beforeprint', markBlankPrintFields);
 document.addEventListener('input', function (e) {
   if (e.target.matches && e.target.matches('#scopeNotes, .repair-scope-textarea, .item-name-input')) syncPrintMirror(e.target);
 });

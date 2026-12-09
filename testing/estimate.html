@@ -349,7 +349,7 @@
         <label class="est-label">Valid Until</label>
         <input type="date" id="estimateValidUntil" class="est-input" min="2000-01-01" max="2100-12-31" onchange="onEstDateChange(this)" />
       </div>
-      <div class="col-md-3">
+      <div class="col-md-3 print-rate-field">
         <label class="est-label">Hourly Rate ($/hr)</label>
         <input type="number" id="hourlyRate" class="est-input" value="100" min="0" step="1" />
       </div>
@@ -555,6 +555,14 @@
       <!-- Customer view: repair totals only -->
       <div id="customerSummary" class="summary-grid d-none">
         <div id="customerRepairRows"></div>
+        <div class="summary-row summary-line-off" id="customerLaborRow">
+          <span>Labor subtotal</span>
+          <span id="customerLabor">$0.00</span>
+        </div>
+        <div class="summary-row summary-line-off" id="customerMaterialsRow">
+          <span>Materials</span>
+          <span id="customerMaterials">$0.00</span>
+        </div>
         <div class="summary-divider"></div>
         <div class="summary-row summary-grand">
           <span>ESTIMATE TOTAL</span>
@@ -564,11 +572,15 @@
 
       <!-- Internal view: full breakdown -->
       <div id="internalSummaryFull" class="summary-grid">
-        <div class="summary-row">
+        <div id="laborSummaryRows"></div>
+        <div class="summary-row summary-line-off" id="laborRow">
+          <span>Labor subtotal</span>
+          <span id="sumLabor">$0.00</span>
+        </div>
+        <div class="summary-row summary-line-off" id="materialsRow">
           <span>Materials</span>
           <span id="sumMaterials">$0.00</span>
         </div>
-        <div id="laborSummaryRows"></div>
         <div class="summary-divider"></div>
         <div class="summary-row summary-grand">
           <span>ESTIMATE TOTAL</span>
@@ -647,7 +659,7 @@
       Standard legal language protecting your business. This appears on all printed estimates and becomes binding when the client signs.
     </div>
     <p class="legal-text" id="legalText">
-      THIS PROPOSAL INCLUDES THE CONDITIONS NOTED BELOW. Perfect color match is not guaranteed on repairs. This estimate is valid for 10 days from the date of issue. Actual costs may vary based on conditions discovered during the repair process. Any changes to the scope of work require written approval before proceeding. Client is responsible for material costs, which may be billed separately and upfront. A signed estimate constitutes authorization to proceed with the described work. The contractor is not liable for pre-existing damage, hidden defects, or conditions not visible at the time of estimate. For contracts exceeding $1,000, a 50% deposit is required prior to commencement of work (material costs are separate and billed at cost). The remaining balance is due upon completion of work. All work is performed in a professional manner consistent with, or above, industry standards. No warranty is expressed or implied beyond the scope of work described herein.
+      THIS PROPOSAL INCLUDES THE CONDITIONS NOTED BELOW. Perfect color match is not guaranteed on repairs. This estimate is valid for 10 days from the date of issue. Actual costs may vary based on conditions discovered during the repair process. Any changes to the scope of work require written approval before proceeding. Client is responsible for the cost of materials, shown on the Materials line and included in the estimate total. Materials may be billed separately and upfront. A signed estimate constitutes authorization to proceed with the described work. The contractor is not liable for pre-existing damage, hidden defects, or conditions not visible at the time of estimate. For contracts exceeding $1,000, a deposit on the estimate total, materials included, is required prior to commencement of work. The remaining balance is due upon completion of work. All work is performed in a professional manner consistent with, or above, industry standards. No warranty is expressed or implied beyond the scope of work described herein.
     </p>
     <div class="sig-block-row">
       <div class="sig-block">

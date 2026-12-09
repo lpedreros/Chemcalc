@@ -1705,6 +1705,9 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
   font-size: 1rem; color: rgba(255,255,255,0.75); padding: 0.2rem 0;
 }
 .summary-row span:last-child { font-family: var(--chrome-font-mono); font-weight: 600; color: #ffffff; }
+.summary-row.summary-line-off { display: none !important; }   /* a Labor subtotal or Materials line with nothing to say (screen and print) */
+/* "(Labor)" sits inside the job name's span: it reads as part of the name, not as a figure */
+.summary-row span span.job-suffix { font-family: inherit !important; font-weight: inherit !important; color: inherit !important; }
 .summary-divider { border-top: 1px solid rgba(255,255,255,0.14); margin: 0.4rem 0; }
 .summary-grand { font-size: 1.1rem; font-weight: 700; color: #ffffff; padding-top: 0.4rem; }
 .summary-grand span:last-child { color: var(--chrome-signal-400); font-size: 2rem; }
@@ -2441,7 +2444,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   .est-container { font-family: inherit !important; color: inherit !important; }
   .est-container .est-label { font-weight: 500 !important; }
   .est-container .est-input { font-family: inherit !important; border-radius: 6px !important; }
-  .req-star { color: #e05252 !important; }
+  .req-star { display: none !important; }   /* required-field marks are for typing, not for the printed estimate */
   .drag-handle-card, .drag-handle { display: none !important; }
   .subtotal-row td, .repair-subtotal-row td { background: #1c1c1e !important; }
   .est-summary-card { color: inherit !important; }
@@ -2630,6 +2633,34 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   #scopeCard .pro-badge { display: none !important; }
   #scopeCard.pro-locked-card { opacity: 1 !important; pointer-events: auto !important; filter: none !important; }
   #scopeCard.pro-locked-card::after { display: none !important; }
+
+  /* ============================================================
+     SECTION 6b - CLIENT PDF CLEANUP
+     Blank optional boxes (marked by markBlankPrintFields in
+     estimate.js) never print. On the customer printouts the hourly
+     rate and the "(Labor)" suffix do not print, and the summary is
+     near-black: the dark screen panel behind it is not printed.
+     The Internal Copy gets the same dark text on its summary rows,
+     but its cost and gross profit block is left as it was.
+  ============================================================ */
+  body.est-page .print-blank { display: none !important; }
+  body.print-summary .print-rate-field,
+  body.print-itemized .print-rate-field,
+  body.free-user .print-rate-field,
+  body.print-itemized .job-suffix { display: none !important; }
+  body.print-summary .summary-row,
+  body.print-itemized .summary-row,
+  body.free-user .summary-row,
+  body.print-internal #internalSummaryFull .summary-row,
+  body.print-internal #depositSummaryBlock .summary-row,
+  body.print-summary .deposit-line span:first-child,
+  body.print-summary .deposit-balance-line span:first-child,
+  body.print-itemized .deposit-line span:first-child,
+  body.print-itemized .deposit-balance-line span:first-child,
+  body.free-user .deposit-line span:first-child,
+  body.free-user .deposit-balance-line span:first-child,
+  body.print-internal .deposit-line span:first-child,
+  body.print-internal .deposit-balance-line span:first-child { color: #111 !important; }
 
   /* ============================================================
      SECTION 7 - ESTIMATE PAGE LAYOUT (body.est-page)

@@ -23,7 +23,11 @@ const { jsPDF: RealJsPDF } = createRequire(join(jspdfDir, 'x.js'))('jspdf');
 const jspdfVersion = JSON.parse(readFileSync(join(jspdfEntry, 'package.json'), 'utf8')).version;
 
 const currentSrc = readFileSync(process.env.GENERATOR_JS ? resolve(process.env.GENERATOR_JS) : join(repo, 'testing', 'trello.js'), 'utf8');
-const originalSrc = execFileSync('git', ['show', '20562ba:testing/trello.js'], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 26 });
+// The standard Terms changed since 20562ba (materials are now part of the total and the deposit): the original source gets the
+// same two sentences, so the comparison below still shows only the differences this file is about.
+const originalSrc = execFileSync('git', ['show', '20562ba:testing/trello.js'], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 26 })
+  .replace('Client is responsible for material costs, which may be billed separately and upfront.', 'Client is responsible for the cost of materials, shown on the Materials line and included in the estimate total. Materials may be billed separately and upfront.')
+  .replace('a 50% deposit is required prior to commencement of work (material costs are separate and billed at cost).', 'a deposit on the estimate total, materials included, is required prior to commencement of work.');
 const authSrc = readFileSync(join(repo, 'testing', 'auth.js'), 'utf8');
 
 function extractFunction(source, name) {
