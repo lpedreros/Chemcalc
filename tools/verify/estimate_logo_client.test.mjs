@@ -280,6 +280,11 @@ test('T4 clearing the address calls the function; success says Saved; failure sa
   w.invokeImpl = async () => errBody(502, { error: 'storage_failed', message: 'x.' });
   msgs = await saveFlow(w); assert.equal(msgs[msgs.length - 1], 'Saved. Your old logo copy could not be removed; Save again to retry.'); assert.equal(lastStatus(w)[2], 12000); assert.equal(w.saveBtn.disabled, false);
 });
+test('T4 clearing the address shows Removing your old logo copy... then the saved message', async () => {
+  const w = world({ profile: { biz_logo_url: ADDR, biz_logo_copy_url: COPY, biz_logo_copy_source: ADDR, biz_logo_copied_at: iso(Date.now()) } }); w.el('bizLogoUrl').value = '';
+  w.invokeImpl = async () => ({ data: { ok: true, status: 'removed', copyUrl: null, source: null }, error: null });
+  assert.deepEqual(await saveFlow(w), ['Saving…', 'Removing your old logo copy...', '✓ Saved to your account']);
+});
 test('T4 a save whose profile write fails makes no logo call and says so', async () => {
   const w = world(); w.updateAnswer = () => ({ error: { message: 'permission denied' } }); const msgs = await saveFlow(w);
   assert.equal(w.invokes.length, 0); assert.match(msgs[msgs.length - 1], /^Couldn.t save your changes \(permission denied\)/); assert.equal(lastStatus(w)[0], 'error');
