@@ -1478,6 +1478,8 @@ function loadDraft(data, estimateId) {
   (data.materials || []).forEach(function (item) {
     addRow('materialsBody', 'materialsMarkup', 'materialsSubtotal', 'sumMaterials', item, true);
   });
+  // With no saved materials nothing above recalculates: without this the previous estimate's Materials amount stays
+  recalcSection('materialsBody', 'materialsMarkup', 'materialsSubtotal', 'sumMaterials');
 
   // Restore tasks
   document.getElementById('tasksContainer').innerHTML = '';
@@ -1496,6 +1498,8 @@ function loadDraft(data, estimateId) {
       }
     }
   });
+  // With no saved jobs addRepairTask never ran: without this the previous estimate's job rows stay in the summary
+  updateLaborSummary();
 
   checkExpiry();
   updateSummary();
