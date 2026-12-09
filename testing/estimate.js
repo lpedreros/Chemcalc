@@ -1051,12 +1051,12 @@ function toggleScope(btn) {
 }
 
 /* -- Summary -- */
-/* The two lines between the job rows and the total, in both summary blocks: Labor subtotal (with two or more jobs, or
-   whenever a Materials line shows) and Materials (only above $0.00, at the price the customer pays). Display only: the
-   figures are the ones updateSummary() already added up. */
+/* The two lines between the job rows and the total, in both summary blocks: Labor subtotal (only with two or more jobs:
+   with one job it would repeat the job line) and Materials (only above $0.00, at the price the customer pays). Display
+   only: the figures are the ones updateSummary() already added up. */
 function updateSummaryLines(matVal, laborTotal) {
   var showMaterials = matVal > 0;
-  var showLabor = showMaterials || document.querySelectorAll('.repair-card').length >= 2;
+  var showLabor = document.querySelectorAll('.repair-card').length >= 2;
   [['customerLaborRow', 'customerLabor', showLabor, laborTotal], ['laborRow', 'sumLabor', showLabor, laborTotal],
    ['customerMaterialsRow', 'customerMaterials', showMaterials, matVal], ['materialsRow', null, showMaterials, matVal]].forEach(function (line) {
     var row = document.getElementById(line[0]);
