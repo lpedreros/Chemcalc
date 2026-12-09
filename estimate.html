@@ -137,7 +137,7 @@
 <script src="/global-auth.js"></script>
 <!-- #EndLibraryItem -->
 </head>
-<body class="mp-canvas">
+<body class="mp-canvas est-page">
 
 <!-- ===== PRINT HEADER (only visible when printing) ===== -->
 <div class="print-header-block d-none">
@@ -152,6 +152,7 @@
   <!-- Center: estimate title + number -->
   <div class="print-header-center">
     <div class="print-doc-title">REPAIR ESTIMATE</div>
+    <div class="print-internal-label">INTERNAL COPY</div>
     <div id="printEstNameBlock" class="print-est-name"></div>
     <div class="print-doc-meta">
       <span id="printEstNum"></span>
@@ -348,7 +349,7 @@
         <label class="est-label">Valid Until</label>
         <input type="date" id="estimateValidUntil" class="est-input" min="2000-01-01" max="2100-12-31" onchange="onEstDateChange(this)" />
       </div>
-      <div class="col-md-3">
+      <div class="col-md-3 print-rate-field">
         <label class="est-label">Hourly Rate ($/hr)</label>
         <input type="number" id="hourlyRate" class="est-input" value="100" min="0" step="1" />
       </div>
@@ -376,7 +377,7 @@
       </div>
     </div>
     <div class="row g-3 mt-0">
-      <div class="col-md-6">
+      <div class="col-md-6 est-col-start">
         <label class="est-label">First Name</label>
         <input type="text" id="clientFirst" class="est-input" placeholder="First name" />
       </div>
@@ -387,7 +388,7 @@
     </div>
     <!-- Phone and Email in their own row: the print rule makes each row one no-wrap flex line, so four col-md-6 fields in one row each got a quarter of the width and a long email was cut off -->
     <div class="row g-3 mt-0">
-      <div class="col-md-6">
+      <div class="col-md-6 est-col-start">
         <label class="est-label">Phone <span class="req-star">*</span></label>
         <input type="tel" id="clientPhone" class="est-input" placeholder="(555) 555-5555" oninput="fmtPhone(this)" maxlength="14" />
       </div>
@@ -409,23 +410,27 @@
       Document the boat being worked on. Make, model, and year help identify the vessel on the estimate. The HIN (Hull ID Number) is optional but useful for insurance, warranty records, sourcing parts, and matching gelcoat or paint.
     </div>
     <div class="row g-3">
-      <div class="col-md-6">
+      <div class="col-md-6 vessel-col vessel-make">
         <label class="est-label">Boat Make <span class="req-star">*</span></label>
         <input type="text" id="boatMake" class="est-input" placeholder="e.g. Sea Ray" />
       </div>
-      <div class="col-md-6">
+      <div class="col-md-6 vessel-col vessel-model">
         <label class="est-label">Boat Model <span class="req-star">*</span></label>
         <input type="text" id="boatModel" class="est-input" placeholder="e.g. Sundancer 320" />
       </div>
-      <div class="col-md-4">
+      <div class="col-md-3 vessel-col vessel-name">
         <label class="est-label">Boat Name</label>
         <input type="text" id="boatName" class="est-input" placeholder="Optional" />
       </div>
-      <div class="col-md-4">
+      <div class="col-md-3 vessel-col vessel-number">
+        <label class="est-label">Boat #</label>
+        <input type="text" id="boatNumber" class="est-input" placeholder="e.g. SY061" />
+      </div>
+      <div class="col-md-3 vessel-col vessel-year">
         <label class="est-label">Year</label>
         <input type="text" id="boatYear" class="est-input" placeholder="e.g. 2019" />
       </div>
-      <div class="col-md-4">
+      <div class="col-md-3 vessel-col vessel-hin">
         <label class="est-label">HIN (Hull ID)</label>
         <input type="text" id="boatHIN" class="est-input" placeholder="e.g. ABC12345D101" />
       </div>
@@ -471,6 +476,7 @@
         </tfoot>
       </table>
     </div>
+    <p class="amazon-disclosure-note d-print-none">As an Amazon Associate I earn from qualifying purchases.</p>
     <button class="btn-add-row mp-btn mp-btn--outline mp-btn--sm d-print-none" onclick="addRow('materialsBody', 'materialsMarkup', 'materialsSubtotal', 'sumMaterials')">+ Add Item</button>
   </div>
 
@@ -549,6 +555,14 @@
       <!-- Customer view: repair totals only -->
       <div id="customerSummary" class="summary-grid d-none">
         <div id="customerRepairRows"></div>
+        <div class="summary-row summary-line-off" id="customerLaborRow">
+          <span>Labor subtotal</span>
+          <span id="customerLabor">$0.00</span>
+        </div>
+        <div class="summary-row summary-line-off" id="customerMaterialsRow">
+          <span>Materials</span>
+          <span id="customerMaterials">$0.00</span>
+        </div>
         <div class="summary-divider"></div>
         <div class="summary-row summary-grand">
           <span>ESTIMATE TOTAL</span>
@@ -558,11 +572,15 @@
 
       <!-- Internal view: full breakdown -->
       <div id="internalSummaryFull" class="summary-grid">
-        <div class="summary-row">
+        <div id="laborSummaryRows"></div>
+        <div class="summary-row summary-line-off" id="laborRow">
+          <span>Labor subtotal</span>
+          <span id="sumLabor">$0.00</span>
+        </div>
+        <div class="summary-row summary-line-off" id="materialsRow">
           <span>Materials</span>
           <span id="sumMaterials">$0.00</span>
         </div>
-        <div id="laborSummaryRows"></div>
         <div class="summary-divider"></div>
         <div class="summary-row summary-grand">
           <span>ESTIMATE TOTAL</span>
@@ -641,7 +659,7 @@
       Standard legal language protecting your business. This appears on all printed estimates and becomes binding when the client signs.
     </div>
     <p class="legal-text" id="legalText">
-      THIS PROPOSAL INCLUDES THE CONDITIONS NOTED BELOW. Perfect color match is not guaranteed on repairs. This estimate is valid for 10 days from the date of issue. Actual costs may vary based on conditions discovered during the repair process. Any changes to the scope of work require written approval before proceeding. Client is responsible for material costs, which may be billed separately and upfront. A signed estimate constitutes authorization to proceed with the described work. The contractor is not liable for pre-existing damage, hidden defects, or conditions not visible at the time of estimate. For contracts exceeding $1,000, a 50% deposit is required prior to commencement of work (material costs are separate and billed at cost). The remaining balance is due upon completion of work. All work is performed in a professional manner consistent with, or above, industry standards. No warranty is expressed or implied beyond the scope of work described herein.
+      THIS PROPOSAL INCLUDES THE CONDITIONS NOTED BELOW. Perfect color match is not guaranteed on repairs. This estimate is valid for 10 days from the date of issue. Actual costs may vary based on conditions discovered during the repair process. Any changes to the scope of work require written approval before proceeding. Client is responsible for the cost of materials, shown on the Materials line and included in the estimate total. Materials may be billed separately and upfront. A signed estimate constitutes authorization to proceed with the described work. The contractor is not liable for pre-existing damage, hidden defects, or conditions not visible at the time of estimate. For contracts exceeding $1,000, a deposit on the estimate total, materials included, is required prior to commencement of work. The remaining balance is due upon completion of work. All work is performed in a professional manner consistent with, or above, industry standards. No warranty is expressed or implied beyond the scope of work described herein.
     </p>
     <div class="sig-block-row">
       <div class="sig-block">
@@ -775,6 +793,17 @@
       </div>
     </div>
     <p class="plan-beta-note">&#128274; Secure checkout powered by Stripe. Cancel anytime.</p>
+  </div>
+</div>
+
+<!-- ===== ADD TO TRELLO: WHICH VERSION (Itemized and Internal Copy only; trello.js fills the buttons) ===== -->
+<div class="modal-overlay" id="trelloPdfChoiceModal" style="display:none;">
+  <div class="modal-box trello-pdf-choice-box" role="dialog" aria-modal="true" aria-labelledby="trelloPdfChoiceTitle">
+    <button class="modal-close" id="trelloPdfChoiceClose" type="button" aria-label="Close">&#10005;</button>
+    <h3 class="modal-title" id="trelloPdfChoiceTitle">Which version goes on the Trello card?</h3>
+    <p class="modal-sub">ChemCalc attaches it to the card as a PDF.</p>
+    <p class="trello-pdf-warning" id="trelloPdfChoiceWarning" style="display:none;"></p>
+    <div class="trello-pdf-choice-buttons" id="trelloPdfChoiceButtons"></div>
   </div>
 </div>
 

@@ -43,7 +43,11 @@ const PROFILE_COLUMNS = 'id, created_at, email, full_name, company_name, estimat
   'stripe_customer_id, stripe_subscription_id, subscription_status, ' +
   'trello_board_id, trello_board_name, trello_list_id, trello_list_name, ' +
   'biz_name, biz_tagline, biz_phone, biz_email, biz_website, biz_address, biz_prefix, biz_logo_url, ' +
+  'biz_logo_copy_url, biz_logo_copy_source, biz_logo_copied_at, ' +
   'beta_tester, biz_custom_terms, trello_connected';
+// The three logo-copy columns (written only by the logo-import function, readable here). A page that reaches a database without them
+// (42703 column missing, 42501 no grant) must still read the profile, or every Pro user would look like a free user.
+const PROFILE_LOGO_COPY_COLUMNS = ', biz_logo_copy_url, biz_logo_copy_source, biz_logo_copied_at';
 
 async function loadProfile() {
   if (!currentUser) return;
@@ -54,10 +58,13 @@ async function loadProfile() {
     .single();
   // TRANSITIONAL: until migration add_profiles_trello_connected is applied, that column does not exist (42703) and the whole
   // select fails, which would make every Pro user look like a free user. Retry without it. Delete this once the migration is live.
-  if (error && error.code === '42703') {
+  // The same retry also drops the three logo-copy columns, and on 42501 (no grant) drops only those: ONE retry, then the answer is used.
+  if (error && (error.code === '42703' || error.code === '42501')) {
+    let retryColumns = PROFILE_COLUMNS.replace(PROFILE_LOGO_COPY_COLUMNS, '');
+    if (error.code === '42703') retryColumns = retryColumns.replace(', trello_connected', '');
     ({ data, error } = await _sb
       .from('profiles')
-      .select(PROFILE_COLUMNS.replace(', trello_connected', ''))
+      .select(retryColumns)
       .eq('id', currentUser.id)
       .single());
   }
@@ -240,16 +247,68 @@ async function saveEstimateToSupabase(payload, existingId) {
   return await _sb.from('estimates').insert(row).select().single();
 }
 
+/* ── Client name for lists: the company when filled, else First + Last ── */
+function estimateClientName(company, first, last) {
+  var c = String(company == null ? '' : company).trim();
+  if (c) return c;
+  return [first, last]
+    .map(function (v) { return String(v == null ? '' : v).trim(); })
+    .filter(Boolean)
+    .join(' ');
+}
+
+/* ── Estimate title and file name: Client - Boat Name - Make - Boat # - HIN - Estimate # ── */
+function estimateTitle(d) {
+  d = d || {};
+  var clean = function (v) { return String(v == null ? '' : v).trim(); };
+  return [
+    estimateClientName(d.clientCompany, d.clientFirst, d.clientLast),
+    clean(d.boatName),
+    clean(d.boatMake) || clean(d.boatModel),
+    clean(d.boatNumber),
+    clean(d.boatHIN),
+    clean(d.estimateNumber)
+  ].filter(Boolean).join(' - ') || 'Estimate';
+}
+
+function estimateFileName(d, suffix) {
+  var base = estimateTitle(d)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 ._()&,'+-]/g, ' ')
+    .replace(/ {2,}/g, ' ')
+    .replace(/^[ .]+|[ .]+$/g, '')
+    .slice(0, 100)
+    .replace(/^[ .]+|[ .]+$/g, '');
+  if (!base) base = 'Estimate';
+  var tag = String(suffix == null ? '' : suffix).trim();
+  return base + (tag ? ' (' + tag + ')' : '') + '.pdf';
+}
+
+/* ── History row: Client - Make Model ── */
+function estimateHistoryLine(company, first, last, make, model) {
+  var clean = function (v) { return String(v == null ? '' : v).trim(); };
+  var boat = [clean(make), clean(model)].filter(Boolean).join(' ');
+  return [estimateClientName(company, first, last), boat].filter(Boolean).join(' - ');
+}
+
 /* ── Load saved estimates from Supabase ──────────────────── */
 async function loadEstimatesFromSupabase() {
   if (!currentUser) return [];
-  const { data, error } = await _sb
+  const listColumns = 'id, estimate_number, estimate_name, customer_first, customer_last, boat_make, boat_model, grand_total, created_at, updated_at, status';
+  const query = (columns) => _sb
     .from('estimates')
-    .select('id, estimate_number, estimate_name, customer_first, customer_last, boat_make, boat_model, grand_total, created_at, updated_at, status')
+    .select(columns)
     .eq('user_id', currentUser.id)
     .order('created_at', { ascending: false });
-  if (error) return [];
-  return data || [];
+  // client_company is read from the saved estimate JSON; if that select is rejected, fall back to the plain list.
+  let res = await query(listColumns + ', client_company:estimate_data->>clientCompany');
+  if (res.error) {
+    console.warn('loadEstimatesFromSupabase: select with client_company failed, retrying without it:', res.error.message || res.error);
+    res = await query(listColumns);
+  }
+  if (res.error) return [];
+  return res.data || [];
 }
 
 /* ── Load a single estimate by ID ────────────────────────── */

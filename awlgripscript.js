@@ -21,12 +21,22 @@ document.addEventListener("DOMContentLoaded", function() {
 
   // Coverage ft²/gal + coats
   var cov = {
-    awlgrip: { spray: { c: 542.9, k: 3 }, roll: { c: 814.8, k: 2 } },
+    awlgrip: { spray: { c: 651.9, k: 3 }, roll: { c: 814.8, k: 2 } },
     awlcraft2000: { spray: { c: 725.2, k: 3 } },
-    "545primer": { spray: { c: 317.8, k: 2 }, roll: { c: 635.6, k: 2 } },
+    "545primer": { spray: { c: 472.6, k: 3 }, roll: { c: 472.6, k: 3 } },
     awlcraftse: { spray: { c: 806.7, k: 2 } },
     awlgriphdtclear: { spray: { c: 537.8, k: 2 } }
   };
+
+  // Products whose TDS states the coverage figure is for base + converter with the reducer added on top:
+  // Awlcraft 2000 TDS (Ref 3394, 2021-10-18) coverage footnote "Calculated for mixed base and converter, unthinned."
+  // Their area split divides by (1 + conv); the reducer is added on top. Other products' sheets do not say
+  // (Awlgrip Topcoat, 545, Awlcraft SE) or say the figure includes everything (HDT Clear), so they keep (1 + conv + red).
+  var coverageExcludesReducer = { awlcraft2000: true };
+
+  // Waste / overspray allowance, % added to the area-based total.
+  // Product decision by Leo 2026-11-13: general retailer guidance (spray 20-30%, roll 10-15%), NOT a manufacturer figure. Default and maximum.
+  var WASTE_DEFAULT = { spray: 25, roll: 15 };
 
   // Products that are spray-only (Roll/Brush disabled)
   var sprayOnlyProducts = ["awlcraft2000", "awlcraftse", "awlgriphdtclear"];
@@ -43,6 +53,9 @@ document.addEventListener("DOMContentLoaded", function() {
   var dimensionUnitSelect = document.getElementById("dimensionUnit");
   var calculatedAreaDisplaySpan = document.getElementById("calculatedAreaDisplay");
   var resRow = document.getElementById("resultUnitRow");
+  var wasteRow = document.getElementById("wasteRow");
+  var wasteInput = document.getElementById("wastePercent");
+  var wasteFor = { paint: null, method: null };   // the product/method the waste field was last reset for
   var resU = document.getElementById("resultUnit");
   var method = document.getElementById("methodType");
   var paint = document.getElementById("paintType");
@@ -61,6 +74,8 @@ document.addEventListener("DOMContentLoaded", function() {
   // injectEmailCaptureUI (see awlgrip.html) -- the visible spans above
   // hold bare values next to a separate .mp-compare-label element,
   // which injectEmailCaptureUI can't see.
+  var outBasis = document.getElementById("resultBasis");
+  var emailB = document.getElementById("awlgripEmailBasis");
   var emailP = document.getElementById("awlgripEmailPaint");
   var emailC = document.getElementById("awlgripEmailConverter");
   var emailR = document.getElementById("awlgripEmailReducer");
@@ -114,13 +129,15 @@ document.addEventListener("DOMContentLoaded", function() {
       case "545primer":
         return { conv: 1, red: m === "spray" ? 0.25 : 0.10 };
       case "awlgrip":
+        // Reducer 25% spray / 20% roll-brush, held as a fraction of base. The TDS does not state what the
+        // percent is of, so it stays as before commit 52e51b8 (Leo, 2026-11-29: TDS only).
         return { conv: m === "spray" ? 1 : 0.5, red: m === "spray" ? 0.25 : 0.2 };
       case "awlcraft2000":
         // TDS-confirmed 2:1 base:G3010 converter (both former 2000/3000 lines).
-        // Reducer is a range, "up to 33%, varies color to color" per TDS — slider,
-        // read literally as a fraction of base (no derived conversion).
+        // The slider percent is of base + converter (Awlcraft 2000 TDS 2021 worked example:
+        // 25% reduction = 8 oz base, 4 oz G3010, 3 oz reducer), held here as a fraction of base.
         var pct = parseFloat((document.getElementById("reducerPercent") || {}).value) || 25;
-        return { conv: 0.5, red: pct / 100 };
+        return { conv: 0.5, red: pct / 100 * (1 + 0.5) };
       // ── New products ──────────────────────────────────────
       case "awlcraftse":
         // TDS-confirmed fixed ratio, 100:15:50 (Base:Converter:Reducer),
@@ -175,6 +192,28 @@ document.addEventListener("DOMContentLoaded", function() {
     } else {
       resRow.classList.add("d-none");
     }
+    // The waste allowance only applies to an area-based total, so it shows and hides with the result-unit row.
+    if (wasteRow) wasteRow.classList.toggle("d-none", !isAreaInput);
+  }
+
+  // Waste allowance in percent for this method: empty or non-numeric -> the default; below 0 -> 0; above the maximum (= the default) -> the maximum.
+  function wasteDefaultFor(methodType) { return WASTE_DEFAULT[methodType] !== undefined ? WASTE_DEFAULT[methodType] : WASTE_DEFAULT.spray; }
+  function readWaste(methodType) {
+    var max = wasteDefaultFor(methodType);
+    var n = parseFloat(wasteInput ? wasteInput.value : "");
+    if (isNaN(n)) return max;
+    if (n < 0) return 0;
+    if (n > max) return max;
+    return n;
+  }
+  // Value and maximum go back to the method's default whenever the product or method changes (including the forced switch to spray).
+  function syncWasteToSelection(paintType, methodType) {
+    if (!wasteInput) return;
+    if (wasteFor.paint === paintType && wasteFor.method === methodType) return;
+    wasteFor.paint = paintType;
+    wasteFor.method = methodType;
+    wasteInput.max = String(wasteDefaultFor(methodType));
+    wasteInput.value = String(wasteDefaultFor(methodType));
   }
 
   // role:'base' keys -- the actual computed primer/converter/reducer
@@ -318,6 +357,9 @@ document.addEventListener("DOMContentLoaded", function() {
       methodType = method.value; 
     }
 
+    syncWasteToSelection(paintType, methodType);
+    var wastePct = 0;   // set in the area branch below; stays 0 for a typed-in paint volume
+
     // Show/hide Awlcraft 2000/3000 reducer slider
     var reducerPercentRow = document.getElementById("reducerPercentRow");
     if (reducerPercentRow) {
@@ -388,13 +430,14 @@ document.addEventListener("DOMContentLoaded", function() {
         return;
       }
 
-      var totalGallonsMixed = (areaFt2 / coverageInfo.c) * coverageInfo.k;
+      wastePct = readWaste(methodType);
+      var totalGallonsMixed = (areaFt2 / coverageInfo.c) * coverageInfo.k * (1 + wastePct / 100);
       var totalCCMixed = convert(totalGallonsMixed, "gallons", "ccs");
 
       var ratioData = ratios(paintType, methodType);
       var conv = ratioData.conv;
       var red = ratioData.red;
-      var totalParts = 1 + conv + red;
+      var totalParts = coverageExcludesReducer[paintType] ? 1 + conv : 1 + conv + red;
       baseCC = totalCCMixed / totalParts;
 
     } else { 
@@ -437,6 +480,31 @@ document.addEventListener("DOMContentLoaded", function() {
     var cVolStr = cVol ? cVol.toFixed(2) : "Err";
     var rVolStr = rVol ? rVol.toFixed(2) : "Err";
 
+    // Imperial results also show the millilitres, straight from baseCC/convCC/redCC (already mL, no conversion), formatted
+    // like the metric display. Metric results are unchanged.
+    function mlNote(str, cc) { return (sysType === "imperial" && str !== "Err") ? " (" + cc.toFixed(2) + " mL)" : ""; }
+    // On screen the mL goes on its own line (a child span under the volume); the email mirrors and the print recap take the
+    // one-line text, which is exactly what the element's textContent reads (the note starts with a space).
+    var pNote = mlNote(pVolStr, baseCC), cNote = mlNote(cVolStr, convCC), rNote = mlNote(rVolStr, redCC);
+    var pMain = pVolStr + " " + labels[outUnit], cMain = cVolStr + " " + labels[outUnit], rMain = rVolStr + " " + labels[outUnit];
+    var pText = pMain + pNote;
+    var cText = cMain + cNote;
+    var rText = rMain + rNote;
+    function setVolume(el, main, note) {
+      el.textContent = main;
+      if (note) {
+        var sub = document.createElement("span");
+        sub.className = "mp-compare-value-sub";
+        sub.textContent = note;
+        el.appendChild(sub);
+      }
+    }
+
+    // "Total for N coats": what the amounts add up to. Area mode only -- a paint volume typed in directly is not a total for anything.
+    var basisText = (isArea && cov[paintType] && cov[paintType][methodType])
+      ? "Total for " + cov[paintType][methodType].k + " coats" + (wastePct > 0 ? ", includes " + wastePct + "% waste" : "")
+      : "";
+
     // Product-specific result labels, including real AkzoNobel part
     // numbers so users know exactly what to buy. Base labels never carry
     // a specific color/tint code for Awlgrip Topcoat, Awlcraft 2000/3000,
@@ -476,17 +544,21 @@ document.addEventListener("DOMContentLoaded", function() {
     // .mp-compare-label element per row for the (genuinely per-product
     // dynamic) label, so label and value are written separately here.
     outPLabel.textContent = baseLabel;
-    outP.textContent = pVolStr + " " + labels[outUnit];
+    setVolume(outP, pMain, pNote);
     outCLabel.textContent = convLabel;
-    outC.textContent = cVolStr + " " + labels[outUnit];
+    setVolume(outC, cMain, cNote);
     outRLabel.textContent = redLabel;
-    outR.textContent = rVolStr + " " + labels[outUnit];
+    setVolume(outR, rMain, rNote);
+    outBasis.textContent = basisText;
+    outBasis.style.display = basisText ? "" : "none";
+    emailB.textContent = "Mix basis: " + basisText;
+    emailB.style.display = basisText ? "block" : "none";
 
     // sr-only email mirrors: full labeled sentences, same label/value
     // pair as the visible spans just above.
-    emailP.textContent = baseLabel + ": " + pVolStr + " " + labels[outUnit];
-    emailC.textContent = convLabel + ": " + cVolStr + " " + labels[outUnit];
-    emailR.textContent = redLabel + ": " + rVolStr + " " + labels[outUnit];
+    emailP.textContent = baseLabel + ": " + pText;
+    emailC.textContent = convLabel + ": " + cText;
+    emailR.textContent = redLabel + ": " + rText;
 
     // Show accelerator only for Awlcraft 2000, always in mL for easier
     // measurement. Accelerator name follows the same dynamic-label style
@@ -551,6 +623,8 @@ document.addEventListener("DOMContentLoaded", function() {
         unitSystem:  sysType,
         acceleratorType: acceleratorType.value
       };
+      // Only an area-based calculation has a waste allowance.
+      if (isArea) _ccInputs.wastePct = { value: wastePct, unit: CC.PCT };
       const _ccResults = {
         // pVol/cVol/rVol are the raw numbers convert() returned, before
         // .toFixed(2) formatted them into pVolStr/cVolStr/rVolStr above
@@ -591,7 +665,8 @@ document.addEventListener("DOMContentLoaded", function() {
         recap: [
           { label: 'Product Line', value: (paint.options[paint.selectedIndex] ? paint.options[paint.selectedIndex].text : '') || '—' },
           { label: 'Application Method', value: (method.options[method.selectedIndex] ? method.options[method.selectedIndex].text : '') || '—' },
-          { label: 'Coating Amount', value: printAmountText }
+          { label: 'Coating Amount', value: printAmountText },
+          { label: 'Mix basis', value: basisText || '—' }
         ],
         primary: { label: outPLabel.textContent, value: outP.textContent, unit: null, sub: null },
         compare: [
@@ -616,6 +691,10 @@ document.addEventListener("DOMContentLoaded", function() {
     emailP.textContent = "Paint Base: " + msg;
     emailC.textContent = "Converter / Catalyst: " + msg;
     emailR.textContent = "Reducer: " + msg;
+    outBasis.textContent = "";
+    outBasis.style.display = "none";
+    emailB.textContent = "Mix basis: —";
+    emailB.style.display = "none";
     outA.style.display = "none";
     outAccelBox.style.display = "none";
     emailA.style.display = "none";
@@ -631,7 +710,8 @@ document.addEventListener("DOMContentLoaded", function() {
         recap: [
           { label: 'Product Line', value: (paint.options[paint.selectedIndex] ? paint.options[paint.selectedIndex].text : '') || '—' },
           { label: 'Application Method', value: (method.options[method.selectedIndex] ? method.options[method.selectedIndex].text : '') || '—' },
-          { label: 'Coating Amount', value: '—' }
+          { label: 'Coating Amount', value: '—' },
+          { label: 'Mix basis', value: '—' }
         ],
         primary: { label: 'Paint Base', value: msg, unit: null, sub: null },
         compare: [
@@ -664,6 +744,13 @@ document.addEventListener("DOMContentLoaded", function() {
   if (reducerSlider) {
     reducerSlider.addEventListener("input", function() {
       if (reducerSliderLabel) reducerSliderLabel.textContent = reducerSlider.value;
+      calc();
+    });
+  }
+  if (wasteInput) {
+    wasteInput.addEventListener("input", calc);
+    wasteInput.addEventListener("change", function() {
+      wasteInput.value = String(readWaste(method.value));   // show the value that is actually used
       calc();
     });
   }

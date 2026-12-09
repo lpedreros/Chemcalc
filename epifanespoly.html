@@ -385,8 +385,29 @@
               <p class="mp-field-hint">How much mixed product you need, and in what units.</p>
             </div>
           </div>
-          <label for="totalVolume" class="mp-input-label">Total Mixed Volume Needed</label>
-          <input type="number" class="mp-input" id="totalVolume" required min="0" step="any" placeholder="e.g., 750">
+          <!-- Input mode: a two-button toggle (same markup as the Application
+               Method toggle above). The hidden select keeps the value
+               ("volume" or "area"), the same way epifanesMethod does. -->
+          <div class="mp-unit-toggle mp-unit-toggle--compact" role="group" aria-label="Input mode">
+            <button type="button" class="mp-unit-btn" data-input-mode="volume" aria-pressed="true">Total volume</button>
+            <button type="button" class="mp-unit-btn" data-input-mode="area" aria-pressed="false">Area to cover</button>
+          </div>
+          <select id="epifanesInputMode" hidden><option value="volume" selected>Total volume</option><option value="area">Area to cover</option></select>
+          <div id="epifanesVolumeRow" class="mt-3">
+            <label for="totalVolume" class="mp-input-label">Total Mixed Volume Needed</label>
+            <input type="number" class="mp-input" id="totalVolume" required min="0" step="any" placeholder="e.g., 750">
+          </div>
+          <div id="epifanesAreaRow" class="mt-3" style="display:none;">
+            <label for="epifanesArea" class="mp-input-label">Area to Cover</label>
+            <input type="number" class="mp-input" id="epifanesArea" min="0" step="any" placeholder="e.g., 100">
+            <div class="mt-3">
+              <label for="epifanesAreaUnit" class="mp-input-label">Area Units</label>
+              <select class="mp-select" id="epifanesAreaUnit">
+                <option value="ft2" selected>Square feet (ft&sup2;)</option>
+                <option value="m2">Square meters (m&sup2;)</option>
+              </select>
+            </div>
+          </div>
           <div class="mt-3">
             <label for="volumeUnit" class="mp-input-label">Volume Units</label>
             <select class="mp-select" id="volumeUnit">
@@ -396,6 +417,16 @@
               <option value="quarts">Quarts (US qt)</option>
               <option value="gallons">Gallons (US gal)</option>
             </select>
+          </div>
+          <!-- Waste allowance: the user's own allowance, not an Epifanes figure.
+               Area mode only. Same markup as Alexseal's reducer slider. -->
+          <div id="epifanesWasteRow" class="mt-3" style="display:none;">
+            <div class="mp-slider-label-row">
+              <label for="epifanesWaste">Waste allowance:</label>
+              <span id="epifanesWasteValue" class="mp-slider-value">0%</span>
+            </div>
+            <input type="range" id="epifanesWaste" class="mp-slider" min="0" max="25" value="0" step="1">
+            <div class="mp-slider-scale"><span>0%</span><span>25%</span></div>
           </div>
         </section>
 
@@ -409,6 +440,10 @@
         </div>
         <div class="mp-results-body">
           <div class="mp-result-compare">
+            <div class="mp-compare-box mp-compare-box-wide" id="resultTotalBox" style="display:none;">
+              <span class="mp-compare-label" id="resultTotalLabel">Total Mixed Volume (A + B)</span>
+              <span class="mp-compare-value" id="resultTotal">&mdash;</span>
+            </div>
             <div class="mp-compare-box">
               <span class="mp-compare-label" id="resultBaseLabel">Component A (clear)</span>
               <span class="mp-compare-value" id="resultBase">&mdash;</span>
@@ -423,14 +458,21 @@
             </div>
           </div>
 
+          <!-- Area mode only: which coverage, coats and waste produced the total. -->
+          <div id="epifanesCoverageNote" class="mp-note" style="display:none;"></div>
+
           <!-- sr-only, full-labeled-sentence mirrors for email-results.js's
                injectEmailCaptureUI -- the visible .mp-compare-value spans
                above hold bare values next to a separate .mp-compare-label,
                which injectEmailCaptureUI can't see. Same fix awlgrip.html
                needed (see awlgripEmailPaint/etc. there). -->
+          <p id="epifanesEmailArea" class="sr-only" style="display:none;"></p>
+          <p id="epifanesEmailWaste" class="sr-only" style="display:none;"></p>
+          <p id="epifanesEmailTotal" class="sr-only" style="display:none;"></p>
           <p id="epifanesEmailBase" class="sr-only">Component A (clear): &mdash;</p>
           <p id="epifanesEmailHardener" class="sr-only">Component B (hardener): &mdash;</p>
           <p id="epifanesEmailThinner" class="sr-only">Thinning: &mdash;</p>
+          <p id="epifanesEmailCoverage" class="sr-only" style="display:none;"></p>
 
           <div id="epifanesEmailCapture" class="mp-email-capture"></div>
 
@@ -438,7 +480,7 @@
           <div class="mp-affiliate-block" id="affiliateLinksContainer" style="display:none;">
             <h3>Related Products</h3>
             <ul id="affiliateLinksList" class="mp-affiliate-list"></ul>
-            <span class="mp-affiliate-disclosure affiliate-disclosure-inline">(Disclosure: Contains affiliate links. We may earn a commission at no extra cost to you.)</span>
+            <span class="mp-affiliate-disclosure affiliate-disclosure-inline">As an Amazon Associate I earn from qualifying purchases.</span>
           </div>
 
           <!-- Print Button -->
@@ -458,6 +500,8 @@
     <ol>
       <li><strong>Select your product</strong> &mdash; Choose from the six Epifanes Poly-urethane products, standard or PU Speedcoat.</li>
       <li><strong>Choose an application method</strong> &mdash; Brush/Roll or Spray. PU Speedcoat products are spray-only, so Brush/Roll is disabled for those.</li>
+      <li><strong>Choose how to enter the amount</strong> &mdash; type the total mixed volume you need, or switch to Area to cover and the calculator works out the volume from Epifanes' printed coverage and coats or film thickness for your product.</li>
+      <li><strong>Set a waste allowance</strong> &mdash; the printed coverage is theoretical, so the slider adds a percentage for real-world loss. It starts at 0%, so the first number you see is the data sheet's theoretical coverage with no allowance added.</li>
       <li><strong>Enter total volume needed</strong> &mdash; Input how much mixed product you need, and select mL, oz, L, qt, or gal.</li>
       <li><strong>Read the result</strong> &mdash; The calculator shows exact base and hardener amounts, with thinning guidance. Results update automatically.</li>
     </ol>
@@ -616,6 +660,8 @@
       <ol class="help-modal-steps">
         <li><strong>Select your product</strong> &mdash; Choose from the six Epifanes Poly-urethane products, standard or PU Speedcoat.</li>
         <li><strong>Choose an application method</strong> &mdash; Brush/Roll or Spray. PU Speedcoat products are spray-only, so Brush/Roll is disabled for those.</li>
+        <li><strong>Choose how to enter the amount</strong> &mdash; type the total mixed volume you need, or switch to Area to cover and the calculator works out the volume from Epifanes' printed coverage and coats or film thickness for your product.</li>
+        <li><strong>Set a waste allowance</strong> &mdash; the printed coverage is theoretical, so the slider adds a percentage for real-world loss. It starts at 0%, so the first number you see is the data sheet's theoretical coverage with no allowance added.</li>
         <li><strong>Enter total volume needed</strong> &mdash; Input how much mixed product you need, and select mL, oz, L, qt, or gal.</li>
         <li><strong>Read the result</strong> &mdash; The calculator shows exact base and hardener amounts, with thinning guidance. Results update automatically.</li>
       </ol>
@@ -637,6 +683,8 @@
       <ol class="help-modal-steps">
         <li><strong>Select your product</strong> &mdash; Choose from the six Epifanes Poly-urethane products, standard or PU Speedcoat.</li>
         <li><strong>Choose an application method</strong> &mdash; Brush/Roll or Spray. PU Speedcoat products are spray-only, so Brush/Roll is disabled for those.</li>
+        <li><strong>Choose how to enter the amount</strong> &mdash; type the total mixed volume you need, or switch to Area to cover and the calculator works out the volume from Epifanes' printed coverage and coats or film thickness for your product.</li>
+        <li><strong>Set a waste allowance</strong> &mdash; the printed coverage is theoretical, so the slider adds a percentage for real-world loss. It starts at 0%, so the first number you see is the data sheet's theoretical coverage with no allowance added.</li>
         <li><strong>Enter total volume needed</strong> &mdash; Input how much mixed product you need, and select mL, oz, L, qt, or gal.</li>
         <li><strong>Read the result</strong> &mdash; The calculator shows exact base and hardener amounts, with thinning guidance. Results update automatically.</li>
       </ol>
@@ -761,7 +809,7 @@
   <script src="epifanesScript.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function() {
-      injectEmailCaptureUI('epifanesEmailCapture', 'Epifanes Polyurethane Mix', ['epifanesEmailBase', 'epifanesEmailHardener', 'epifanesEmailThinner']);
+      injectEmailCaptureUI('epifanesEmailCapture', 'Epifanes Polyurethane Mix', ['epifanesEmailArea', 'epifanesEmailWaste', 'epifanesEmailTotal', 'epifanesEmailBase', 'epifanesEmailHardener', 'epifanesEmailThinner', 'epifanesEmailCoverage']);
     });
   </script>
   <script src="main.js"></script>

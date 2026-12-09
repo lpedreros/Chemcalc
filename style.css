@@ -1705,6 +1705,9 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
   font-size: 1rem; color: rgba(255,255,255,0.75); padding: 0.2rem 0;
 }
 .summary-row span:last-child { font-family: var(--chrome-font-mono); font-weight: 600; color: #ffffff; }
+.summary-row.summary-line-off { display: none !important; }   /* a Labor subtotal or Materials line with nothing to say (screen and print) */
+/* "(Labor)" sits inside the job name's span: it reads as part of the name, not as a figure */
+.summary-row span span.job-suffix { font-family: inherit !important; font-weight: inherit !important; color: inherit !important; }
 .summary-divider { border-top: 1px solid rgba(255,255,255,0.14); margin: 0.4rem 0; }
 .summary-grand { font-size: 1.1rem; font-weight: 700; color: #ffffff; padding-top: 0.4rem; }
 .summary-grand span:last-child { color: var(--chrome-signal-400); font-size: 2rem; }
@@ -2103,7 +2106,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
      Do not add mode-specific rules here.
   ============================================================ */
 
-  @page { margin: 0.45in .5in; size: letter portrait; }
+  @page { margin: 0.5in; size: letter portrait; }
 
   *, *::before, *::after { box-sizing: border-box !important; }
 
@@ -2112,6 +2115,11 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
     margin: 0 !important; padding: 0 !important;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif !important;
     font-size: 9.5pt !important; line-height: 1.35 !important;
+  }
+  /* The estimate prints in the Arial family only (Liberation Sans / Arimo where Arial is not installed). The label has
+     its own font stack outside the print rules, so it is named here too. */
+  body.est-page, body.est-page .est-label {
+    font-family: Arial, 'Liberation Sans', Arimo, sans-serif !important;
   }
 
   /* Override live-site global link styles */
@@ -2171,7 +2179,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   }
   .print-brand-name {
     font-size: 16pt !important;
-    font-weight: 800 !important;
+    font-weight: 700 !important;
     color: #111 !important;
     letter-spacing: -0.02em;
   }
@@ -2191,10 +2199,21 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   }
   .print-doc-title {
     font-size: 18pt !important;
-    font-weight: 900 !important;
+    font-weight: 700 !important;
     color: #111 !important;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+  /* INTERNAL COPY line under the title: shown on the Internal Copy print only */
+  .print-internal-label { display: none !important; }
+  body.print-internal .print-internal-label {
+    display: block !important;
+    font-size: 9pt !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #111 !important;
+    text-align: center;
   }
   /* Estimate name — shown below REPAIR ESTIMATE title when filled in */
   .print-est-name {
@@ -2410,7 +2429,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   .summary-divider { border-top: 1pt solid #bbb !important; margin: 3pt 0 !important; }
   .summary-grand {
     font-size: 12pt !important;
-    font-weight: 800 !important;
+    font-weight: 700 !important;
     padding-top: 3pt !important;
   }
   .summary-grand span:last-child { color: #111 !important; font-size: 13pt !important; }
@@ -2425,8 +2444,8 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   .est-container { font-family: inherit !important; color: inherit !important; }
   .est-container .est-label { font-weight: 500 !important; }
   .est-container .est-input { font-family: inherit !important; border-radius: 6px !important; }
-  .req-star { color: #e05252 !important; }
-  .drag-handle-card { color: #666 !important; }
+  .req-star { display: none !important; }   /* required-field marks are for typing, not for the printed estimate */
+  .drag-handle-card, .drag-handle { display: none !important; }
   .subtotal-row td, .repair-subtotal-row td { background: #1c1c1e !important; }
   .est-summary-card { color: inherit !important; }
   .summary-row { color: #ddd !important; }
@@ -2492,11 +2511,12 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   }
   .sig-block-row {
     display: flex !important;
+    flex-direction: row !important; flex-wrap: nowrap !important;
     gap: 20pt !important;
     margin-top: 3pt !important;
     break-inside: avoid !important; page-break-inside: avoid !important;
   }
-  .sig-block { flex: 1 !important; }
+  .sig-block { flex: 1 !important; min-width: 0 !important; }
   .sig-block-short { flex: 0 0 100pt !important; }
   .sig-line {
     border-bottom: 1pt solid #333 !important;
@@ -2553,11 +2573,6 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   body.print-summary .repair-name-input { font-size: 9.5pt !important; font-weight: 700 !important; }
   body.print-summary #scopeCard { display: block !important; }
   body.print-summary #scopeCard .scope-snippet-row { display: none !important; }
-  body.print-summary .est-legal-card::after {
-    content: 'Estimate generated with ChemCalc Marine Repair Estimator - chemcalc.co';
-    display: block !important; font-size: 7pt !important; color: #aaa !important;
-    text-align: center; margin-top: 6pt; border-top: 0.5pt solid #eee; padding-top: 4pt;
-  }
 
   /* ============================================================
      SECTION 4 - PRINT ITEMIZED (body.print-itemized)
@@ -2591,7 +2606,8 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   /* ============================================================
      SECTION 5 - FREE USER (body.free-user)
      Mirrors Summary (section 3), keyed to the free-user body class. The
-     ChemCalc branding footer is the same one section 3 adds.
+     ChemCalc branding footer below is the only place it is added: Pro
+     estimates never print it.
   ============================================================ */
   body.free-user #materialsCard { display: none !important; }
   body.free-user .pro-feature-card { display: none !important; }
@@ -2617,6 +2633,92 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   #scopeCard .pro-badge { display: none !important; }
   #scopeCard.pro-locked-card { opacity: 1 !important; pointer-events: auto !important; filter: none !important; }
   #scopeCard.pro-locked-card::after { display: none !important; }
+
+  /* ============================================================
+     SECTION 6b - CLIENT PDF CLEANUP
+     Blank optional boxes (marked by markBlankPrintFields in
+     estimate.js) never print. On the customer printouts the hourly
+     rate and the "(Labor)" suffix do not print, and the summary is
+     near-black: the dark screen panel behind it is not printed.
+     The Internal Copy gets the same dark text on its summary rows,
+     but its cost and gross profit block is left as it was.
+  ============================================================ */
+  body.est-page .print-blank { display: none !important; }
+  body.print-summary .print-rate-field,
+  body.print-itemized .print-rate-field,
+  body.free-user .print-rate-field,
+  body.print-itemized .job-suffix { display: none !important; }
+  body.print-summary .summary-row,
+  body.print-itemized .summary-row,
+  body.free-user .summary-row,
+  body.print-internal #internalSummaryFull .summary-row,
+  body.print-internal #depositSummaryBlock .summary-row,
+  body.print-summary .deposit-line span:first-child,
+  body.print-summary .deposit-balance-line span:first-child,
+  body.print-itemized .deposit-line span:first-child,
+  body.print-itemized .deposit-balance-line span:first-child,
+  body.free-user .deposit-line span:first-child,
+  body.free-user .deposit-balance-line span:first-child,
+  body.print-internal .deposit-line span:first-child,
+  body.print-internal .deposit-balance-line span:first-child { color: #111 !important; }
+
+  /* ============================================================
+     SECTION 7 - ESTIMATE PAGE LAYOUT (body.est-page)
+     Client and Vessel column widths, the materials table, and the
+     flowing Scope of Work. Scoped to the estimate page so the
+     calculators' printing is unchanged.
+  ============================================================ */
+
+  /* -- Client rows 2 and 3: the first column (First Name, Phone) is 0.5 in narrower than half -- */
+  body.est-page #clientInfoCard .est-col-start { flex: 0 0 calc(50% - 5pt - 0.5in) !important; }
+
+  /* -- Vessel row: six columns on one no-wrap line (five 10pt gaps); HIN takes what is left -- */
+  body.est-page #vesselInfoCard .vessel-col { flex: 0 0 calc((100% - 50pt) / 6) !important; }
+  body.est-page #vesselInfoCard .vessel-make,
+  body.est-page #vesselInfoCard .vessel-model  { flex: 0 0 calc((100% - 50pt) / 6 - 0.1875in) !important; }
+  body.est-page #vesselInfoCard .vessel-name   { flex: 0 0 calc((100% - 50pt) / 6 + 0.75in) !important; }
+  body.est-page #vesselInfoCard .vessel-number { flex: 0 0 calc((100% - 50pt) / 6 - 0.375in) !important; }
+  body.est-page #vesselInfoCard .vessel-year   { flex: 0 0 calc((100% - 50pt) / 6 - 0.5in) !important; }
+  body.est-page #vesselInfoCard .vessel-hin    { flex: 1 1 0 !important; }
+
+  /* -- Materials table: full width, fixed column grid; the Item column takes what the others leave -- */
+  body.est-page #materialsTable { table-layout: fixed !important; width: 100% !important; }
+  body.est-page #materialsTable th.col-qty,    body.est-page #materialsTable td.col-qty    { width: 0.55in !important; }
+  body.est-page #materialsTable th.col-total,  body.est-page #materialsTable td.col-total  { width: 0.9in !important; }
+  body.est-page.print-internal #materialsTable th.col-cost,   body.est-page.print-internal #materialsTable td.col-cost   { width: 0.75in !important; }
+  body.est-page.print-internal #materialsTable th.col-markup, body.est-page.print-internal #materialsTable td.col-markup { width: 0.55in !important; }
+  body.est-page.print-internal #materialsTable th.col-retail, body.est-page.print-internal #materialsTable td.col-retail { width: 0.8in !important; }
+  /* Itemized: the three contractor-only columns stay in the table grid at zero width (not display:none), so the
+     subtotal row, which spans five columns, still ends in the Line Total column. */
+  body.est-page.print-itemized #materialsTable .col-cost,
+  body.est-page.print-itemized #materialsTable .col-markup,
+  body.est-page.print-itemized #materialsTable .col-retail {
+    display: table-cell !important;
+    width: 0 !important; min-width: 0 !important; max-width: 0 !important;
+    padding: 0 !important; border: 0 !important;
+    font-size: 0 !important; line-height: 0 !important;
+    overflow: hidden !important;
+  }
+  body.est-page.print-itemized #materialsTable .col-cost > *,
+  body.est-page.print-itemized #materialsTable .col-markup > *,
+  body.est-page.print-itemized #materialsTable .col-retail > * { display: none !important; }
+  body.est-page #materialsTable td input { width: 100% !important; min-width: 0 !important; }
+  body.est-page #materialsTable .col-total, body.est-page #materialsTable .col-retail { text-align: right !important; }
+  /* An item name can be longer than its column: it prints through a mirror that wraps, never cuts */
+  body.est-page #materialsTable .item-name-input { display: none !important; }
+  body.est-page #materialsTable .item-name-print {
+    display: block !important;
+    font-size: 8.5pt; color: #111; line-height: 1.3;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  body.est-page #materialsTable tbody tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+
+  /* -- Scope of Work flows across pages instead of jumping whole to the next one -- */
+  body.est-page #scopeCard {
+    break-inside: auto !important; page-break-inside: auto !important;
+  }
+  body.est-page #scopeCard .est-card-title { break-after: avoid !important; page-break-after: avoid !important; }
+  body.est-page #scopeCard .print-mirror { orphans: 3; widows: 3; }
 }
 
 /* -- Responsive -- */
@@ -3295,6 +3397,17 @@ body,
 /* Hide FAP from print */
 @media print {
   .fap { display: none !important; }
+}
+
+/* ============================================================
+   PRINT: NO EXTRA BLANK SPACE AT THE END OF THE LAST PAGE
+   The rule just above, .est-container { padding-bottom: 5rem !important; }, is meant for the floating action bar on a phone
+   screen, but it also matches while printing (the printable width of 7.5in is 720px, under the 767px breakpoint) and adds about
+   0.83in of blank space at the end of the last page, which can push a nearly full last page onto an extra blank page.
+   Later in the file and the same specificity, so this wins.
+   ============================================================ */
+@media print {
+  .est-container { padding-bottom: 0 !important; }
 }
 
 /* ============================================================
@@ -6558,3 +6671,20 @@ h2.trello-setup-title{
 }
 .contact-check-input:focus-visible{outline:2px solid var(--chrome-signal-400);outline-offset:2px;}
 .form-error{margin:0;font-size:.85rem;font-weight:600;color:#b42318;}
+
+/* ---------- Amazon Associates statement: chatbot product suggestions, estimator Buy links, products list ---------- */
+/* Small but readable on the light surfaces it sits on (white card, chatbot bubble): --chrome-ink-600 is well above 4.5:1 there. */
+.amazon-disclosure-note{margin:.5rem 0 0;font-size:.75rem;line-height:1.4;color:var(--chrome-ink-600);}
+.chatbot-message p.amazon-disclosure-note{margin:.5rem 0 0;color:var(--chrome-ink-600);}
+/* kits.html already carries the sentence in its own disclosure paragraphs; products.html is also injected there as the fallback list. */
+#product-list-container .products-direct-disclosure{display:none;}
+
+/* ============================================================
+   ADD TO TRELLO: WHICH VERSION (popup in estimate.html, buttons made by trello.js _pdfAskView)
+   Uses the shared .modal-overlay / .modal-box / .btn-modal-* rules; only what they do not cover is here.
+   ============================================================ */
+.trello-pdf-choice-box { max-width: 460px; }
+.trello-pdf-warning { color: #c0392b; font-weight: 600; font-size: 0.9rem; line-height: 1.4; margin: 0 0 1rem; }
+.trello-pdf-choice-buttons { display: flex; flex-direction: column; gap: 0.6rem; }
+.trello-pdf-choice-btn { width: 100%; padding: 0.6rem 0.9rem; font-size: 0.95rem; text-align: center; }
+.trello-pdf-choice-btn.btn-modal-secondary { font-size: 0.95rem; }
