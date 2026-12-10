@@ -75,7 +75,17 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     if (!unitFound) {
-        volumeUnitSelect.value = defaultUnit;
+        // The system changed: convert the amount to the matching unit of the new system (through mL, with the
+        // constants above) so the batch, and so the catalyst result, stays the same. A blank or zero amount stays as it is.
+        const mapped = { oz: "ml", quart: "ml", gallon: "liter", ml: "oz", liter: "gallon" }[currentVolumeUnitValue];
+        const mlPer = { oz: mlPerOz, quart: mlPerQuart, gallon: mlPerGallon, ml: 1, liter: mlPerLiter };
+        const decimals = { ml: 2, liter: 3, oz: 2, gallon: 3 };
+        const amount = parseFloat(resinVolumeInput.value);
+        if (mapped && amount > 0) {
+            const amountMl = amount * mlPer[currentVolumeUnitValue];
+            resinVolumeInput.value = String(Number((amountMl / mlPer[mapped]).toFixed(decimals[mapped])));
+        }
+        volumeUnitSelect.value = mapped || defaultUnit;
     }
 
     calculateMEKP(); 
