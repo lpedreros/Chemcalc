@@ -191,12 +191,14 @@
   function computeAdvisory(rawTemp, unit) {
     if (rawTemp === '' || rawTemp === null || isNaN(rawTemp)) return null;
     var f = unit === 'celsius' ? (rawTemp * 9) / 5 + 32 : rawTemp;
-    if (f < 60) return { band: 'extreme-cold', text: "Below 60°F — the cure doesn't slow, it stops; warm the shop or walk away." };
-    if (f < 65) return { band: 'cool', text: "60–65°F — the resin's in no rush, and it shows; expect a longer, unhurried cure." };
-    if (f < 75) return { band: 'ideal', text: "65–75°F — the resin behaves exactly as promised, which is rarer than you'd think." };
-    if (f < 85) return { band: 'warm', text: "75–85°F — the clock speeds up here; mix only what you can use before it notices." };
-    if (f < 95) return { band: 'hot', text: "85–95°F — this resin is already halfway to setting before you've finished stirring; mix small, move fast." };
-    return { band: 'extreme-hot', text: "95°F and above — the catalyzed resin can kick in the can before you've used a drop; don't mix here." };
+    // The range leads with the unit the user picked: Celsius first with Fahrenheit in brackets, Fahrenheit unchanged.
+    var range = function (fahrenheitText, celsiusText) { return unit === 'celsius' ? celsiusText : fahrenheitText; };
+    if (f < 60) return { band: 'extreme-cold', text: range('Below 60°F', 'Below 15.6°C (60°F)') + " — the cure doesn't slow, it stops; warm the shop or walk away." };
+    if (f < 65) return { band: 'cool', text: range('60–65°F', '15.6–18.3°C (60–65°F)') + " — the resin's in no rush, and it shows; expect a longer, unhurried cure." };
+    if (f < 75) return { band: 'ideal', text: range('65–75°F', '18.3–23.9°C (65–75°F)') + " — the resin behaves exactly as promised, which is rarer than you'd think." };
+    if (f < 85) return { band: 'warm', text: range('75–85°F', '23.9–29.4°C (75–85°F)') + " — the clock speeds up here; mix only what you can use before it notices." };
+    if (f < 95) return { band: 'hot', text: range('85–95°F', '29.4–35°C (85–95°F)') + " — this resin is already halfway to setting before you've finished stirring; mix small, move fast." };
+    return { band: 'extreme-hot', text: range('95°F and above', '35°C (95°F) and above') + " — the catalyzed resin can kick in the can before you've used a drop; don't mix here." };
   }
 
   function updateTempAdvisory() {
