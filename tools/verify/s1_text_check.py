@@ -1,6 +1,8 @@
 """S1 text checks on the real pages in headless Chrome/Edge: the cloth calculator's temperature hint (Celsius first when
 Celsius is selected; Fahrenheit text unchanged), the cloth estimated cost (a dash until a resin cost is entered), the MEKP
-Pro Quick Reference list, the estimate scope hint ("Pro users"), and the Awlgrip card text and JSON-LD on calculators.html.
+Pro Quick Reference list, the estimate scope hint ("Pro users"), the Awlgrip card text and JSON-LD on calculators.html, and
+the Awlgrip product lists on index.html (the blurb) and awlgrip.html (meta, og and twitter descriptions, JSON-LD), with
+every JSON-LD block on those two pages parsing.
 
     python tools/verify/s1_text_check.py          all cases (exit code 0 only if every case passes)
 
@@ -52,6 +54,12 @@ PRO_LIST = ["Hot weather (85°F and above): Drop to 1% to extend pot life.",
             "Email results — Use the “Email Me Results” button to send a copy to yourself or your client."]
 SCOPE_HINT = "Optional. Appears on all printed/exported estimates for Pro users."
 AWLGRIP = "Get accurate mixing ratios for Awlgrip topcoats, Awlcraft 2000/3000, Awlcraft SE, Awlgrip HDT Clear, and 545 Epoxy Primer for a professional finish on your boat."
+# awlgrip.html head: the meta description and the JSON-LD description share one sentence.
+AWL_DESC = ("Calculate precise mix ratios for Awlgrip Topcoat, Awlcraft 2000/3000, 545 Epoxy Primer, Awlcraft SE, and Awlgrip HDT Clear. "
+            "Ensure perfect results for spray or brush/roll application with ChemCalc's free calculator. Supports imperial/metric units and provides coverage estimates.")
+AWL_OG = ("Get accurate mix ratios for Awlgrip, Awlcraft 2000/3000, 545 Primer, Awlcraft SE, and Awlgrip HDT Clear, "
+          "including paint, catalyst, and reducer volumes. Supports spray/brush, imperial/metric.")
+AWL_TW = "Calculate precise mix ratios for Awlgrip, Awlcraft 2000/3000, 545 Primer, Awlcraft SE, and Awlgrip HDT Clear. Supports spray/brush, imperial/metric."
 
 results = []
 def check(label, ok, detail=""):
@@ -118,6 +126,35 @@ def main():
         lds = [json.loads("{" + m + "}")["description"] for m in (ld or [])]
         check("calculators.html Awlgrip card text lists Awlcraft SE and Awlgrip HDT Clear", card == [AWLGRIP], card)
         check("calculators.html Awlgrip JSON-LD description matches the card", lds == [AWLGRIP], lds)
+
+        # Every JSON-LD block as parsed by the page: an error string instead of an object means a block stopped parsing.
+        LD_JS = """Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map(s => {
+                     try { return JSON.parse(s.textContent); } catch (e) { return 'PARSE ERROR: ' + e.message; } })"""
+        def ld_descriptions(node, out):
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    if k == "description" and isinstance(v, str): out.append(v)
+                    else: ld_descriptions(v, out)
+            elif isinstance(node, list):
+                for v in node: ld_descriptions(v, out)
+            return out
+
+        print("=== Awlgrip product lists ===")
+        goto("index.html")
+        blurb = text("Array.from(document.querySelectorAll('.home-calc-row-blurb')).map(e => e.textContent.replace(/\\s+/g, ' ').trim()).filter(t => t.includes('Awlgrip topcoats'))")
+        check("index.html Awlgrip blurb lists every product", blurb == [AWLGRIP], blurb)
+        blocks = text(LD_JS)
+        check("index.html: every JSON-LD block parses", blocks and not any(isinstance(b, str) for b in blocks), [b for b in blocks if isinstance(b, str)] or blocks)
+        goto("awlgrip.html")
+        meta = text("""['meta[name=description]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']
+                       .map(q => { const m = document.querySelector(q); return m ? m.getAttribute('content') : null; })""")
+        check("awlgrip.html meta description lists every product", meta[0] == AWL_DESC, meta[0])
+        check("awlgrip.html og:description lists every product", meta[1] == AWL_OG, meta[1])
+        check("awlgrip.html twitter:description lists every product", meta[2] == AWL_TW, meta[2])
+        blocks = text(LD_JS)
+        check("awlgrip.html: every JSON-LD block parses", blocks and not any(isinstance(b, str) for b in blocks), [b for b in blocks if isinstance(b, str)] or blocks)
+        page_desc = [d for d in ld_descriptions([b for b in blocks if not isinstance(b, str)], []) if d.startswith("Calculate precise mix ratios for Awlgrip")]
+        check("awlgrip.html JSON-LD description lists every product", page_desc == [AWL_DESC], page_desc)
     finally:
         br.close(); srv.shutdown()
     print("\n%d of %d checks passed" % (sum(results), len(results)))
