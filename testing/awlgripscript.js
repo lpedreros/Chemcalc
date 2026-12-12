@@ -127,7 +127,10 @@ document.addEventListener("DOMContentLoaded", function() {
   function ratios(p, m) {
     switch (p) {
       case "545primer":
-        return { conv: 1, red: m === "spray" ? 0.25 : 0.10 };
+        // Reducer 25% spray / 10% roll-brush, applied to base + converter (held here as a fraction of base:
+        // percent x (1 + converter)). Leo's field knowledge, 2026-12-12. The 545 Epoxy Primer TDS (Ref 10147)
+        // does not state what the percent is of: this is a labelled approximation, not a printed TDS line.
+        return { conv: 1, red: m === "spray" ? 0.25 * (1 + 1) : 0.10 * (1 + 1) };
       case "awlgrip":
         // Reducer 25% spray / 20% roll-brush, applied to base + converter (held here as a fraction of base:
         // percent x (1 + converter)). Leo's field knowledge, 2026-12-12. The Awlgrip Topcoat TDS (Ref 3415 spray,

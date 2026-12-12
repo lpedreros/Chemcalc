@@ -1,9 +1,10 @@
-"""Awlgrip Topcoat reducer basis, checked on the real testing/awlgrip.html in headless Chrome/Edge through its visible controls.
+"""Awlgrip reducer basis, checked on the real testing/awlgrip.html in headless Chrome/Edge through its visible controls.
 
-Awlgrip Topcoat applies its reducer percent (25% spray, 20% roll/brush) to base + converter, held in awlgripscript.js as a
-fraction of base. This check asserts the six Topcoat rows (volume 1 gal base; area 100 ft2 at waste 0 and at the default
-waste, spray and roll/brush) and the fixed regression values for 545 Epoxy Primer, Awlcraft 2000/3000 (slider 25),
-Awlcraft SE and Awlgrip HDT Clear, which must not move.
+Awlgrip Topcoat (25% spray, 20% roll/brush) and 545 Epoxy Primer (25% spray, 10% roll/brush) apply their reducer percent to
+base + converter, held in awlgripscript.js as a fraction of base. This check asserts, for each of the two, six rows (volume
+1 gal base; area 100 ft2 at waste 0 and at the default waste, spray and roll/brush): the gallon values (tolerance 0.00001)
+and the three millilitre figures the page shows (exact). It also asserts the fixed regression values for Awlcraft 2000/3000
+(slider 25), Awlcraft SE and Awlgrip HDT Clear, which must not move.
 
     python tools/verify/awlgrip_reducer_check.py          all cases (exit code 0 only if every case passes)
     python tools/verify/awlgrip_reducer_check.py --dump   print the measured values as JSON, assert nothing
@@ -32,35 +33,42 @@ BLOCK = ["*supabase.co*", "*google-analytics*", "*analytics.google*", "*googleta
 ML_PER_GAL = 3785.41   # convert(gallons -> ccs) in awlgripscript.js
 TOL = 0.00001          # gallons
 
-# (label, paintType, method, mode, waste) -- mode "vol": 1 gal of base typed in; "area": 100 ft2, waste 0 or "default".
-RUNS = [
-    ("vol 1 gal, spray",             "awlgrip", "spray", "vol", None),
-    ("vol 1 gal, roll/brush",        "awlgrip", "roll",  "vol", None),
-    ("area 100 ft2 waste 0, spray",  "awlgrip", "spray", "area", 0),
-    ("area 100 ft2 waste 0, roll",   "awlgrip", "roll",  "area", 0),
-    ("area 100 ft2 default waste, spray (25%)", "awlgrip", "spray", "area", "default"),
-    ("area 100 ft2 default waste, roll (15%)",  "awlgrip", "roll",  "area", "default"),
+# (label, method, mode, waste) -- mode "vol": 1 gal of base typed in; "area": 100 ft2, waste 0 or "default" (25 spray, 15 roll/brush).
+ROWS = [
+    ("vol 1 gal, spray",                         "spray", "vol",  None),
+    ("vol 1 gal, roll/brush",                    "roll",  "vol",  None),
+    ("area 100 ft2 waste 0, spray",              "spray", "area", 0),
+    ("area 100 ft2 waste 0, roll/brush",         "roll",  "area", 0),
+    ("area 100 ft2 default waste, spray (25%)",  "spray", "area", "default"),
+    ("area 100 ft2 default waste, roll/brush (15%)", "roll", "area", "default"),
 ]
 # Regression products: the two runs each (vol 1 gal base; area 100 ft2 waste 0).
-REG_PRODUCTS = [("545primer", "spray"), ("545primer", "roll"), ("awlcraft2000", "spray"), ("awlcraftse", "spray"), ("awlgriphdtclear", "spray")]
+REG_PRODUCTS = [("awlcraft2000", "spray"), ("awlcraftse", "spray"), ("awlgriphdtclear", "spray")]
 
-# Awlgrip Topcoat after the change: gallons base / converter / reducer, and the reducer in mL for the two volume rows.
-EXPECTED = {
-    "vol 1 gal, spray":                         (1.00000, 1.00000, 0.50000),
-    "vol 1 gal, roll/brush":                    (1.00000, 0.50000, 0.30000),
-    "area 100 ft2 waste 0, spray":              (0.18408, 0.18408, 0.09204),
-    "area 100 ft2 waste 0, roll":               (0.13637, 0.06818, 0.04091),
-    "area 100 ft2 default waste, spray (25%)":  (0.23010, 0.23010, 0.11505),
-    "area 100 ft2 default waste, roll (15%)":   (0.15682, 0.07841, 0.04705),
+# Reducer on base + converter. Per product, per row: gallons base / converter / reducer, and the page's mL base / converter / reducer.
+NEW_VALUES = {
+    ("awlgrip", "Topcoat"): {
+        "vol 1 gal, spray":                         ((1.00000, 1.00000, 0.50000), (3785.41, 3785.41, 1892.70)),
+        "vol 1 gal, roll/brush":                    ((1.00000, 0.50000, 0.30000), (3785.41, 1892.70, 1135.62)),
+        "area 100 ft2 waste 0, spray":              ((0.18408, 0.18408, 0.09204), (696.81, 696.81, 348.40)),
+        "area 100 ft2 waste 0, roll/brush":         ((0.13637, 0.06818, 0.04091), (516.20, 258.10, 154.86)),
+        "area 100 ft2 default waste, spray (25%)":  ((0.23010, 0.23010, 0.11505), (871.01, 871.01, 435.51)),
+        "area 100 ft2 default waste, roll/brush (15%)": ((0.15682, 0.07841, 0.04705), (593.63, 296.82, 178.09)),
+    },
+    ("545primer", "545 Primer"): {
+        "vol 1 gal, spray":                         ((1.00000, 1.00000, 0.50000), (3785.41, 3785.41, 1892.70)),
+        "vol 1 gal, roll/brush":                    ((1.00000, 1.00000, 0.20000), (3785.41, 3785.41, 757.08)),
+        "area 100 ft2 waste 0, spray":              ((0.25391, 0.25391, 0.12696), (961.17, 961.17, 480.59)),
+        "area 100 ft2 waste 0, roll/brush":         ((0.28854, 0.28854, 0.05771), (1092.24, 1092.24, 218.45)),
+        "area 100 ft2 default waste, spray (25%)":  ((0.31739, 0.31739, 0.15870), (1201.46, 1201.46, 600.73)),
+        "area 100 ft2 default waste, roll/brush (15%)": ((0.33182, 0.33182, 0.06636), (1256.08, 1256.08, 251.22)),
+    },
 }
-EXPECTED_RED_ML = {"vol 1 gal, spray": 1892.705, "vol 1 gal, roll/brush": 1135.623}
+# Awlgrip Topcoat's two volume-mode reducers, before the page's 2-decimal rounding (1892.705 reads 1892.70, 1135.623 reads 1135.62).
+TOPCOAT_RED_ML = {"vol 1 gal, spray": 1892.705, "vol 1 gal, roll/brush": 1135.623}
 
 # Fixed numbers captured from the page before the change: the base / converter / reducer millilitre figures it shows (exact match).
 REGRESSION = {
-    "545primer spray | vol 1 gal":           (3785.41, 3785.41, 946.35),
-    "545primer spray | area 100 ft2 waste 0": (1067.97, 1067.97, 266.99),
-    "545primer roll | vol 1 gal":            (3785.41, 3785.41, 378.54),
-    "545primer roll | area 100 ft2 waste 0": (1144.25, 1144.25, 114.43),
     "awlcraft2000 spray | vol 1 gal":        (3785.41, 1892.70, 1419.53),
     "awlcraft2000 spray | area 100 ft2 waste 0": (1043.96, 521.98, 391.49),
     "awlcraftse spray | vol 1 gal":          (3785.41, 567.81, 1892.70),
@@ -115,8 +123,9 @@ def main():
             return out
 
         measured = {}
-        for label, paint, method, mode, waste in RUNS:
-            measured["awlgrip | " + label] = run(paint, method, mode, waste)
+        for (paint, _name) in NEW_VALUES:
+            for label, method, mode, waste in ROWS:
+                measured["%s | %s" % (paint, label)] = run(paint, method, mode, waste)
         for paint, method in REG_PRODUCTS:
             for label, mode, waste in (("vol 1 gal", "vol", None), ("area 100 ft2 waste 0", "area", 0)):
                 measured["%s %s | %s" % (paint, method, label)] = run(paint, method, mode, waste)
@@ -128,31 +137,38 @@ def main():
             print(json.dumps(slim, indent=1, ensure_ascii=False))
             return 0
 
-        print("=== Awlgrip Topcoat: reducer on base + converter ===")
-        for label, *_ in RUNS:
-            m = measured["awlgrip | " + label]; exp = EXPECTED[label]
-            got = (m["base"]["gal"], m["conv"]["gal"], m["red"]["gal"])
-            ok = all(g is not None and abs(g - e) <= TOL for g, e in zip(got, exp))
-            check("Topcoat %s: base / converter / reducer = %s gal" % (label, " / ".join("%.5f" % e for e in exp)), ok,
-                  "page gave " + " / ".join("None" if g is None else "%.5f" % g for g in got) + "; shown " + str([m[k]["shown"] for k in ("base", "conv", "red")]))
-            if label in EXPECTED_RED_ML:
-                check("Topcoat %s: reducer reads %s mL" % (label, EXPECTED_RED_ML[label]), m["red"]["ml"] is not None and abs(m["red"]["ml"] - EXPECTED_RED_ML[label]) <= 0.01,
-                      m["red"]["shown"])
-            if label.startswith("area") and label.find("default") > 0:
-                want = "25" if "spray" in label else "15"
-                check("Topcoat %s: waste field is at its default (%s)" % (label, want), m["waste_field"] == want, m["waste_field"])
-            check("Topcoat %s: the page is on the intended product and method" % label,
-                  m["paint"] == "awlgrip" and m["active_method"] == ("spray" if "spray" in label else "roll"), (m["paint"], m["active_method"]))
+        new_keys = set()
+        for (paint, name), rows in NEW_VALUES.items():
+            print("=== %s: reducer on base + converter ===" % name)
+            for label, method, mode, waste in ROWS:
+                key = "%s | %s" % (paint, label); new_keys.add(key)
+                m = measured[key]; exp_gal, exp_ml = rows[label]
+                got = (m["base"]["gal"], m["conv"]["gal"], m["red"]["gal"])
+                got_ml = (m["base"]["ml"], m["conv"]["ml"], m["red"]["ml"])
+                shown = str([m[k]["shown"] for k in ("base", "conv", "red")])
+                ok = all(g is not None and abs(g - e) <= TOL for g, e in zip(got, exp_gal))
+                check("%s %s: base / converter / reducer = %s gal" % (name, label, " / ".join("%.5f" % e for e in exp_gal)), ok,
+                      "page gave " + " / ".join("None" if g is None else "%.5f" % g for g in got) + "; shown " + shown)
+                check("%s %s: the page shows %s mL" % (name, label, " / ".join("%.2f" % e for e in exp_ml)), got_ml == exp_ml, shown)
+                if paint == "awlgrip" and label in TOPCOAT_RED_ML:
+                    check("%s %s: reducer reads %s mL" % (name, label, TOPCOAT_RED_ML[label]),
+                          m["red"]["ml"] is not None and abs(m["red"]["ml"] - TOPCOAT_RED_ML[label]) <= 0.01, m["red"]["shown"])
+                if mode == "area" and waste == "default":
+                    want = "25" if method == "spray" else "15"
+                    check("%s %s: waste field is at its default (%s)" % (name, label, want), m["waste_field"] == want, m["waste_field"])
+                check("%s %s: the page is on the intended product and method" % (name, label), m["paint"] == paint and m["active_method"] == method,
+                      (m["paint"], m["active_method"]))
 
-        print("=== Regression: 545 Primer, Awlcraft 2000/3000, Awlcraft SE, HDT Clear unchanged ===")
+        print("=== Regression: Awlcraft 2000/3000, Awlcraft SE, HDT Clear unchanged ===")
         if not REGRESSION: check("regression values are filled in", False, "REGRESSION is empty")
         for key, exp in REGRESSION.items():
             m = measured[key]
             got = (m["base"]["ml"], m["conv"]["ml"], m["red"]["ml"])
             check("%s: base / converter / reducer = %s mL (%s gal)" % (key, " / ".join("%.2f" % e for e in exp), " / ".join("%.5f" % (e / ML_PER_GAL) for e in exp)), got == exp,
                   "page gave " + " / ".join("None" if g is None else "%.2f" % g for g in got))
-        extra = [k for k in measured if not k.startswith("awlgrip |") and REGRESSION and k not in REGRESSION]
-        check("every regression run has a fixed value", not extra, extra)
+        # The Topcoat and 545 runs are asserted above, so they are excluded here by key; any other run must have a fixed value.
+        extra = [k for k in measured if k not in new_keys and k not in REGRESSION]
+        check("every regression run has a fixed value", REGRESSION and not extra, extra)
         errs = ev("window.__errs || []")
         check("no page errors", not errs, errs)
     finally:
