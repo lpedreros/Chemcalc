@@ -25,8 +25,9 @@
 //      mekpcalc-ui.js's customPercentage slider.
 //   5. Accelerator type toggle shim -- same simple pattern as #1, for
 //      document.getElementById('acceleratorType').value ("x98" | "x138").
-//      Only visible for paintType === "awlcraft2000", gated by
-//      awlgripscript.js's calc() alongside the accelerator result box.
+//      Only visible for Awlcraft 2000/3000 and Awlgrip Topcoat, gated by
+//      awlgripscript.js's calc() alongside the accelerator result box. For
+//      Awlgrip Topcoat roll/brush the X-98 button is disabled (X-98 is spray only).
 //
 // Loads after awlgripscript.js (see awlgrip.html) so this file's
 // DOMContentLoaded handler always registers -- and therefore always
@@ -147,22 +148,32 @@
   // Same simple pattern as Measurement System above (no disabled-state
   // handling needed here, unlike Application Method) -- for
   // document.getElementById('acceleratorType').value ("x98" | "x138").
-  // Only visible/relevant when paintType === "awlcraft2000"; that show/
-  // hide is driven by awlgripscript.js's calc(), same as the accelerator
-  // result box itself.
+  // Only visible/relevant for Awlcraft 2000/3000 and Awlgrip Topcoat; that
+  // show/hide is driven by awlgripscript.js's calc(), same as the
+  // accelerator result box itself. X-98 is spray only: for Awlgrip Topcoat
+  // roll/brush calc() has already switched the value to "x138", and this
+  // file disables the X-98 button to match (see syncAcceleratorButtons).
   function initAcceleratorTypeToggle() {
     var hidden = document.getElementById('acceleratorType');
     var buttons = Array.prototype.slice.call(
       document.querySelectorAll('.mp-unit-btn[data-accelerator]')
     );
     if (!hidden || !buttons.length) return;
+    var paintSelect = document.getElementById('paintType');
+    var methodSelect = document.getElementById('methodType');
+
+    function syncAcceleratorButtons() {
+      var x98Blocked = !!(paintSelect && methodSelect && paintSelect.value === 'awlgrip' && methodSelect.value === 'roll');
+      buttons.forEach(function (btn) {
+        var type = btn.getAttribute('data-accelerator');
+        btn.setAttribute('aria-pressed', type === hidden.value ? 'true' : 'false');
+        if (type === 'x98') btn.disabled = x98Blocked;
+      });
+    }
 
     function setAcceleratorType(type) {
       hidden.value = type;
-      buttons.forEach(function (btn) {
-        var active = btn.getAttribute('data-accelerator') === type;
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      });
+      syncAcceleratorButtons();
       // awlgripscript.js's own "change" listener on this exact element
       // re-runs calc().
       hidden.dispatchEvent(new Event('change', { bubbles: true }));
@@ -170,10 +181,17 @@
 
     buttons.forEach(function (btn) {
       btn.addEventListener('click', function () {
-        if (btn.getAttribute('aria-pressed') === 'true') return;
+        if (btn.disabled || btn.getAttribute('aria-pressed') === 'true') return;
         setAcceleratorType(btn.getAttribute('data-accelerator'));
       });
     });
+
+    // Re-sync after calc() may have changed the accelerator value on its own
+    // (Awlgrip Topcoat roll/brush -> X-138). Attached after awlgripscript.js's
+    // own "change" listeners on these same elements, so calc() has already run.
+    if (methodSelect) methodSelect.addEventListener('change', syncAcceleratorButtons);
+    if (paintSelect) paintSelect.addEventListener('change', syncAcceleratorButtons);
+    syncAcceleratorButtons();
   }
 
   // ---------- 4. Reducer-percentage slider fill gradient ----------
