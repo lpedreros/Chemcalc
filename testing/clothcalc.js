@@ -1060,6 +1060,10 @@ document.addEventListener("DOMContentLoaded", () => {
             ? ('MEKP Catalyst: ' + mekpPercentageEl.textContent + ' • ' + mekpCcsEl.textContent + ' • ' + mekpDropsEl.textContent)
             : '');
 
+      // The estimates note under the on-screen results (#cloth-estimates-note) is read from the page so the printed sheet carries the same words.
+      const estimatesNoteEl = document.getElementById('cloth-estimates-note');
+      const estimatesNote = estimatesNoteEl ? estimatesNoteEl.textContent.trim() : '';
+
       ChemCalcPrintLetterhead.render({
         docTitle: 'Fiberglass Cloth Saturation Calculator — Mix Results',
         pageSlug: 'clothcalc',
@@ -1075,7 +1079,7 @@ document.addEventListener("DOMContentLoaded", () => {
           { label: 'Estimated Cost', value: estimatedCostEl.textContent || '—' }
         ],
         advisory: catalystText,
-        disclaimer: 'Reference only — always confirm cure characteristics against your resin manufacturer’s technical data sheet. Recalculate before every batch; temperature and layer schedule both change resin demand.'
+        disclaimer: 'Reference only — always confirm cure characteristics against your resin manufacturer’s technical data sheet. Recalculate before every batch; temperature and layer schedule both change resin demand.' + (estimatesNote ? ' ' + estimatesNote : '')
       });
     }
   }
