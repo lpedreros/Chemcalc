@@ -64,7 +64,7 @@
       intro: "We checked and didn't find a mixing calculator for these products. The only official tool we found is a color-matching guide for distributors — it doesn't tell you how much to mix.",
       rows: [
         { feature: "How you tell it what you're covering", chemcalc: 'Does the math for you — and lets you choose how: the actual area, the total volume to mix, or just width × height' },
-        { feature: 'Products covered', chemcalc: '6 Awlgrip products — Topcoat, Awlcraft 2000/3000, 545 Epoxy Primer, Awlcraft SE, HDT Clear' },
+        { feature: 'Products covered', chemcalc: '6 Awlgrip products — Topcoat, Awlcraft 2000, Awlcraft 3000, 545 Epoxy Primer, Awlcraft SE, HDT Clear' },
         { feature: 'Spray vs. brush/roll', chemcalc: 'Changes the mix automatically depending on how you\'re applying it' },
         { feature: 'Units', chemcalc: 'Imperial or metric, your choice' },
         { feature: 'How much it\'ll cover', chemcalc: "Gives you a real coverage estimate, so you know roughly how many coats you'll need" },
