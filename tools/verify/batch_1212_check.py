@@ -13,6 +13,7 @@
     B10 How We Compare names all six Awlgrip products
     B11 About page says "safety references," and no longer says "tutorials"
     B12 MEKP volume field has min="0" and step="any"
+    F1  llms.txt names Awlgrip Topcoat for the Pro-Cure accelerator (follow-up)
 
     python tools/verify/batch_1212_check.py                 every section (exit code 0 only if every check passes)
     python tools/verify/batch_1212_check.py --only B3,B7    only those sections
@@ -465,6 +466,18 @@ def b12(p):
     v = p.ev("(() => { const e = document.getElementById('resinVolume'); return { valid: e.validity.valid, hero: document.getElementById('mekpHeroValue').textContent.trim() }; })()")
     check("B12 a decimal volume such as 1.5 is still valid and gives a result", v["valid"] is True and v["hero"] != "\u2014", v)
     check("B12 no page errors", p.errs() == [], p.errs())
+
+
+# ---------------------------------------------------------------- F1 (follow-up)
+@section("F1")
+def f1(p):
+    p.go("/index.html")
+    t = p.br.ev("""(async () => { const raw = await (await fetch('/llms.txt', { cache: 'no-store' })).text(); return raw; })()""", wait=True)
+    line = next((l for l in t.splitlines() if "Awlgrip Coatings Calculator" in l), "")
+    DUMP["F1"] = line
+    check("F1 llms.txt names Awlgrip Topcoat for the Pro-Cure accelerator, with X-98 spray only",
+          line.endswith("Pro-Cure X-98/X-138 accelerator dosing for Awlgrip Topcoat and Awlcraft 2000/3000 (X-98 is spray only)."), line[-160:])
+    check("F1 the old Awlcraft-only accelerator sentence is gone", "accelerator dosing for Awlcraft 2000/3000." not in t, None)
 
 
 def main():
