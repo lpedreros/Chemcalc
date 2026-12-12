@@ -14,6 +14,7 @@
     B11 About page says "safety references," and no longer says "tutorials"
     B12 MEKP volume field has min="0" and step="any"
     F1  llms.txt names Awlgrip Topcoat for the Pro-Cure accelerator (follow-up)
+    F2  alexseal.html markup starts the reducer slider at 37.5 (follow-up)
 
     python tools/verify/batch_1212_check.py                 every section (exit code 0 only if every check passes)
     python tools/verify/batch_1212_check.py --only B3,B7    only those sections
@@ -468,7 +469,7 @@ def b12(p):
     check("B12 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- F1 (follow-up)
+# ---------------------------------------------------------------- F1 and F2 (follow-ups)
 @section("F1")
 def f1(p):
     p.go("/index.html")
@@ -478,6 +479,19 @@ def f1(p):
     check("F1 llms.txt names Awlgrip Topcoat for the Pro-Cure accelerator, with X-98 spray only",
           line.endswith("Pro-Cure X-98/X-138 accelerator dosing for Awlgrip Topcoat and Awlcraft 2000/3000 (X-98 is spray only)."), line[-160:])
     check("F1 the old Awlcraft-only accelerator sentence is gone", "accelerator dosing for Awlcraft 2000/3000." not in t, None)
+
+
+@section("F2")
+def f2(p):
+    p.go("/alexseal.html")
+    d = p.br.ev("""(async () => { const raw = await (await fetch('/alexseal.html', { cache: 'no-store' })).text();
+      const doc = new DOMParser().parseFromString(raw, 'text/html'); const s = doc.getElementById('reducerPercent'); const l = doc.getElementById('reducerPercentValue');
+      return { markupValue: s ? s.getAttribute('value') : null, markupLabel: l ? l.textContent.trim() : null,
+               liveValue: document.getElementById('reducerPercent').value, liveLabel: document.getElementById('reducerPercentValue').textContent.trim() }; })()""", wait=True)
+    DUMP["F2"] = d
+    check("F2 alexseal.html markup starts the slider and its label at 37.5", d["markupValue"] == "37.5" and d["markupLabel"] == "37.5", d)
+    check("F2 the live page also starts at 37.5 (script and markup agree)", d["liveValue"] == "37.5" and d["liveLabel"] == "37.5", d)
+    check("F2 no page errors", p.errs() == [], p.errs())
 
 
 def main():
