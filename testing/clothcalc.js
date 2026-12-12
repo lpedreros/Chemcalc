@@ -71,8 +71,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const printLayersEl = document.getElementById("print-layers");
 
   let layerCount = 1;
-  let isFahrenheit = false;
-  let currentResultUnitSystem = "metric";
+  let isFahrenheit = true;
+  let currentResultUnitSystem = "imperial";
   let lastCalculatedResults = null;
 
   const materialData = {

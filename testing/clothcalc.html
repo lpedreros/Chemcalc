@@ -315,13 +315,13 @@
                  working unmodified. See clothcalc.js's
                  initResultSystemToggle() for the sync logic. -->
             <div class="mp-unit-toggle mp-unit-toggle--compact" role="group" aria-label="Measurement system">
-              <button type="button" class="mp-unit-btn" data-system="metric" aria-pressed="true">Metric</button>
-              <button type="button" class="mp-unit-btn" data-system="imperial" aria-pressed="false">Imperial</button>
+              <button type="button" class="mp-unit-btn" data-system="metric" aria-pressed="false">Metric</button>
+              <button type="button" class="mp-unit-btn" data-system="imperial" aria-pressed="true">Imperial</button>
             </div>
             <label class="sr-only" for="result-system">Choose system</label>
             <select id="result-system" class="mp-select" hidden aria-hidden="true">
-              <option value="metric" selected>Metric (kg, L, m², cm, °C)</option>
-              <option value="imperial">Imperial (lbs, gal, ft², in, °F)</option>
+              <option value="metric">Metric (kg, L, m², cm, °C)</option>
+              <option value="imperial" selected>Imperial (lbs, gal, ft², in, °F)</option>
             </select>
             <p class="mp-unit-quip">The resin doesn't care which system you use — only that you pick one.</p>
           </section>
@@ -357,13 +357,13 @@
                 </select>
               </div>
               <div class="mp-input-group">
-                <label class="mp-input-label" for="temperature">Ambient Temperature (<span id="temp-unit-label">°C</span>)</label>
-                <input type="number" class="mp-input" id="temperature" value="20" step="any">
+                <label class="mp-input-label" for="temperature">Ambient Temperature (<span id="temp-unit-label">°F</span>)</label>
+                <input type="number" class="mp-input" id="temperature" value="68" step="any">
                 <div class="mp-unit-toggle" role="group" aria-label="Temperature unit">
-                  <button type="button" class="mp-unit-btn" data-tempunit="celsius" aria-pressed="true">°C</button>
-                  <button type="button" class="mp-unit-btn" data-tempunit="fahrenheit" aria-pressed="false">°F</button>
+                  <button type="button" class="mp-unit-btn" data-tempunit="celsius" aria-pressed="false">°C</button>
+                  <button type="button" class="mp-unit-btn" data-tempunit="fahrenheit" aria-pressed="true">°F</button>
                 </div>
-                <input type="checkbox" id="temp-unit-toggle" hidden aria-hidden="true">
+                <input type="checkbox" id="temp-unit-toggle" hidden aria-hidden="true" checked>
               </div>
             </div>
             <p id="cloth-temp-advisory" class="mp-advisory"></p>
@@ -419,8 +419,8 @@
                 <label class="sr-only" for="material-type-1">Material type</label>
                 <select id="material-type-1" class="mp-select material-type">
                   <!-- Imperial Options -->
-                  <option value="csm_0.75">CSM (0.75 oz/sq ft)</option>
-                  <option value="csm_1.5" selected>CSM (1.5 oz/sq ft)</option>
+                  <option value="csm_0.75" selected>CSM (0.75 oz/sq ft)</option>
+                  <option value="csm_1.5">CSM (1.5 oz/sq ft)</option>
                   <option value="csm_2.0">CSM (2.0 oz/sq ft)</option>
                   <option value="wr_18">Woven Roving (18 oz/sq yd)</option>
                   <option value="wr_24">Woven Roving (24 oz/sq yd)</option>
