@@ -69,12 +69,12 @@ document.addEventListener("DOMContentLoaded", function() {
   // where only Awlcraft 2000/3000 has one) -- range and default change
   // per product, and for 501 specifically, per method too.
   var reducerConfig = {
-    "501|spray": { min: 30, max: 37.5, step: 0.5, def: 34 },
-    "501|brush": { min: 16, max: 33, step: 0.5, def: 25 },
-    "442|spray": { min: 15, max: 25, step: 0.5, def: 20 },
-    "442|brush": { min: 15, max: 25, step: 0.5, def: 20 },
-    "161|spray": { min: 5, max: 25, step: 0.5, def: 7.5 },
-    "161|brush": { min: 5, max: 25, step: 0.5, def: 7.5 }
+    "501|spray": { min: 30, max: 37.5, step: 0.5, def: 37.5 },
+    "501|brush": { min: 16, max: 33, step: 0.5, def: 33 },
+    "442|spray": { min: 15, max: 25, step: 0.5, def: 25 },
+    "442|brush": { min: 15, max: 25, step: 0.5, def: 25 },
+    "161|spray": { min: 5, max: 25, step: 0.5, def: 7 },
+    "161|brush": { min: 5, max: 25, step: 0.5, def: 7 }
   };
 
   function reducerHintText(product, method) {
