@@ -649,7 +649,11 @@ document.addEventListener("DOMContentLoaded", function() {
       var covFt2 = d.c;
       var covM2 = (covFt2 * 0.092903 / 3.78541).toFixed(1);
       var covStr = sysType === "imperial" ? covFt2.toFixed(0) + " ft²/gal" : covM2 + " m²/L";
-      outCov.textContent = "Factory Product Coverage Rate: " + covStr + " • " + recommendedText[productType];
+      // 501 brush/roll: Alexseal prints only a theoretical figure for it (the sheet's practical figures cover the other products and 501 spray).
+      var covLabel = (productType === "501" && methodType === "brush")
+        ? "Factory Product Coverage Rate (theoretical; Alexseal prints no practical brush/roll figure): "
+        : "Factory Product Coverage Rate: ";
+      outCov.textContent = covLabel + covStr + " • " + recommendedText[productType];
     } else {
       outCov.textContent = "Coverage info not available for this selection.";
     }
