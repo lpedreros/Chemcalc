@@ -599,23 +599,18 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const linksToShowKeys = selectMaterialKeys(getCandidateRows(), job);
 
+    // The whole Related Products block shows only when at least one real link renders (and returns when the data arrives later).
+    let hasDisplayedLinks = false;
     if (linksToShowKeys.size > 0) {
-      const hasDisplayedLinks = renderGroupedMaterialLinks(
+      hasDisplayedLinks = renderGroupedMaterialLinks(
         affiliateLinksList,
         Array.from(linksToShowKeys),
         CLOTHCALC_BASE_KEYS_BY_RESIN[resinType] || [],
         CLOTHCALC_ALLOWED_BUCKETS
       );
-      if (hasDisplayedLinks) {
-        if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block";
-      } else {
-        affiliateLinksList.innerHTML = "<li>No specific products found. Check Kits page.</li>";
-        if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block"; 
-      }
-    } else {
-      affiliateLinksList.innerHTML = "<li>No specific products found. Check Kits page.</li>";
-      if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block";
     }
+    if (!hasDisplayedLinks) affiliateLinksList.innerHTML = "";
+    if (affiliateLinksContainer) affiliateLinksContainer.style.display = hasDisplayedLinks ? "block" : "none";
   }
 
   // Epoxy-only hardener product advisory (fast-cure vs. slow-cure, by

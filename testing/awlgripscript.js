@@ -333,18 +333,13 @@ document.addEventListener("DOMContentLoaded", function() {
       linksToShowKeys.push("roller_tray_with_liners_and_roller_frame_6inch_11pack"); 
     }
 
+    // The whole Related Products block shows only when at least one real link renders (and returns when the data arrives later).
+    var hasDisplayedLinks = false;
     if (linksToShowKeys.length > 0) {
-      var hasDisplayedLinks = renderGroupedMaterialLinks(affiliateLinksList, linksToShowKeys, AWLGRIP_BASE_KEYS, AWLGRIP_ALLOWED_BUCKETS);
-      if (hasDisplayedLinks) {
-        if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block";
-      } else {
-        affiliateLinksList.innerHTML = "<li>No specific products found. Check Kits page.</li>";
-        if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block";
-      }
-    } else {
-      affiliateLinksList.innerHTML = "<li>No specific products found. Check Kits page.</li>";
-      if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block";
+      hasDisplayedLinks = renderGroupedMaterialLinks(affiliateLinksList, linksToShowKeys, AWLGRIP_BASE_KEYS, AWLGRIP_ALLOWED_BUCKETS);
     }
+    if (!hasDisplayedLinks) affiliateLinksList.innerHTML = "";
+    if (affiliateLinksContainer) affiliateLinksContainer.style.display = hasDisplayedLinks ? "block" : "none";
   }
 
   function calc() {
