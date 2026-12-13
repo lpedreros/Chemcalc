@@ -71,8 +71,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const printLayersEl = document.getElementById("print-layers");
 
   let layerCount = 1;
-  let isFahrenheit = true;
-  let currentResultUnitSystem = "imperial";
+  // The page decides the starting units. They are read from its own pressed buttons (or the selected option), never
+  // assumed here, so this script and the HTML cannot disagree -- for example while one is uploaded and the other is not.
+  const pressedUnit = (attr) => {
+    const btn = document.querySelector(`.mp-unit-btn[${attr}][aria-pressed="true"]`);
+    return btn ? btn.getAttribute(attr) : null;
+  };
+  const startTempUnit = pressedUnit("data-tempunit");
+  let isFahrenheit = startTempUnit ? startTempUnit === "fahrenheit" : !!(tempUnitToggle && tempUnitToggle.checked);
+  let currentResultUnitSystem = pressedUnit("data-system") || (resultSystemSelect ? resultSystemSelect.value : "imperial");
   let lastCalculatedResults = null;
 
   const materialData = {
@@ -402,6 +409,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function setupInitialUnitsAndInputs() {
+      // Keep the hidden controls and the temperature label on the same units read above.
+      if (tempUnitToggle) tempUnitToggle.checked = isFahrenheit;
+      if (tempUnitLabel) tempUnitLabel.textContent = isFahrenheit ? "°F" : "°C";
       if (!resultSystemSelect) return;
       resultSystemSelect.value = currentResultUnitSystem;
       populateResultUnitOptions();
