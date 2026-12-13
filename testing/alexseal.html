@@ -337,7 +337,7 @@
             <button type="button" class="mp-unit-btn" data-system="imperial" aria-pressed="true">Imperial</button>
             <button type="button" class="mp-unit-btn" data-system="metric" aria-pressed="false">Metric</button>
           </div>
-          <select id="unitSystem" hidden><option value="imperial" selected>Imperial (ft², oz, qt, gal)</option><option value="metric">Metric (m², mL, L)</option></select>
+          <select autocomplete="off" id="unitSystem" hidden><option value="imperial" selected>Imperial (ft², oz, qt, gal)</option><option value="metric">Metric (m², mL, L)</option></select>
         </section>
 
         <!-- Product -->
@@ -349,7 +349,7 @@
               <p class="mp-field-hint">Sets the base mix ratio, reducer range, and whether an accelerator applies.</p>
             </div>
           </div>
-          <select id="alexsealProduct" class="mp-select">
+          <select autocomplete="off" id="alexsealProduct" class="mp-select">
             <option value="501" selected>Premium Topcoat 501</option>
             <option value="442">Finish Primer 442</option>
             <option value="161">Protective Primer 161</option>
@@ -363,7 +363,7 @@
               <label for="reducerPercent">Reducer Percentage</label>
               <span id="reducerPercentValue" class="mp-slider-value">37.5</span>
             </div>
-            <input type="range" id="reducerPercent" class="mp-slider" min="30" max="37.5" value="37.5" step="0.5">
+            <input autocomplete="off" type="range" id="reducerPercent" class="mp-slider" min="30" max="37.5" value="37.5" step="0.5">
             <div class="mp-slider-scale"><span id="reducerScaleMin">30%</span><span id="reducerScaleMid">33.8%</span><span id="reducerScaleMax">37.5%</span></div>
             <p class="mp-field-hint mt-2" id="reducerHint">Spray: 30&ndash;37.5% by volume of base + converter. Brush/Roll uses a different range and a different converter (C5012).</p>
           </div>
@@ -374,7 +374,7 @@
                for Protective Primer 161 (no accelerator exists for it). -->
           <div id="acceleratorRow" class="mt-3">
             <div class="form-check">
-              <input type="checkbox" class="form-check-input" id="acceleratorEnabled">
+              <input autocomplete="off" type="checkbox" class="form-check-input" id="acceleratorEnabled">
               <label class="form-check-label" for="acceleratorEnabled" id="acceleratorEnabledLabel">Add Accelerator (A5035)</label>
             </div>
             <p class="mp-field-hint mt-2">No accelerator-specific temperature ceiling is given in Alexseal's documentation. General application range: 60&ndash;85&deg;F (15&ndash;30&deg;C).</p>
@@ -404,8 +404,8 @@
                 <button type="button" class="mp-unit-btn" data-input="areaVolume" aria-pressed="true">Area / Volume</button>
                 <button type="button" class="mp-unit-btn" data-input="lengthWidth" aria-pressed="false">Length &times; Width</button>
               </div>
-              <input type="radio" name="inputMethod" id="inputMethodAreaVolume" value="areaVolume" checked hidden>
-              <input type="radio" name="inputMethod" id="inputMethodLengthWidth" value="lengthWidth" hidden>
+              <input autocomplete="off" type="radio" name="inputMethod" id="inputMethodAreaVolume" value="areaVolume" checked hidden>
+              <input autocomplete="off" type="radio" name="inputMethod" id="inputMethodLengthWidth" value="lengthWidth" hidden>
 
               <!-- Direct Area/Volume Inputs -->
               <div id="areaVolumeInputs" class="mt-3">
@@ -413,11 +413,11 @@
                 <div class="mp-input-row">
                   <div class="mp-input-group">
                     <label class="mp-input-label" for="inputValue">Value</label>
-                    <input type="number" id="inputValue" class="mp-input" min="0" step="any" placeholder="e.g., 100 or 1">
+                    <input autocomplete="off" type="number" id="inputValue" class="mp-input" min="0" step="any" placeholder="e.g., 100 or 1">
                   </div>
                   <div class="mp-input-group">
                     <label class="mp-input-label" for="unitType">Input Units</label>
-                    <select id="unitType" class="mp-select"></select>
+                    <select autocomplete="off" id="unitType" class="mp-select"></select>
                   </div>
                 </div>
               </div>
@@ -428,15 +428,15 @@
                 <div class="mp-input-row">
                   <div class="mp-input-group">
                     <label class="mp-input-label" for="length">Length</label>
-                    <input type="number" id="length" class="mp-input" min="0" step="any" placeholder="e.g., 10">
+                    <input autocomplete="off" type="number" id="length" class="mp-input" min="0" step="any" placeholder="e.g., 10">
                   </div>
                   <div class="mp-input-group">
                     <label class="mp-input-label" for="width">Width</label>
-                    <input type="number" id="width" class="mp-input" min="0" step="any" placeholder="e.g., 10">
+                    <input autocomplete="off" type="number" id="width" class="mp-input" min="0" step="any" placeholder="e.g., 10">
                   </div>
                   <div class="mp-input-group mp-input-group--compact">
                     <label class="mp-input-label" for="dimensionUnit">Dimension Units</label>
-                    <select id="dimensionUnit" class="mp-select mp-select-compact">
+                    <select autocomplete="off" id="dimensionUnit" class="mp-select mp-select-compact">
                         <!-- Options will be added by JS based on system -->
                     </select>
                   </div>
@@ -448,7 +448,7 @@
               <div id="resultUnitRow" class="mt-3 d-none">
                 <div class="mp-input-group">
                   <label class="mp-input-label" for="resultUnit">Result Units</label>
-                  <select id="resultUnit" class="mp-select"></select>
+                  <select autocomplete="off" id="resultUnit" class="mp-select"></select>
                 </div>
               </div>
             </div>
@@ -459,7 +459,7 @@
                 <button type="button" class="mp-unit-btn" data-appmethod="spray" aria-pressed="true">Spray</button>
                 <button type="button" class="mp-unit-btn" data-appmethod="brush" aria-pressed="false">Brush / Roll</button>
               </div>
-              <select id="methodType" hidden><option value="spray" selected>Spray</option><option value="brush">Brush / Roll</option></select>
+              <select autocomplete="off" id="methodType" hidden><option value="spray" selected>Spray</option><option value="brush">Brush / Roll</option></select>
               <p class="mp-field-hint mt-3">All three Alexseal products support both Spray and Brush/Roll application.</p>
             </div>
           </div>

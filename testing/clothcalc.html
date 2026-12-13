@@ -319,7 +319,7 @@
               <button type="button" class="mp-unit-btn" data-system="imperial" aria-pressed="true">Imperial</button>
             </div>
             <label class="sr-only" for="result-system">Choose system</label>
-            <select id="result-system" class="mp-select" hidden aria-hidden="true">
+            <select autocomplete="off" id="result-system" class="mp-select" hidden aria-hidden="true">
               <option value="metric">Metric (kg, L, m², cm, °C)</option>
               <option value="imperial" selected>Imperial (lbs, gal, ft², in, °F)</option>
             </select>
@@ -338,7 +338,7 @@
             <div class="mp-input-row">
               <div class="mp-input-group">
                 <label class="mp-input-label" for="resin-type">Resin Type</label>
-                <select id="resin-type" class="mp-select">
+                <select autocomplete="off" id="resin-type" class="mp-select">
                   <option value="polyester">Polyester</option>
                   <option value="vinylester">Vinylester</option>
                   <option value="epoxy">Epoxy</option>
@@ -347,7 +347,7 @@
               <!-- Epoxy Mix Ratio (Hidden by default) -->
               <div class="mp-input-group" id="epoxy-ratio-container" style="display: none;">
                 <label class="mp-input-label" for="epoxy-mix-ratio">Epoxy Mix Ratio (Resin:Hardener)</label>
-                <select id="epoxy-mix-ratio" class="mp-select">
+                <select autocomplete="off" id="epoxy-mix-ratio" class="mp-select">
                   <option value="5:1v">West System 5:1 by Volume</option>
                   <option value="3:1v">West System 3:1 by Volume</option>
                   <option value="2:1v">Generic 2:1 by Volume</option>
@@ -358,12 +358,12 @@
               </div>
               <div class="mp-input-group">
                 <label class="mp-input-label" for="temperature">Ambient Temperature (<span id="temp-unit-label">°F</span>)</label>
-                <input type="number" class="mp-input" id="temperature" value="68" step="any">
+                <input autocomplete="off" type="number" class="mp-input" id="temperature" value="68" step="any">
                 <div class="mp-unit-toggle" role="group" aria-label="Temperature unit">
                   <button type="button" class="mp-unit-btn" data-tempunit="celsius" aria-pressed="false">°C</button>
                   <button type="button" class="mp-unit-btn" data-tempunit="fahrenheit" aria-pressed="true">°F</button>
                 </div>
-                <input type="checkbox" id="temp-unit-toggle" hidden aria-hidden="true" checked>
+                <input autocomplete="off" type="checkbox" id="temp-unit-toggle" hidden aria-hidden="true" checked>
               </div>
             </div>
             <p id="cloth-temp-advisory" class="mp-advisory"></p>
@@ -382,15 +382,15 @@
             <div class="mp-input-row">
               <div class="mp-input-group">
                 <label class="mp-input-label" for="length">Length</label>
-                <input type="number" class="mp-input" id="length" required min="0" step="any" placeholder="e.g., 48">
+                <input autocomplete="off" type="number" class="mp-input" id="length" required min="0" step="any" placeholder="e.g., 48">
               </div>
               <div class="mp-input-group">
                 <label class="mp-input-label" for="width">Width</label>
-                <input type="number" class="mp-input" id="width" required min="0" step="any" placeholder="e.g., 24">
+                <input autocomplete="off" type="number" class="mp-input" id="width" required min="0" step="any" placeholder="e.g., 24">
               </div>
               <div class="mp-input-group mp-input-group--compact">
                 <label class="mp-input-label" for="units">Units</label>
-                <select id="units" class="mp-select mp-select-compact">
+                <select autocomplete="off" id="units" class="mp-select mp-select-compact">
                   <option value="in">Inches</option>
                   <option value="ft">Feet</option>
                   <option value="cm">Centimeters</option>
@@ -417,7 +417,7 @@
                   <button type="button" class="remove-layer-btn cloth-remove-btn" style="display: none;">Remove Layer</button>
                 </div>
                 <label class="sr-only" for="material-type-1">Material type</label>
-                <select id="material-type-1" class="mp-select material-type">
+                <select autocomplete="off" id="material-type-1" class="mp-select material-type">
                   <!-- Imperial Options -->
                   <option value="csm_0.75" selected>CSM (0.75 oz/sq ft)</option>
                   <option value="csm_1.5">CSM (1.5 oz/sq ft)</option>
@@ -464,11 +464,11 @@
             <div class="mp-input-row">
               <div class="mp-input-group">
                 <label class="mp-input-label" for="resin-cost">Resin Cost per Unit</label>
-                <input type="number" class="mp-input" id="resin-cost" min="0" step="any" placeholder="e.g., 45.50">
+                <input autocomplete="off" type="number" class="mp-input" id="resin-cost" min="0" step="any" placeholder="e.g., 45.50">
               </div>
               <div class="mp-input-group mp-input-group--compact">
                 <label class="mp-input-label" for="resin-cost-unit">Cost Unit</label>
-                <select id="resin-cost-unit" class="mp-select mp-select-compact">
+                <select autocomplete="off" id="resin-cost-unit" class="mp-select mp-select-compact">
                   <option value="gal">per Gallon</option>
                   <option value="liter">per Liter</option>
                   <option value="lb">per Pound</option>
@@ -490,7 +490,7 @@
         <div class="mp-results-body card-body">
           <div class="cloth-result-unit-row d-print-none">
             <label class="sr-only" for="result-volume-unit">Volume unit</label>
-            <select id="result-volume-unit" class="mp-select mp-select-compact">
+            <select autocomplete="off" id="result-volume-unit" class="mp-select mp-select-compact">
               <!-- Options populated by JS -->
             </select>
           </div>
