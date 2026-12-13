@@ -23,6 +23,7 @@ Checks for proving that a change to the site's HTML/CSS changed only what you me
 | `mekp_system_switch_check.py` | Runs the real `mekpcalc.html` in headless Chrome/Edge and drives its visible Imperial/Metric and °F/°C buttons: the resin volume converts on a system switch (oz and quart to mL, gallon to liter, and back) so the catalyst result stays the same, one calculation per switch, a blank amount stays blank, the Key facts list in all three copies, and the Celsius temperature hint. `--inputs` prints cc and drops for six inputs entered directly, to compare two trees with `CHEMCALC_SITE`. Stdlib only; usage lines are in its docstring. `python tools/verify/mekp_system_switch_check.py` |
 | `s1_text_check.py` | Runs the real pages in headless Chrome/Edge (analytics hosts and Supabase blocked) and checks the S1 text batch: the cloth temperature hint for polyester and epoxy in every band, in Celsius (Celsius first, Fahrenheit in brackets) and in Fahrenheit (identical to `f9ba3ee`); the cloth estimated cost shows a dash until a resin cost is entered; the MEKP Pro Quick Reference list; the estimate scope hint ("Pro users"); the Awlgrip card text and JSON-LD on `calculators.html`. `CHEMCALC_SITE` points it at another tree, such as a `freeze.py` copy. `python tools/verify/s1_text_check.py` |
 | `batch_1212_check.py` | Runs the real `testing/` pages in headless Chrome/Edge (analytics hosts and Supabase blocked, `logCalculation` stubbed) and checks the 2026-12-12 batch through the visible controls: cloth Imperial default and Metric round trip (B1), review dates (B2), Alexseal reducer start values and amounts (B3, B6), MEKP notes (B4), cloth estimates note on screen and in print (B5), Awlgrip Topcoat accelerator and the Awlcraft/545/SE/HDT cases (B7), no empty Related Products block on the five calculators and the same links when data arrives (B8), the Awlgrip safety page menu (B9), the How We Compare product list (B10), the About wording (B11), the MEKP volume field limits (B12). `--only B3,B7` runs some sections; `CHEMCALC_SITE` points it at a scratch copy with a change reverted, to show a check fails. Port 9374. `python tools/verify/batch_1212_check.py` |
+| `vendor_check.py` | Checks the libraries the site hosts itself in `testing/vendor/`: each file has the recorded SHA-256, the Supabase folder version equals the one in `package.json`, and nothing under `testing/` loads supabase-js or qrcodejs from another site. No browser, no network. `python tools/verify/vendor_check.py` |
 | `awlgrip_reducer_check.py` | Runs the real `awlgrip.html` in headless Chrome/Edge (analytics hosts and Supabase blocked) and drives its visible product, spray/roll, volume, area and waste controls: Awlgrip Topcoat (25% spray, 20% roll/brush) and 545 Epoxy Primer (25% spray, 10% roll/brush) apply their reducer percent to base + converter (twelve rows: 1 gal base, and 100 ft2 at waste 0 and at the default waste, spray and roll/brush, for each), and Awlcraft 2000/3000, Awlcraft SE and Awlgrip HDT Clear still give their fixed values. `CHEMCALC_SITE` points it at another tree; DevTools port 9373. `python tools/verify/awlgrip_reducer_check.py` (`--dump` prints the measured values and asserts nothing) |
 
 ## Before/after visual check
@@ -65,6 +66,23 @@ Open `/__func.html?label=before` on the baseline server and `/__func.html?label=
 - Capture the baseline with the same harness version as the "after"; a newer probe (e.g. the slider thumb) otherwise shows up as a difference.
 - The harness waits for each page's element count to stop changing (some pages fill in data after load), switches transitions off before reading forced states (otherwise a fading hover reads its starting value), and strips the server port from URLs.
 - Not covered: print layouts, real `:visited` rendering (browsers hide it from scripts), other browsers, and JS states the scripts do not drive.
+
+## Updating a hosted library
+
+The site serves two third-party libraries from `testing/vendor/` instead of loading them from another site. **Nothing updates production automatically.**
+
+**Supabase client** (`supabase-js`). Dependabot looks once a month (`.github/dependabot.yml`) and opens a pull request against `clear-testing` that changes only the version in `package.json`. Major versions are ignored. `vendor_check.py` fails on that change until the new file is in place. Then:
+
+1. Atlas writes a dispatch.
+2. Forge takes `dist/umd/supabase.js` and `LICENSE` from the npm package of that version (`npm pack @supabase/supabase-js@VERSION`) and copies them into a new folder `testing/vendor/supabase-js@VERSION/`.
+3. Forge changes the one tag in `testing/Library/head-common.lbi`, runs `python sync_library.py` from `testing/`, records the new hashes in `vendor_check.py`, sets the version in `package.json` (or merges the pull request), and removes the old folder.
+4. Forge runs the checks.
+5. Sentinel reviews.
+6. Leo uploads, the new `vendor` folder first and the pages after it, so no page points at a file that is not there yet.
+
+Take the file from the npm package, not from the short jsDelivr address: jsDelivr adds its own comment to the top of that response, so the hashes differ although the code is the same.
+
+**QR code** (`qrcodejs`). It is one pinned GitHub commit (`06c7a5e` of `davidshimjs/qrcodejs`) with no package, so Dependabot cannot watch it.
 
 ## Trello Edge Function (supabase/functions/trello)
 

@@ -1,0 +1,14 @@
+# Watches the Supabase client library that chemcalc.co serves from testing/vendor/ (version recorded in package.json).
+# A pull request only changes the version number; it does not update the site. The steps are in tools/verify/README.md.
+# The QR-code library (testing/vendor/qrcodejs@06c7a5e) is a pinned GitHub commit with no package to track.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    target-branch: "clear-testing"
+    open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
