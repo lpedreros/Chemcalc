@@ -68,6 +68,26 @@ document.addEventListener("DOMContentLoaded", function() {
   var outCLabel = document.getElementById("resultConverterLabel");
   var outR = document.getElementById("resultReducer");
   var outRLabel = document.getElementById("resultReducerLabel");
+  // Awlgrip Topcoat roll/brush: the maker names no single reducer, it gives blends by temperature
+  // (Awlgrip Topcoat VOC Compliant data sheet, Ref 10299). Shown on screen, emailed and printed.
+  var TOPCOAT_BRUSH_NOTE = "Brushing reducer blends (Awlgrip data sheet): 59–73°F (15–23°C): 3 parts T0002 or T0001 with 7 parts T0163. 73–86°F (23–30°C): 3 parts T0003 with 7 parts T0167, or 2.5 parts T0005 with 7.5 parts T0163. Above 86°F (30°C): 2.5 parts T0005 with 7.5 parts T0168. Below 59°F (15°C) the sheet gives no blend.";
+  var outRNote = document.getElementById("resultReducerNote");
+  var outRNoteBox = document.getElementById("resultReducerNoteBox");
+  var emailRNote = document.getElementById("awlgripEmailReducerNote");
+  function showReducerNote(text) {
+    if (outRNote) outRNote.textContent = text;
+    if (outRNoteBox) outRNoteBox.style.display = text ? "" : "none";
+    if (emailRNote) { emailRNote.textContent = text; emailRNote.style.display = text ? "block" : "none"; }
+  }
+  // Adds the note to the printed sheet, as its own line under the coverage line.
+  function printReducerNote(text) {
+    var advisory = document.querySelector("#printLetterhead .print-lh-advisory");
+    if (!text || !advisory) return;
+    var line = document.createElement("p");
+    line.className = "print-lh-advisory";
+    line.textContent = text;
+    advisory.parentNode.insertBefore(line, advisory.nextSibling);
+  }
   var outA = document.getElementById("resultAccelerator");
   var outALabel = document.getElementById("resultAcceleratorLabel");
   var outAccelBox = document.getElementById("resultAcceleratorBox");
@@ -532,7 +552,7 @@ document.addEventListener("DOMContentLoaded", function() {
       redLabel = methodType === "spray" ? "Reducer (T0006)" : "Reducer (T0031)";
     } else if (paintType === "awlgrip") {
       convLabel = methodType === "spray" ? "Awlcat #2 (G3010) Converter" : "Awlcat #3 (H3002) Brushing Converter";
-      redLabel = methodType === "spray" ? "Reducer (T0001/T0002/T0003/T0005)" : "Reducer (T0031)";
+      redLabel = methodType === "spray" ? "Reducer (T0001/T0002/T0003/T0005)" : "Reducer (brushing blend by temperature)";
     } else if (paintType === "awlcraft2000") {
       baseLabel = "Awlcraft 2000/3000 Base";
       convLabel = "Awlcat #2 (G3010) Converter";
@@ -568,6 +588,8 @@ document.addEventListener("DOMContentLoaded", function() {
     emailP.textContent = baseLabel + ": " + pText;
     emailC.textContent = convLabel + ": " + cText;
     emailR.textContent = redLabel + ": " + rText;
+    var reducerNote = (paintType === "awlgrip" && methodType === "roll") ? TOPCOAT_BRUSH_NOTE : "";
+    showReducerNote(reducerNote);
 
     // Show accelerator only for Awlcraft 2000/3000 and Awlgrip Topcoat, always in mL for easier
     // measurement. Accelerator name follows the same dynamic-label style
@@ -686,6 +708,7 @@ document.addEventListener("DOMContentLoaded", function() {
         advisory: outCov.textContent,
         disclaimer: 'Reference only — always confirm mix ratios against the product’s technical data sheet. Recalculate before every batch; application method and product line both change the reducer ratio.'
       });
+      printReducerNote(reducerNote);
     }
   }
 
@@ -700,6 +723,7 @@ document.addEventListener("DOMContentLoaded", function() {
     emailP.textContent = "Paint Base: " + msg;
     emailC.textContent = "Converter / Catalyst: " + msg;
     emailR.textContent = "Reducer: " + msg;
+    showReducerNote("");
     outBasis.textContent = "";
     outBasis.style.display = "none";
     emailB.textContent = "Mix basis: —";

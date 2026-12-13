@@ -563,6 +563,10 @@
               <span class="mp-compare-label" id="resultAcceleratorLabel">Accelerator (Pro-Cure X-98)</span>
               <span class="mp-compare-value" id="resultAccelerator">&mdash;</span>
             </div>
+            <!-- Awlgrip Topcoat roll/brush only: the maker's reducer blends by temperature. Text is set by calc(). -->
+            <div class="mp-compare-box mp-compare-box-wide" id="resultReducerNoteBox" style="display:none">
+              <span class="mp-compare-value-sub" id="resultReducerNote"></span>
+            </div>
             <div class="mp-compare-box mp-compare-box-wide">
               <span class="mp-compare-label">Coverage</span>
               <span class="mp-compare-value" id="resultCoverage"></span>
@@ -582,6 +586,7 @@
           <p id="awlgripEmailPaint" class="sr-only">Paint Base: &mdash;</p>
           <p id="awlgripEmailConverter" class="sr-only">Converter / Catalyst: &mdash;</p>
           <p id="awlgripEmailReducer" class="sr-only">Reducer: &mdash;</p>
+          <p id="awlgripEmailReducerNote" class="sr-only" style="display:none;"></p>
           <p id="awlgripEmailAccelerator" class="sr-only" style="display:none;">Accelerator (Pro-Cure X-98): &mdash;</p>
 
           <div id="awlgripEmailCapture" class="mp-email-capture"></div>
@@ -617,7 +622,7 @@
     <ul>
       <li><strong>Reducer is per-product, not one number:</strong> Awlgrip Topcoat 25% spraying / 20% rolling; Awlcraft 2000/3000 anywhere from 15&ndash;33%, which you set yourself; 545 Primer 25% spraying / 10% rolling; Awlcraft SE a fixed 50%.</li>
       <li><strong>Spray and brush use different converters:</strong> Awlgrip Topcoat takes Awlcat #2 (G3010) for spray and Awlcat #3 (H3002) Brushing Converter for roll/brush &mdash; two separate products, not one at a different ratio.</li>
-      <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying; T0031 Brushing Reducer for roll and brush work.</li>
+      <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying. For roll and brush work, Awlgrip Topcoat takes a brushing blend chosen by temperature (shown with your result), and 545 Epoxy Primer takes T0031 Brushing Reducer.</li>
       <li><strong>Accelerator, Awlcraft 2000/3000 and Awlgrip Topcoat:</strong> Pro-Cure X-98 and X-138 are both approved for these products. X-98 cures faster on a shorter working window and is for spray only, so Awlgrip Topcoat roll/brush uses X-138; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
     </ul>
     <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-12-12">December 12, 2026</time>.</p>
@@ -742,7 +747,7 @@
       <ul class="help-modal-bullets">
         <li><strong>Reducer is per-product, not one number:</strong> Awlgrip Topcoat 25% spraying / 20% rolling; Awlcraft 2000/3000 anywhere from 15&ndash;33%, which you set yourself; 545 Primer 25% spraying / 10% rolling; Awlcraft SE a fixed 50%.</li>
         <li><strong>Spray and brush use different converters:</strong> Awlgrip Topcoat takes Awlcat #2 (G3010) for spray and Awlcat #3 (H3002) Brushing Converter for roll/brush &mdash; two separate products, not one at a different ratio.</li>
-        <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying; T0031 Brushing Reducer for roll and brush work.</li>
+        <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying. For roll and brush work, Awlgrip Topcoat takes a brushing blend chosen by temperature (shown with your result), and 545 Epoxy Primer takes T0031 Brushing Reducer.</li>
         <li><strong>Accelerator, Awlcraft 2000/3000 and Awlgrip Topcoat:</strong> Pro-Cure X-98 and X-138 are both approved for these products. X-98 cures faster on a shorter working window and is for spray only, so Awlgrip Topcoat roll/brush uses X-138; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
       </ul>
       <div class="help-modal-cta-box">
@@ -764,7 +769,7 @@
       <ul class="help-modal-bullets">
         <li><strong>Reducer is per-product, not one number:</strong> Awlgrip Topcoat 25% spraying / 20% rolling; Awlcraft 2000/3000 anywhere from 15&ndash;33%, which you set yourself; 545 Primer 25% spraying / 10% rolling; Awlcraft SE a fixed 50%.</li>
         <li><strong>Spray and brush use different converters:</strong> Awlgrip Topcoat takes Awlcat #2 (G3010) for spray and Awlcat #3 (H3002) Brushing Converter for roll/brush &mdash; two separate products, not one at a different ratio.</li>
-        <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying; T0031 Brushing Reducer for roll and brush work.</li>
+        <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying. For roll and brush work, Awlgrip Topcoat takes a brushing blend chosen by temperature (shown with your result), and 545 Epoxy Primer takes T0031 Brushing Reducer.</li>
         <li><strong>Accelerator, Awlcraft 2000/3000 and Awlgrip Topcoat:</strong> Pro-Cure X-98 and X-138 are both approved for these products. X-98 cures faster on a shorter working window and is for spray only, so Awlgrip Topcoat roll/brush uses X-138; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
       </ul>
       <div class="help-modal-cta-box">
@@ -776,7 +781,7 @@
     <div class="help-modal-section" id="helpContentPro">
       <h3 class="modal-title">Awlgrip Calculator &mdash; Pro Quick Reference</h3>
       <ul class="help-modal-bullets">
-        <li><strong>Awlgrip Topcoat:</strong> spray 1:1 base : Awlcat #2 (G3010) + 25% reducer. Roll/brush 2:1 base : Awlcat #3 (H3002) + 20% T0031.</li>
+        <li><strong>Awlgrip Topcoat:</strong> spray 1:1 base : Awlcat #2 (G3010) + 25% reducer. Roll/brush 2:1 base : Awlcat #3 (H3002) + 20% brushing reducer blend, chosen by temperature.</li>
         <li><strong>Awlcraft 2000/3000:</strong> 2:1 base : Awlcat #2 (G3010), reducer 15&ndash;33% &mdash; it varies color to color, which is why it&rsquo;s a slider. Spray only.</li>
         <li><strong>545 Epoxy Primer:</strong> 1:1 base : D3001 converter. Reducer 25% T0006 spraying, 10% T0031 rolling.</li>
         <li><strong>Awlcraft SE:</strong> 100:15:50 base : G3010 : reducer, fixed. Spray only, needs a clearcoat over it, and never takes an accelerator.</li>
@@ -922,7 +927,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function() {
-    injectEmailCaptureUI('awlgripEmailCapture', 'Awlgrip Paint Mix', ['awlgripEmailBasis', 'awlgripEmailPaint', 'awlgripEmailConverter', 'awlgripEmailReducer', 'awlgripEmailAccelerator', 'resultCoverage'], 'awlgripEmailRecap');
+    injectEmailCaptureUI('awlgripEmailCapture', 'Awlgrip Paint Mix', ['awlgripEmailBasis', 'awlgripEmailPaint', 'awlgripEmailConverter', 'awlgripEmailReducer', 'awlgripEmailReducerNote', 'awlgripEmailAccelerator', 'resultCoverage'], 'awlgripEmailRecap');
   });
 </script>
 <!-- Bootstrap JS (ensure Popper.js is loaded if needed by Bootstrap v4) -->
