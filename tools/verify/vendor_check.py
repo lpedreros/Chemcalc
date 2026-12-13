@@ -5,6 +5,7 @@
        (so a Dependabot pull request, which changes only package.json, fails here until the new file is copied in)
     3  no page, library item or script under testing/ loads supabase-js or qrcodejs from another site,
        and every /vendor/ address they use points at a file that exists
+    4  .github/dependabot.yml still watches package.json and opens its pull requests against clear-testing
 
     python tools/verify/vendor_check.py          exit code 0 only if every check passes
 
@@ -70,6 +71,11 @@ def main():
                 broken.append("%s -> %s" % (rel, url))
     check("no page, library item or script under testing/ loads supabase-js or qrcodejs from another site", not outside, outside)
     check("every /vendor/ script address points at a file that exists (%d found)" % loaders, loaders > 0 and not broken, broken)
+
+    config = ROOT / ".github" / "dependabot.yml"
+    lines = [line.strip() for line in config.read_text(encoding="utf-8").splitlines()] if config.is_file() else []
+    missing = [want for want in ('- package-ecosystem: "npm"', 'directory: "/"', 'target-branch: "clear-testing"') if want not in lines]
+    check("Dependabot watches package.json and targets clear-testing", not missing, "missing %s" % missing)
 
     print("\n%d of %d checks passed" % (passed, passed + failed))
     return 0 if failed == 0 else 1
