@@ -51,17 +51,21 @@ test('the effective dates are byte-identical to the base', () => {
     assert.ok(now[0].includes('<p class="mp-hero-tagline">Effective date:'));
   }
 });
+// The shared head block's Supabase library tag is not part of the legal wording: it moved from jsdelivr to /vendor/ on 2026-12-13
+// and its version changes with library updates, so both sides of the comparison read it as the same line.
+const libraryTag = (s) => s.replace(/<script src="(?:https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+|\/vendor\/supabase-js@[\d.]+\/supabase\.js)"><\/script>/g, '<script src="SUPABASE-LIBRARY"></script>');
+
 test('privacy.html differs from the base only by the two list items and the one Supabase phrase', () => {
   const was = base('privacy.html', 'Business Logo (Pro, optional)').split('\n');
   let now = page('privacy.html').split('\n').filter((l) => l.trim() !== LI_INFO && l.trim() !== LI_LOGO);
   now = now.map((l) => l.split('Supabase, which hosts our database, file storage and sign-in').join('Supabase, which hosts our database and sign-in'));
   now = now.map((l) => l.split('Effective date: December 6, 2026').join('Effective date: September 29, 2026'));
-  assert.deepEqual(now, was);
+  assert.deepEqual(now.map(libraryTag), was.map(libraryTag));
 });
 test('terms.html differs from the base only by the one new section', () => {
   const was = base('terms.html', 'Logos and Business Content (Pro)');
   const now = page('terms.html').split(SECTION.join('\n') + '\n').join('');
-  assert.equal(now, was);
+  assert.equal(libraryTag(now), libraryTag(was));
 });
 test('both pages keep all their links (terms gains the one link to the privacy page)', () => {
   const p0 = hrefs(base('privacy.html', 'Business Logo (Pro, optional)')), p1 = hrefs(page('privacy.html'));
