@@ -44,7 +44,7 @@
       "url": "https://chemcalc.co/clothcalc.html",
       "author": { "@type": "Person", "@id": "https://chemcalc.co/#founder", "name": "Leonardo Williams", "url": "https://chemcalc.co/about.html" },
       "publisher": { "@type": "Organization", "@id": "https://chemcalc.co/#organization", "name": "ChemCalc", "url": "https://chemcalc.co/" },
-      "dateModified": "2026-10-20",
+      "dateModified": "2026-12-12",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "All",
       "browserRequirements": "Requires JavaScript. Tested on modern browsers.",
@@ -315,13 +315,13 @@
                  working unmodified. See clothcalc.js's
                  initResultSystemToggle() for the sync logic. -->
             <div class="mp-unit-toggle mp-unit-toggle--compact" role="group" aria-label="Measurement system">
-              <button type="button" class="mp-unit-btn" data-system="metric" aria-pressed="true">Metric</button>
-              <button type="button" class="mp-unit-btn" data-system="imperial" aria-pressed="false">Imperial</button>
+              <button type="button" class="mp-unit-btn" data-system="metric" aria-pressed="false">Metric</button>
+              <button type="button" class="mp-unit-btn" data-system="imperial" aria-pressed="true">Imperial</button>
             </div>
             <label class="sr-only" for="result-system">Choose system</label>
             <select id="result-system" class="mp-select" hidden aria-hidden="true">
-              <option value="metric" selected>Metric (kg, L, m², cm, °C)</option>
-              <option value="imperial">Imperial (lbs, gal, ft², in, °F)</option>
+              <option value="metric">Metric (kg, L, m², cm, °C)</option>
+              <option value="imperial" selected>Imperial (lbs, gal, ft², in, °F)</option>
             </select>
             <p class="mp-unit-quip">The resin doesn't care which system you use — only that you pick one.</p>
           </section>
@@ -357,13 +357,13 @@
                 </select>
               </div>
               <div class="mp-input-group">
-                <label class="mp-input-label" for="temperature">Ambient Temperature (<span id="temp-unit-label">°C</span>)</label>
-                <input type="number" class="mp-input" id="temperature" value="20" step="any">
+                <label class="mp-input-label" for="temperature">Ambient Temperature (<span id="temp-unit-label">°F</span>)</label>
+                <input type="number" class="mp-input" id="temperature" value="68" step="any">
                 <div class="mp-unit-toggle" role="group" aria-label="Temperature unit">
-                  <button type="button" class="mp-unit-btn" data-tempunit="celsius" aria-pressed="true">°C</button>
-                  <button type="button" class="mp-unit-btn" data-tempunit="fahrenheit" aria-pressed="false">°F</button>
+                  <button type="button" class="mp-unit-btn" data-tempunit="celsius" aria-pressed="false">°C</button>
+                  <button type="button" class="mp-unit-btn" data-tempunit="fahrenheit" aria-pressed="true">°F</button>
                 </div>
-                <input type="checkbox" id="temp-unit-toggle" hidden aria-hidden="true">
+                <input type="checkbox" id="temp-unit-toggle" hidden aria-hidden="true" checked>
               </div>
             </div>
             <p id="cloth-temp-advisory" class="mp-advisory"></p>
@@ -419,8 +419,8 @@
                 <label class="sr-only" for="material-type-1">Material type</label>
                 <select id="material-type-1" class="mp-select material-type">
                   <!-- Imperial Options -->
-                  <option value="csm_0.75">CSM (0.75 oz/sq ft)</option>
-                  <option value="csm_1.5" selected>CSM (1.5 oz/sq ft)</option>
+                  <option value="csm_0.75" selected>CSM (0.75 oz/sq ft)</option>
+                  <option value="csm_1.5">CSM (1.5 oz/sq ft)</option>
                   <option value="csm_2.0">CSM (2.0 oz/sq ft)</option>
                   <option value="wr_18">Woven Roving (18 oz/sq yd)</option>
                   <option value="wr_24">Woven Roving (24 oz/sq yd)</option>
@@ -508,6 +508,8 @@
               <div class="mp-compare-box mp-compare-box-wide"><span class="mp-compare-label">Estimated Cost</span><span class="mp-compare-value" id="estimated-cost"></span></div>
             </div>
 
+            <p class="mp-field-hint" id="cloth-estimates-note">Cloth-to-resin ratios, resin weight and working time are typical shop figures and ChemCalc estimates, not a maker's numbers. Check your resin's data sheet for its own ratios and pot life.</p>
+
             <p class="mp-field-hint" id="cost-hint" style="display:none;">Estimated cost includes hardener/catalyst, priced at your entered resin cost per unit.</p>
 
             <!-- MEKP Results Section (Hidden by default) -->
@@ -567,7 +569,7 @@
       <li><strong>Enter resin price (optional)</strong> &mdash; Add a price per unit to get a material cost estimate.</li>
       <li><strong>Read the result</strong> &mdash; Resin and hardener amounts update automatically.</li>
     </ol>
-    <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-10-20">October 20, 2026</time>.</p>
+    <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-12-12">December 12, 2026</time>.</p>
   </section>
 
   <!-- Tips & Safety / Other Calculators -->

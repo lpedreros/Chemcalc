@@ -39,7 +39,7 @@
     "url": "https://chemcalc.co/awlgrip.html",
     "author": { "@type": "Person", "@id": "https://chemcalc.co/#founder", "name": "Leonardo Williams", "url": "https://chemcalc.co/about.html" },
     "publisher": { "@type": "Organization", "@id": "https://chemcalc.co/#organization", "name": "ChemCalc", "url": "https://chemcalc.co/" },
-    "dateModified": "2026-10-20",
+    "dateModified": "2026-12-12",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "All",
     "browserRequirements": "Requires JavaScript. Tested on modern browsers.",
@@ -65,7 +65,7 @@
         {
           "@type": "HowToStep",
           "name": "Select your product line",
-          "text": "Awlcraft 2000/3000 Topcoat, Awlgrip Topcoat, 545 Epoxy Primer, Awlcraft SE Basecoat, or Awlgrip HDT Clear. Choosing Awlcraft 2000/3000 adds two controls to this card: a reducer percentage slider (15–33%) and a Pro-Cure accelerator choice.",
+          "text": "Awlcraft 2000/3000 Topcoat, Awlgrip Topcoat, 545 Epoxy Primer, Awlcraft SE Basecoat, or Awlgrip HDT Clear. Choosing Awlcraft 2000/3000 adds two controls to this card: a reducer percentage slider (15–33%) and a Pro-Cure accelerator choice. Awlgrip Topcoat adds the accelerator choice too.",
           "url": "https://chemcalc.co/awlgrip.html#paintTypeCard"
         },
         {
@@ -381,9 +381,11 @@
             <p class="mp-field-hint mt-2"><strong>Guide:</strong> Start around 25%. Use less (15–20%) in cooler temps or small jobs. Use more (25–33%) in hot/dry conditions or large panels. Target: 11–15 sec DIN 4 viscosity.</p>
           </div>
 
-          <!-- Awlcraft 2000/3000 Accelerator (Pro-Cure X-98 / X-138) --
-               shown only when awlcraft2000 selected, same gate the
-               accelerator result box already uses. Same .mp-unit-toggle
+          <!-- Awlcraft 2000/3000 and Awlgrip Topcoat Accelerator (Pro-Cure X-98 / X-138) --
+               shown only when awlcraft2000 or awlgrip is selected, same gate
+               the accelerator result box uses. X-98 is spray only: for
+               Awlgrip Topcoat roll/brush the X-98 button is disabled and
+               #acceleratorSprayOnlyNote shows. Same .mp-unit-toggle
                pattern as Application Method, synced by awlgripcalc-ui.js's
                simple Measurement System-style toggle (no disabled-state
                re-sync), driving the hidden #acceleratorType select
@@ -397,6 +399,7 @@
               <button type="button" class="mp-unit-btn" data-accelerator="x138" aria-pressed="false">Pro-Cure X-138</button>
             </div>
             <select id="acceleratorType" hidden><option value="x98" selected>Pro-Cure X-98</option><option value="x138">Pro-Cure X-138</option></select>
+            <p class="mp-field-hint" id="acceleratorSprayOnlyNote" style="display:none;">X-98 is for spray only.</p>
 
             <div class="awlgrip-accel-info">
               <p>The two Pro-Cure accelerators differ in dosage, temperature limit, application method, and cure speed:</p>
@@ -605,7 +608,7 @@
     <p>Awlgrip topcoats require precise mixing of base, converter, and reducer. Wrong ratios cause poor adhesion, slow cure, or a cloudy finish. This calculator gives you the exact amounts for your batch size.</p>
     <ol>
       <li><strong>Select measurement system</strong> &mdash; Imperial (ft&sup2;, oz, qt, gal) or Metric (m&sup2;, mL, L).</li>
-      <li><strong>Select your product line</strong> &mdash; Awlcraft 2000/3000 Topcoat, Awlgrip Topcoat, 545 Epoxy Primer, Awlcraft SE Basecoat, or Awlgrip HDT Clear. Choosing Awlcraft 2000/3000 adds two controls to this card: a reducer percentage slider (15&ndash;33%) and a Pro-Cure accelerator choice.</li>
+      <li><strong>Select your product line</strong> &mdash; Awlcraft 2000/3000 Topcoat, Awlgrip Topcoat, 545 Epoxy Primer, Awlcraft SE Basecoat, or Awlgrip HDT Clear. Choosing Awlcraft 2000/3000 adds two controls to this card: a reducer percentage slider (15&ndash;33%) and a Pro-Cure accelerator choice. Awlgrip Topcoat adds the accelerator choice too.</li>
       <li><strong>Enter your coating amount</strong> &mdash; Give a single area or volume figure, or enter length &times; width and let the calculator work out the area. Set your input units and the units you want results in.</li>
       <li><strong>Choose an application method</strong> &mdash; Spray or Roll/Brush, in the same card. Awlcraft 2000/3000, Awlcraft SE and HDT Clear are spray-only, so Roll/Brush is disabled for those.</li>
       <li><strong>Read the result</strong> &mdash; Exact base, converter and reducer amounts, with the AkzoNobel part number for each. Results update as you type.</li>
@@ -615,9 +618,9 @@
       <li><strong>Reducer is per-product, not one number:</strong> Awlgrip Topcoat 25% spraying / 20% rolling; Awlcraft 2000/3000 anywhere from 15&ndash;33%, which you set yourself; 545 Primer 25% spraying / 10% rolling; Awlcraft SE a fixed 50%.</li>
       <li><strong>Spray and brush use different converters:</strong> Awlgrip Topcoat takes Awlcat #2 (G3010) for spray and Awlcat #3 (H3002) Brushing Converter for roll/brush &mdash; two separate products, not one at a different ratio.</li>
       <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying; T0031 Brushing Reducer for roll and brush work.</li>
-      <li><strong>Accelerator, Awlcraft 2000/3000 only:</strong> Pro-Cure X-98 and X-138 are both approved for this line. X-98 cures faster on a shorter working window; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
+      <li><strong>Accelerator, Awlcraft 2000/3000 and Awlgrip Topcoat:</strong> Pro-Cure X-98 and X-138 are both approved for these products. X-98 cures faster on a shorter working window and is for spray only, so Awlgrip Topcoat roll/brush uses X-138; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
     </ul>
-    <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-10-20">October 20, 2026</time>.</p>
+    <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-12-12">December 12, 2026</time>.</p>
   </section>
 
   <!-- Tips & Safety / Other Calculators -->
@@ -731,7 +734,7 @@
       <p class="help-modal-pitch">Awlgrip topcoats require precise mixing of base, converter, and reducer. Wrong ratios cause poor adhesion, slow cure, or a cloudy finish. This calculator gives you the exact amounts for your batch size.</p>
       <ol class="help-modal-steps">
         <li><strong>Select measurement system</strong> &mdash; Imperial (ft&sup2;, oz, qt, gal) or Metric (m&sup2;, mL, L).</li>
-        <li><strong>Select your product line</strong> &mdash; Awlcraft 2000/3000 Topcoat, Awlgrip Topcoat, 545 Epoxy Primer, Awlcraft SE Basecoat, or Awlgrip HDT Clear. Choosing Awlcraft 2000/3000 adds two controls to this card: a reducer percentage slider (15&ndash;33%) and a Pro-Cure accelerator choice.</li>
+        <li><strong>Select your product line</strong> &mdash; Awlcraft 2000/3000 Topcoat, Awlgrip Topcoat, 545 Epoxy Primer, Awlcraft SE Basecoat, or Awlgrip HDT Clear. Choosing Awlcraft 2000/3000 adds two controls to this card: a reducer percentage slider (15&ndash;33%) and a Pro-Cure accelerator choice. Awlgrip Topcoat adds the accelerator choice too.</li>
         <li><strong>Enter your coating amount</strong> &mdash; Give a single area or volume figure, or enter length &times; width and let the calculator work out the area. Set your input units and the units you want results in.</li>
         <li><strong>Choose an application method</strong> &mdash; Spray or Roll/Brush, in the same card. Awlcraft 2000/3000, Awlcraft SE and HDT Clear are spray-only, so Roll/Brush is disabled for those.</li>
         <li><strong>Read the result</strong> &mdash; Exact base, converter and reducer amounts, with the AkzoNobel part number for each. Results update as you type.</li>
@@ -740,7 +743,7 @@
         <li><strong>Reducer is per-product, not one number:</strong> Awlgrip Topcoat 25% spraying / 20% rolling; Awlcraft 2000/3000 anywhere from 15&ndash;33%, which you set yourself; 545 Primer 25% spraying / 10% rolling; Awlcraft SE a fixed 50%.</li>
         <li><strong>Spray and brush use different converters:</strong> Awlgrip Topcoat takes Awlcat #2 (G3010) for spray and Awlcat #3 (H3002) Brushing Converter for roll/brush &mdash; two separate products, not one at a different ratio.</li>
         <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying; T0031 Brushing Reducer for roll and brush work.</li>
-        <li><strong>Accelerator, Awlcraft 2000/3000 only:</strong> Pro-Cure X-98 and X-138 are both approved for this line. X-98 cures faster on a shorter working window; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
+        <li><strong>Accelerator, Awlcraft 2000/3000 and Awlgrip Topcoat:</strong> Pro-Cure X-98 and X-138 are both approved for these products. X-98 cures faster on a shorter working window and is for spray only, so Awlgrip Topcoat roll/brush uses X-138; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
       </ul>
       <div class="help-modal-cta-box">
         <p>Upgrade to <strong>Pro</strong> to access the full Repair Estimator with paint cost tracking.</p>
@@ -753,7 +756,7 @@
       <p class="help-modal-pitch">Awlgrip topcoats require precise mixing of base, converter, and reducer. Wrong ratios cause poor adhesion, slow cure, or a cloudy finish. This calculator gives you the exact amounts for your batch size.</p>
       <ol class="help-modal-steps">
         <li><strong>Select measurement system</strong> &mdash; Imperial (ft&sup2;, oz, qt, gal) or Metric (m&sup2;, mL, L).</li>
-        <li><strong>Select your product line</strong> &mdash; Awlcraft 2000/3000 Topcoat, Awlgrip Topcoat, 545 Epoxy Primer, Awlcraft SE Basecoat, or Awlgrip HDT Clear. Choosing Awlcraft 2000/3000 adds two controls to this card: a reducer percentage slider (15&ndash;33%) and a Pro-Cure accelerator choice.</li>
+        <li><strong>Select your product line</strong> &mdash; Awlcraft 2000/3000 Topcoat, Awlgrip Topcoat, 545 Epoxy Primer, Awlcraft SE Basecoat, or Awlgrip HDT Clear. Choosing Awlcraft 2000/3000 adds two controls to this card: a reducer percentage slider (15&ndash;33%) and a Pro-Cure accelerator choice. Awlgrip Topcoat adds the accelerator choice too.</li>
         <li><strong>Enter your coating amount</strong> &mdash; Give a single area or volume figure, or enter length &times; width and let the calculator work out the area. Set your input units and the units you want results in.</li>
         <li><strong>Choose an application method</strong> &mdash; Spray or Roll/Brush, in the same card. Awlcraft 2000/3000, Awlcraft SE and HDT Clear are spray-only, so Roll/Brush is disabled for those.</li>
         <li><strong>Read the result</strong> &mdash; Exact base, converter and reducer amounts, with the AkzoNobel part number for each. Results update as you type.</li>
@@ -762,7 +765,7 @@
         <li><strong>Reducer is per-product, not one number:</strong> Awlgrip Topcoat 25% spraying / 20% rolling; Awlcraft 2000/3000 anywhere from 15&ndash;33%, which you set yourself; 545 Primer 25% spraying / 10% rolling; Awlcraft SE a fixed 50%.</li>
         <li><strong>Spray and brush use different converters:</strong> Awlgrip Topcoat takes Awlcat #2 (G3010) for spray and Awlcat #3 (H3002) Brushing Converter for roll/brush &mdash; two separate products, not one at a different ratio.</li>
         <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying; T0031 Brushing Reducer for roll and brush work.</li>
-        <li><strong>Accelerator, Awlcraft 2000/3000 only:</strong> Pro-Cure X-98 and X-138 are both approved for this line. X-98 cures faster on a shorter working window; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
+        <li><strong>Accelerator, Awlcraft 2000/3000 and Awlgrip Topcoat:</strong> Pro-Cure X-98 and X-138 are both approved for these products. X-98 cures faster on a shorter working window and is for spray only, so Awlgrip Topcoat roll/brush uses X-138; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
       </ul>
       <div class="help-modal-cta-box">
         <p>Upgrade to <strong>Pro</strong> to access the full Repair Estimator with paint cost tracking.</p>
@@ -778,7 +781,7 @@
         <li><strong>545 Epoxy Primer:</strong> 1:1 base : D3001 converter. Reducer 25% T0006 spraying, 10% T0031 rolling.</li>
         <li><strong>Awlcraft SE:</strong> 100:15:50 base : G3010 : reducer, fixed. Spray only, needs a clearcoat over it, and never takes an accelerator.</li>
         <li><strong>Awlgrip HDT Clear:</strong> 1:1:0.25 base (OC0300) : curing solution (OC0010) : activator. Allow 15 minutes induction before spraying.</li>
-        <li><strong>Pro-Cure dosage</strong> &mdash; X-98 at 0.5 fl oz per 2 gal of mixed topcoat, X-138 at 1 fl oz per 2 gal. Both approved for Awlcraft 2000 and 3000.</li>
+        <li><strong>Pro-Cure dosage</strong> &mdash; X-98 at 0.5 fl oz per 2 gal of mixed topcoat, X-138 at 1 fl oz per 2 gal. Both approved for Awlcraft 2000, Awlcraft 3000 and Awlgrip Topcoat; X-98 is for spray only.</li>
         <li><strong>Pro-Cure working life at 70&deg;F:</strong> X-98 gives 2&ndash;3 hours, X-138 gives 6&ndash;7 hours. Neither above 85&deg;F; X-98 not above 75&deg;F.</li>
         <li><strong>Email results</strong> &mdash; Use the &ldquo;Email Me Results&rdquo; button to send a copy to yourself or your client.</li>
       </ul>

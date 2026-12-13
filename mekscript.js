@@ -21,6 +21,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Affiliate links
   const affiliateLinksList = document.getElementById("affiliateLinksList");
+  const affiliateLinksContainer = document.getElementById("affiliateLinksContainer");
+  // The Related Products block stays hidden until at least one real link renders.
+  if (affiliateLinksContainer) affiliateLinksContainer.style.display = "none";
 
   // affiliate_links.js's Supabase fetch is async and can resolve after this
   // DOMContentLoaded handler's own displayAffiliateLinks() call has already
@@ -255,7 +258,10 @@ document.addEventListener("DOMContentLoaded", () => {
   var MEKP_ALLOWED_BUCKETS = ['PPE', 'Prep & Masking', 'Filling & Fairing', 'Mixing', 'Application', 'Finishing'];
 
   function displayAffiliateLinks() {
-    if (!affiliateLinksList || typeof affiliateLinksData === "undefined") return;
+    if (!affiliateLinksList || typeof affiliateLinksData === "undefined") {
+      if (affiliateLinksContainer) affiliateLinksContainer.style.display = "none";
+      return;
+    }
 
     affiliateLinksList.innerHTML = "";
     // Curated selection (material-selection.js): job.keys is the explicit
@@ -290,7 +296,8 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const linksToShow = Array.from(selectMaterialKeys(getCandidateRows(), job));
 
-    renderGroupedMaterialLinks(affiliateLinksList, linksToShow, MEKP_BASE_KEYS, MEKP_ALLOWED_BUCKETS);
+    const hasDisplayedLinks = renderGroupedMaterialLinks(affiliateLinksList, linksToShow, MEKP_BASE_KEYS, MEKP_ALLOWED_BUCKETS);
+    if (affiliateLinksContainer) affiliateLinksContainer.style.display = hasDisplayedLinks ? "block" : "none";
   }
 
   const inputsToWatch = [

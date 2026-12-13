@@ -6,7 +6,7 @@ ChemCalc has five free calculators that need no account, with amounts checked ag
 
 ## Calculators
 
-- [Awlgrip Coatings Calculator](https://chemcalc.co/awlgrip.html): Mix amounts (base, converter, reducer) for Awlgrip Topcoat, Awlcraft 2000/3000, 545 Epoxy Primer, Awlcraft SE and Awlgrip HDT Clear, with estimated coverage, in imperial or metric units. Spray and roll/brush application (Awlcraft 2000/3000, Awlcraft SE and HDT Clear are spray-only); Pro-Cure X-98/X-138 accelerator dosing for Awlcraft 2000/3000.
+- [Awlgrip Coatings Calculator](https://chemcalc.co/awlgrip.html): Mix amounts (base, converter, reducer) for Awlgrip Topcoat, Awlcraft 2000/3000, 545 Epoxy Primer, Awlcraft SE and Awlgrip HDT Clear, with estimated coverage, in imperial or metric units. Spray and roll/brush application (Awlcraft 2000/3000, Awlcraft SE and HDT Clear are spray-only); Pro-Cure X-98/X-138 accelerator dosing for Awlgrip Topcoat and Awlcraft 2000/3000 (X-98 is spray only).
 - [MEKP Calculator](https://chemcalc.co/mekpcalc.html): MEKP catalyst amount, in cc and drops, for polyester resin and gelcoat, based on batch volume and ambient temperature, with a Duratec override and a custom percentage option.
 - [Fiberglass Cloth Saturation Calculator](https://chemcalc.co/clothcalc.html): Resin amounts for fiberglass, carbon fiber or Kevlar laminates, based on area, layers, material type, resin system (polyester, vinylester or epoxy) and temperature.
 - [Epifanes Polyurethane Paint & Varnish Calculator](https://chemcalc.co/epifanespoly.html): Mix amounts, with thinning guidance, for all six Epifanes Poly-urethane products (Clear Gloss, Clear Satin and Colour, standard and PU Speedcoat). Every product mixes 2:1, specified by weight and given as the volume equivalent.

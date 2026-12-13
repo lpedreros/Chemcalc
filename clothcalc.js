@@ -71,8 +71,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const printLayersEl = document.getElementById("print-layers");
 
   let layerCount = 1;
-  let isFahrenheit = false;
-  let currentResultUnitSystem = "metric";
+  let isFahrenheit = true;
+  let currentResultUnitSystem = "imperial";
   let lastCalculatedResults = null;
 
   const materialData = {
@@ -599,23 +599,18 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const linksToShowKeys = selectMaterialKeys(getCandidateRows(), job);
 
+    // The whole Related Products block shows only when at least one real link renders (and returns when the data arrives later).
+    let hasDisplayedLinks = false;
     if (linksToShowKeys.size > 0) {
-      const hasDisplayedLinks = renderGroupedMaterialLinks(
+      hasDisplayedLinks = renderGroupedMaterialLinks(
         affiliateLinksList,
         Array.from(linksToShowKeys),
         CLOTHCALC_BASE_KEYS_BY_RESIN[resinType] || [],
         CLOTHCALC_ALLOWED_BUCKETS
       );
-      if (hasDisplayedLinks) {
-        if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block";
-      } else {
-        affiliateLinksList.innerHTML = "<li>No specific products found. Check Kits page.</li>";
-        if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block"; 
-      }
-    } else {
-      affiliateLinksList.innerHTML = "<li>No specific products found. Check Kits page.</li>";
-      if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block";
     }
+    if (!hasDisplayedLinks) affiliateLinksList.innerHTML = "";
+    if (affiliateLinksContainer) affiliateLinksContainer.style.display = hasDisplayedLinks ? "block" : "none";
   }
 
   // Epoxy-only hardener product advisory (fast-cure vs. slow-cure, by
@@ -1060,6 +1055,10 @@ document.addEventListener("DOMContentLoaded", () => {
             ? ('MEKP Catalyst: ' + mekpPercentageEl.textContent + ' • ' + mekpCcsEl.textContent + ' • ' + mekpDropsEl.textContent)
             : '');
 
+      // The estimates note under the on-screen results (#cloth-estimates-note) is read from the page so the printed sheet carries the same words.
+      const estimatesNoteEl = document.getElementById('cloth-estimates-note');
+      const estimatesNote = estimatesNoteEl ? estimatesNoteEl.textContent.trim() : '';
+
       ChemCalcPrintLetterhead.render({
         docTitle: 'Fiberglass Cloth Saturation Calculator — Mix Results',
         pageSlug: 'clothcalc',
@@ -1075,7 +1074,7 @@ document.addEventListener("DOMContentLoaded", () => {
           { label: 'Estimated Cost', value: estimatedCostEl.textContent || '—' }
         ],
         advisory: catalystText,
-        disclaimer: 'Reference only — always confirm cure characteristics against your resin manufacturer’s technical data sheet. Recalculate before every batch; temperature and layer schedule both change resin demand.'
+        disclaimer: 'Reference only — always confirm cure characteristics against your resin manufacturer’s technical data sheet. Recalculate before every batch; temperature and layer schedule both change resin demand.' + (estimatesNote ? ' ' + estimatesNote : '')
       });
     }
   }

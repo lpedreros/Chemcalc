@@ -270,12 +270,9 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    if (hasDisplayedLinks) {
-      affiliateLinksContainer.style.display = "block";
-    } else {
-      affiliateLinksList.innerHTML = "<li>No specific products found. Check Kits page.</li>";
-      affiliateLinksContainer.style.display = "block";
-    }
+    // The whole Related Products block shows only when at least one real link renders (and returns when the data arrives later).
+    if (!hasDisplayedLinks) affiliateLinksList.innerHTML = "";
+    affiliateLinksContainer.style.display = hasDisplayedLinks ? "block" : "none";
   }
 
   // ── Application Method toggle shim ──────────────────────────────────

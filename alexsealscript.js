@@ -69,12 +69,12 @@ document.addEventListener("DOMContentLoaded", function() {
   // where only Awlcraft 2000/3000 has one) -- range and default change
   // per product, and for 501 specifically, per method too.
   var reducerConfig = {
-    "501|spray": { min: 30, max: 37.5, step: 0.5, def: 34 },
-    "501|brush": { min: 16, max: 33, step: 0.5, def: 25 },
-    "442|spray": { min: 15, max: 25, step: 0.5, def: 20 },
-    "442|brush": { min: 15, max: 25, step: 0.5, def: 20 },
-    "161|spray": { min: 5, max: 25, step: 0.5, def: 7.5 },
-    "161|brush": { min: 5, max: 25, step: 0.5, def: 7.5 }
+    "501|spray": { min: 30, max: 37.5, step: 0.5, def: 37.5 },
+    "501|brush": { min: 16, max: 33, step: 0.5, def: 33 },
+    "442|spray": { min: 15, max: 25, step: 0.5, def: 25 },
+    "442|brush": { min: 15, max: 25, step: 0.5, def: 25 },
+    "161|spray": { min: 5, max: 25, step: 0.5, def: 7 },
+    "161|brush": { min: 5, max: 25, step: 0.5, def: 7 }
   };
 
   function reducerHintText(product, method) {
@@ -465,12 +465,9 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     });
 
-    if (hasDisplayedLinks) {
-      affiliateLinksContainer.style.display = "block";
-    } else {
-      affiliateLinksList.innerHTML = "<li>No specific products found. Check Kits page.</li>";
-      affiliateLinksContainer.style.display = "block";
-    }
+    // The whole Related Products block shows only when at least one real link renders (and returns when the data arrives later).
+    if (!hasDisplayedLinks) affiliateLinksList.innerHTML = "";
+    affiliateLinksContainer.style.display = hasDisplayedLinks ? "block" : "none";
   }
 
   function calc() {
@@ -649,7 +646,11 @@ document.addEventListener("DOMContentLoaded", function() {
       var covFt2 = d.c;
       var covM2 = (covFt2 * 0.092903 / 3.78541).toFixed(1);
       var covStr = sysType === "imperial" ? covFt2.toFixed(0) + " ft²/gal" : covM2 + " m²/L";
-      outCov.textContent = "Factory Product Coverage Rate: " + covStr + " • " + recommendedText[productType];
+      // 501 brush/roll: Alexseal prints only a theoretical figure for it (the sheet's practical figures cover the other products and 501 spray).
+      var covLabel = (productType === "501" && methodType === "brush")
+        ? "Factory Product Coverage Rate (theoretical; Alexseal prints no practical brush/roll figure): "
+        : "Factory Product Coverage Rate: ";
+      outCov.textContent = covLabel + covStr + " • " + recommendedText[productType];
     } else {
       outCov.textContent = "Coverage info not available for this selection.";
     }

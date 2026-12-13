@@ -40,6 +40,9 @@ document.addEventListener("DOMContentLoaded", function() {
 
   // Products that are spray-only (Roll/Brush disabled)
   var sprayOnlyProducts = ["awlcraft2000", "awlcraftse", "awlgriphdtclear"];
+  // Products that take a Pro-Cure accelerator (X-98 / X-138), per the Pro-Cure sheet: Awlgrip Topcoat and Awlcraft 2000/3000.
+  // 545 Epoxy Primer, Awlcraft SE and HDT Clear never do.
+  var acceleratorProducts = ["awlcraft2000", "awlgrip"];
 
   // DOM elements
   var sys = document.getElementById("unitSystem");
@@ -330,18 +333,13 @@ document.addEventListener("DOMContentLoaded", function() {
       linksToShowKeys.push("roller_tray_with_liners_and_roller_frame_6inch_11pack"); 
     }
 
+    // The whole Related Products block shows only when at least one real link renders (and returns when the data arrives later).
+    var hasDisplayedLinks = false;
     if (linksToShowKeys.length > 0) {
-      var hasDisplayedLinks = renderGroupedMaterialLinks(affiliateLinksList, linksToShowKeys, AWLGRIP_BASE_KEYS, AWLGRIP_ALLOWED_BUCKETS);
-      if (hasDisplayedLinks) {
-        if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block";
-      } else {
-        affiliateLinksList.innerHTML = "<li>No specific products found. Check Kits page.</li>";
-        if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block";
-      }
-    } else {
-      affiliateLinksList.innerHTML = "<li>No specific products found. Check Kits page.</li>";
-      if (affiliateLinksContainer) affiliateLinksContainer.style.display = "block";
+      hasDisplayedLinks = renderGroupedMaterialLinks(affiliateLinksList, linksToShowKeys, AWLGRIP_BASE_KEYS, AWLGRIP_ALLOWED_BUCKETS);
     }
+    if (!hasDisplayedLinks) affiliateLinksList.innerHTML = "";
+    if (affiliateLinksContainer) affiliateLinksContainer.style.display = hasDisplayedLinks ? "block" : "none";
   }
 
   function calc() {
@@ -369,12 +367,19 @@ document.addEventListener("DOMContentLoaded", function() {
     if (reducerPercentRow) {
       reducerPercentRow.style.display = (paintType === "awlcraft2000") ? "block" : "none";
     }
-    // Show/hide Awlcraft 2000/3000 Accelerator (Pro-Cure X-98/X-138)
-    // type toggle -- same gate the accelerator result box below uses.
+    // Show/hide the Pro-Cure accelerator (X-98/X-138) type toggle for Awlcraft 2000/3000
+    // and Awlgrip Topcoat -- same gate the accelerator result box below uses.
+    var hasAccelerator = acceleratorProducts.indexOf(paintType) !== -1;
     var acceleratorTypeRow = document.getElementById("acceleratorTypeRow");
     if (acceleratorTypeRow) {
-      acceleratorTypeRow.style.display = (paintType === "awlcraft2000") ? "block" : "none";
+      acceleratorTypeRow.style.display = hasAccelerator ? "block" : "none";
     }
+    // X-98 is for spray only (Pro-Cure sheet): Awlgrip Topcoat roll/brush takes X-138. (Awlcraft 2000/3000 is spray-only on this page.)
+    // awlgripcalc-ui.js disables the X-98 button to match once this has run.
+    var x98Blocked = (paintType === "awlgrip" && methodType === "roll");
+    if (x98Blocked && acceleratorType && acceleratorType.value === "x98") acceleratorType.value = "x138";
+    var sprayOnlyNote = document.getElementById("acceleratorSprayOnlyNote");
+    if (sprayOnlyNote) sprayOnlyNote.style.display = x98Blocked ? "block" : "none";
     // Show/hide product-specific notes
     var noteAwlcraftSE = document.getElementById("productNoteAwlcraftSE");
     var noteHDTClear = document.getElementById("productNoteHDTClear");
@@ -459,7 +464,7 @@ document.addEventListener("DOMContentLoaded", function() {
     var convCC = baseCC * conv;
     var redCC = baseCC * red;
 
-    // Calculate accelerator (shown and logged for Awlcraft 2000 only) --
+    // Calculate accelerator (shown and logged for Awlcraft 2000/3000 and Awlgrip Topcoat) --
     // Pro-Cure X-98 (default) or X-138, per #acceleratorType.
     // X-98:  0.5 fl oz per 2 gallons (256 fl oz) of mixed topcoat (base + converter) -> 0.5/256 = 0.001953125
     // X-138: 1 fl oz per 2 gallons (256 fl oz) of mixed topcoat -> 1/256 = 0.00390625
@@ -564,11 +569,11 @@ document.addEventListener("DOMContentLoaded", function() {
     emailC.textContent = convLabel + ": " + cText;
     emailR.textContent = redLabel + ": " + rText;
 
-    // Show accelerator only for Awlcraft 2000, always in mL for easier
+    // Show accelerator only for Awlcraft 2000/3000 and Awlgrip Topcoat, always in mL for easier
     // measurement. Accelerator name follows the same dynamic-label style
     // as baseLabel/convLabel/redLabel above -- Pro-Cure X-98 (default)
     // or X-138, per #acceleratorType.
-    if (paintType === "awlcraft2000") {
+    if (hasAccelerator) {
       var aVolML = acceleratorCC ? acceleratorCC.toFixed(2) : "Err";
       var acceleratorName = "Pro-Cure X-98";
       if (acceleratorType && acceleratorType.value === "x138") {
@@ -636,7 +641,7 @@ document.addEventListener("DOMContentLoaded", function() {
         paintBase:   { value: pVol, unit: outputUnit, base: baseCC, baseUnit: CC.CCS },
         converter:   { value: cVol, unit: outputUnit, base: convCC, baseUnit: CC.CCS },
         reducer:     { value: rVol, unit: outputUnit, base: redCC, baseUnit: CC.CCS },
-        accelerator: (paintType === 'awlcraft2000') ? { value: acceleratorCC, unit: CC.ML } : null,
+        accelerator: hasAccelerator ? { value: acceleratorCC, unit: CC.ML } : null,
         // cov[paintType][methodType].c/.k are the fixed ft²/gal coverage
         // rate and recommended-coat count from the product-spec table
         // above -- a lookup, not something derived from this
@@ -676,7 +681,7 @@ document.addEventListener("DOMContentLoaded", function() {
         compare: [
           { label: outCLabel.textContent, value: outC.textContent },
           { label: outRLabel.textContent, value: outR.textContent },
-          { label: outALabel.textContent, value: outA.textContent, hidden: paintType !== 'awlcraft2000' }
+          { label: outALabel.textContent, value: outA.textContent, hidden: !hasAccelerator }
         ],
         advisory: outCov.textContent,
         disclaimer: 'Reference only — always confirm mix ratios against the product’s technical data sheet. Recalculate before every batch; application method and product line both change the reducer ratio.'

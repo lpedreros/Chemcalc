@@ -117,7 +117,8 @@ function bucketLabelForTags(tags) {
 // into listEl, grouped under section headings in a fixed order: "Your
 // Materials", then whichever of the 6 phase buckets this calculator
 // allows (in MATERIAL_BUCKETS order), then the fallback section. A
-// section with zero items is not rendered at all. Replaces each
+// section with zero items is not rendered at all, and neither is a section
+// none of whose keys has a usable link (no heading over an empty list). Replaces each
 // calculator's own flat forEach->li/a loop -- same rendering, now
 // shared once instead of copied 3 times, same reasoning as the
 // selection logic above.
@@ -146,12 +147,10 @@ function renderGroupedMaterialLinks(listEl, keys, baseKeys, allowedBucketLabels)
   sectionOrder.forEach(function (label) {
     const sectionKeys = sections[label];
     if (!sectionKeys || sectionKeys.length === 0) return;
-    const heading = document.createElement('li');
-    heading.className = 'mp-affiliate-section-heading';
-    heading.textContent = label;
-    listEl.appendChild(heading);
+    // Build the section's links first; the heading goes in only if at least one of them is real.
+    const items = [];
     sectionKeys.forEach(function (key) {
-      const linkData = affiliateLinksData[key];
+      const linkData = (typeof affiliateLinksData !== 'undefined') ? affiliateLinksData[key] : null;
       if (!linkData || !linkData.url || !linkData.name) {
         console.warn('Attempted to render link for key but not found in affiliateLinksData: ' + key);
         return;
@@ -163,9 +162,15 @@ function renderGroupedMaterialLinks(listEl, keys, baseKeys, allowedBucketLabels)
       a.target = '_blank';
       a.rel = 'noopener noreferrer sponsored';
       li.appendChild(a);
-      listEl.appendChild(li);
-      hasDisplayedLinks = true;
+      items.push(li);
     });
+    if (items.length === 0) return;
+    const heading = document.createElement('li');
+    heading.className = 'mp-affiliate-section-heading';
+    heading.textContent = label;
+    listEl.appendChild(heading);
+    items.forEach(function (li) { listEl.appendChild(li); });
+    hasDisplayedLinks = true;
   });
   return hasDisplayedLinks;
 }
