@@ -39,7 +39,7 @@
     "url": "https://chemcalc.co/awlgrip.html",
     "author": { "@type": "Person", "@id": "https://chemcalc.co/#founder", "name": "Leonardo Williams", "url": "https://chemcalc.co/about.html" },
     "publisher": { "@type": "Organization", "@id": "https://chemcalc.co/#organization", "name": "ChemCalc", "url": "https://chemcalc.co/" },
-    "dateModified": "2026-12-12",
+    "dateModified": "2026-12-13",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "All",
     "browserRequirements": "Requires JavaScript. Tested on modern browsers.",
@@ -100,7 +100,7 @@
   <script async custom-element="amp-auto-ads"
         src="https://cdn.ampproject.org/v0/amp-auto-ads-0.1.js">
 </script> -->
-  <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs@06c7a5e134f116402699f03cda5819e10a0e5787/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <script src="/vendor/qrcodejs@06c7a5e/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
 
 <script src="affiliate-click-tracker.js"></script>
 <script src="/global-account-modal.js"></script>
@@ -190,7 +190,7 @@
 <script src="/meta-pixel.js"></script>
 
 <!-- Supabase -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+<script src="/vendor/supabase-js@2.118.0/supabase.js"></script>
 <script src="/supabase-client.js"></script>
 <script src="/global-auth.js"></script>
 <!-- #EndLibraryItem -->
@@ -350,7 +350,7 @@
             <button type="button" class="mp-unit-btn" data-system="imperial" aria-pressed="true">Imperial</button>
             <button type="button" class="mp-unit-btn" data-system="metric" aria-pressed="false">Metric</button>
           </div>
-          <select id="unitSystem" hidden><option value="imperial" selected>Imperial (ft², oz, qt, gal)</option><option value="metric">Metric (m², mL, L)</option></select>
+          <select autocomplete="off" id="unitSystem" hidden><option value="imperial" selected>Imperial (ft², oz, qt, gal)</option><option value="metric">Metric (m², mL, L)</option></select>
         </section>
 
         <!-- Product Type -->
@@ -362,7 +362,7 @@
               <p class="mp-field-hint">Sets the base mix ratios and coverage rate.</p>
             </div>
           </div>
-          <select id="paintType" class="mp-select">
+          <select autocomplete="off" id="paintType" class="mp-select">
             <option value="awlcraft2000">Awlcraft 2000/3000 Topcoat</option>
             <option value="awlgrip">Awlgrip Topcoat</option>
             <option value="545primer">545 Epoxy Primer</option>
@@ -376,7 +376,7 @@
               <label for="reducerPercent">Reducer Percentage</label>
               <span id="reducerPercentValue" class="mp-slider-value">25</span>
             </div>
-            <input type="range" id="reducerPercent" class="mp-slider" min="15" max="33" value="25" step="1">
+            <input autocomplete="off" type="range" id="reducerPercent" class="mp-slider" min="15" max="33" value="25" step="1">
             <div class="mp-slider-scale"><span>15%</span><span>24%</span><span>33%</span></div>
             <p class="mp-field-hint mt-2"><strong>Guide:</strong> Start around 25%. Use less (15–20%) in cooler temps or small jobs. Use more (25–33%) in hot/dry conditions or large panels. Target: 11–15 sec DIN 4 viscosity.</p>
           </div>
@@ -398,7 +398,7 @@
               <button type="button" class="mp-unit-btn" data-accelerator="x98" aria-pressed="true">Pro-Cure X-98</button>
               <button type="button" class="mp-unit-btn" data-accelerator="x138" aria-pressed="false">Pro-Cure X-138</button>
             </div>
-            <select id="acceleratorType" hidden><option value="x98" selected>Pro-Cure X-98</option><option value="x138">Pro-Cure X-138</option></select>
+            <select autocomplete="off" id="acceleratorType" hidden><option value="x98" selected>Pro-Cure X-98</option><option value="x138">Pro-Cure X-138</option></select>
             <p class="mp-field-hint" id="acceleratorSprayOnlyNote" style="display:none;">X-98 is for spray only.</p>
 
             <div class="awlgrip-accel-info">
@@ -458,8 +458,8 @@
                 <button type="button" class="mp-unit-btn" data-input="areaVolume" aria-pressed="true">Area / Volume</button>
                 <button type="button" class="mp-unit-btn" data-input="lengthWidth" aria-pressed="false">Length &times; Width</button>
               </div>
-              <input type="radio" name="inputMethod" id="inputMethodAreaVolume" value="areaVolume" checked hidden>
-              <input type="radio" name="inputMethod" id="inputMethodLengthWidth" value="lengthWidth" hidden>
+              <input autocomplete="off" type="radio" name="inputMethod" id="inputMethodAreaVolume" value="areaVolume" checked hidden>
+              <input autocomplete="off" type="radio" name="inputMethod" id="inputMethodLengthWidth" value="lengthWidth" hidden>
 
               <!-- Direct Area/Volume Inputs -->
               <div id="areaVolumeInputs" class="mt-3">
@@ -467,11 +467,11 @@
                 <div class="mp-input-row">
                   <div class="mp-input-group">
                     <label class="mp-input-label" for="inputValue">Value</label>
-                    <input type="number" id="inputValue" class="mp-input" min="0" step="any" placeholder="e.g., 100 or 1">
+                    <input autocomplete="off" type="number" id="inputValue" class="mp-input" min="0" step="any" placeholder="e.g., 100 or 1">
                   </div>
                   <div class="mp-input-group">
                     <label class="mp-input-label" for="unitType">Input Units</label>
-                    <select id="unitType" class="mp-select"></select>
+                    <select autocomplete="off" id="unitType" class="mp-select"></select>
                   </div>
                 </div>
               </div>
@@ -482,15 +482,15 @@
                 <div class="mp-input-row">
                   <div class="mp-input-group">
                     <label class="mp-input-label" for="length">Length</label>
-                    <input type="number" id="length" class="mp-input" min="0" step="any" placeholder="e.g., 10">
+                    <input autocomplete="off" type="number" id="length" class="mp-input" min="0" step="any" placeholder="e.g., 10">
                   </div>
                   <div class="mp-input-group">
                     <label class="mp-input-label" for="width">Width</label>
-                    <input type="number" id="width" class="mp-input" min="0" step="any" placeholder="e.g., 10">
+                    <input autocomplete="off" type="number" id="width" class="mp-input" min="0" step="any" placeholder="e.g., 10">
                   </div>
                   <div class="mp-input-group mp-input-group--compact">
                     <label class="mp-input-label" for="dimensionUnit">Dimension Units</label>
-                    <select id="dimensionUnit" class="mp-select mp-select-compact">
+                    <select autocomplete="off" id="dimensionUnit" class="mp-select mp-select-compact">
                         <!-- Options will be added by JS based on system -->
                     </select>
                   </div>
@@ -502,7 +502,7 @@
               <div id="resultUnitRow" class="mt-3 d-none">
                 <div class="mp-input-group">
                   <label class="mp-input-label" for="resultUnit">Result Units</label>
-                  <select id="resultUnit" class="mp-select"></select>
+                  <select autocomplete="off" id="resultUnit" class="mp-select"></select>
                 </div>
               </div>
             </div>
@@ -520,14 +520,14 @@
                 <button type="button" class="mp-unit-btn" data-appmethod="spray" aria-pressed="true">Spray</button>
                 <button type="button" class="mp-unit-btn" data-appmethod="roll" aria-pressed="false">Roll / Brush</button>
               </div>
-              <select id="methodType" hidden><option value="spray" selected>Spray</option><option value="roll">Roll / Brush</option></select>
+              <select autocomplete="off" id="methodType" hidden><option value="spray" selected>Spray</option><option value="roll">Roll / Brush</option></select>
               <p class="mp-field-hint mt-3">Spray-only: Awlcraft 2000/3000, Awlcraft SE, and Awlgrip HDT Clear. Spray or roll/brush: 545 Epoxy Primer and Awlgrip Topcoat.</p>
 
               <!-- Waste / overspray allowance: area mode only (hidden when the amount is typed in as paint volume). Default and maximum are set by awlgripscript.js (WASTE_DEFAULT). -->
               <div id="wasteRow" class="mt-3">
                 <div class="mp-input-group">
                   <label class="mp-input-label" for="wastePercent">Waste / overspray allowance (%)</label>
-                  <input type="number" id="wastePercent" class="mp-input" min="0" max="25" step="1" value="25">
+                  <input autocomplete="off" type="number" id="wastePercent" class="mp-input" min="0" max="25" step="1" value="25">
                 </div>
                 <p class="mp-field-hint mt-2">Default is a general allowance for application loss, not a manufacturer figure (retailer guidance: roller/brush 10-15%, spray 20-30%, Wholesale Marine boat paint guide). Lower it only if your technique loses less. Very small jobs lose more to cup, gun and brush residue than a percentage covers; mix a little extra.</p>
               </div>
@@ -563,6 +563,10 @@
               <span class="mp-compare-label" id="resultAcceleratorLabel">Accelerator (Pro-Cure X-98)</span>
               <span class="mp-compare-value" id="resultAccelerator">&mdash;</span>
             </div>
+            <!-- Awlgrip Topcoat roll/brush only: the maker's reducer blends by temperature. Text is set by calc(). -->
+            <div class="mp-compare-box mp-compare-box-wide" id="resultReducerNoteBox" style="display:none">
+              <span class="mp-compare-value-sub" id="resultReducerNote"></span>
+            </div>
             <div class="mp-compare-box mp-compare-box-wide">
               <span class="mp-compare-label">Coverage</span>
               <span class="mp-compare-value" id="resultCoverage"></span>
@@ -582,6 +586,7 @@
           <p id="awlgripEmailPaint" class="sr-only">Paint Base: &mdash;</p>
           <p id="awlgripEmailConverter" class="sr-only">Converter / Catalyst: &mdash;</p>
           <p id="awlgripEmailReducer" class="sr-only">Reducer: &mdash;</p>
+          <p id="awlgripEmailReducerNote" class="sr-only" style="display:none;"></p>
           <p id="awlgripEmailAccelerator" class="sr-only" style="display:none;">Accelerator (Pro-Cure X-98): &mdash;</p>
 
           <div id="awlgripEmailCapture" class="mp-email-capture"></div>
@@ -617,10 +622,10 @@
     <ul>
       <li><strong>Reducer is per-product, not one number:</strong> Awlgrip Topcoat 25% spraying / 20% rolling; Awlcraft 2000/3000 anywhere from 15&ndash;33%, which you set yourself; 545 Primer 25% spraying / 10% rolling; Awlcraft SE a fixed 50%.</li>
       <li><strong>Spray and brush use different converters:</strong> Awlgrip Topcoat takes Awlcat #2 (G3010) for spray and Awlcat #3 (H3002) Brushing Converter for roll/brush &mdash; two separate products, not one at a different ratio.</li>
-      <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying; T0031 Brushing Reducer for roll and brush work.</li>
+      <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying. For roll and brush work, Awlgrip Topcoat takes a brushing blend chosen by temperature (shown with your result), and 545 Epoxy Primer takes T0031 Brushing Reducer.</li>
       <li><strong>Accelerator, Awlcraft 2000/3000 and Awlgrip Topcoat:</strong> Pro-Cure X-98 and X-138 are both approved for these products. X-98 cures faster on a shorter working window and is for spray only, so Awlgrip Topcoat roll/brush uses X-138; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
     </ul>
-    <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-12-12">December 12, 2026</time>.</p>
+    <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-12-13">December 13, 2026</time>.</p>
   </section>
 
   <!-- Tips & Safety / Other Calculators -->
@@ -742,7 +747,7 @@
       <ul class="help-modal-bullets">
         <li><strong>Reducer is per-product, not one number:</strong> Awlgrip Topcoat 25% spraying / 20% rolling; Awlcraft 2000/3000 anywhere from 15&ndash;33%, which you set yourself; 545 Primer 25% spraying / 10% rolling; Awlcraft SE a fixed 50%.</li>
         <li><strong>Spray and brush use different converters:</strong> Awlgrip Topcoat takes Awlcat #2 (G3010) for spray and Awlcat #3 (H3002) Brushing Converter for roll/brush &mdash; two separate products, not one at a different ratio.</li>
-        <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying; T0031 Brushing Reducer for roll and brush work.</li>
+        <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying. For roll and brush work, Awlgrip Topcoat takes a brushing blend chosen by temperature (shown with your result), and 545 Epoxy Primer takes T0031 Brushing Reducer.</li>
         <li><strong>Accelerator, Awlcraft 2000/3000 and Awlgrip Topcoat:</strong> Pro-Cure X-98 and X-138 are both approved for these products. X-98 cures faster on a shorter working window and is for spray only, so Awlgrip Topcoat roll/brush uses X-138; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
       </ul>
       <div class="help-modal-cta-box">
@@ -764,7 +769,7 @@
       <ul class="help-modal-bullets">
         <li><strong>Reducer is per-product, not one number:</strong> Awlgrip Topcoat 25% spraying / 20% rolling; Awlcraft 2000/3000 anywhere from 15&ndash;33%, which you set yourself; 545 Primer 25% spraying / 10% rolling; Awlcraft SE a fixed 50%.</li>
         <li><strong>Spray and brush use different converters:</strong> Awlgrip Topcoat takes Awlcat #2 (G3010) for spray and Awlcat #3 (H3002) Brushing Converter for roll/brush &mdash; two separate products, not one at a different ratio.</li>
-        <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying; T0031 Brushing Reducer for roll and brush work.</li>
+        <li><strong>Picking a reducer:</strong> T0001 Fast, T0002 Very Fast, T0003 Standard, T0005 Hot Weather for spraying. For roll and brush work, Awlgrip Topcoat takes a brushing blend chosen by temperature (shown with your result), and 545 Epoxy Primer takes T0031 Brushing Reducer.</li>
         <li><strong>Accelerator, Awlcraft 2000/3000 and Awlgrip Topcoat:</strong> Pro-Cure X-98 and X-138 are both approved for these products. X-98 cures faster on a shorter working window and is for spray only, so Awlgrip Topcoat roll/brush uses X-138; X-138 gives you more time. Never use either above 85&deg;F, and X-98 not above 75&deg;F.</li>
       </ul>
       <div class="help-modal-cta-box">
@@ -776,7 +781,7 @@
     <div class="help-modal-section" id="helpContentPro">
       <h3 class="modal-title">Awlgrip Calculator &mdash; Pro Quick Reference</h3>
       <ul class="help-modal-bullets">
-        <li><strong>Awlgrip Topcoat:</strong> spray 1:1 base : Awlcat #2 (G3010) + 25% reducer. Roll/brush 2:1 base : Awlcat #3 (H3002) + 20% T0031.</li>
+        <li><strong>Awlgrip Topcoat:</strong> spray 1:1 base : Awlcat #2 (G3010) + 25% reducer. Roll/brush 2:1 base : Awlcat #3 (H3002) + 20% brushing reducer blend, chosen by temperature.</li>
         <li><strong>Awlcraft 2000/3000:</strong> 2:1 base : Awlcat #2 (G3010), reducer 15&ndash;33% &mdash; it varies color to color, which is why it&rsquo;s a slider. Spray only.</li>
         <li><strong>545 Epoxy Primer:</strong> 1:1 base : D3001 converter. Reducer 25% T0006 spraying, 10% T0031 rolling.</li>
         <li><strong>Awlcraft SE:</strong> 100:15:50 base : G3010 : reducer, fixed. Spray only, needs a clearcoat over it, and never takes an accelerator.</li>
@@ -922,7 +927,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function() {
-    injectEmailCaptureUI('awlgripEmailCapture', 'Awlgrip Paint Mix', ['awlgripEmailBasis', 'awlgripEmailPaint', 'awlgripEmailConverter', 'awlgripEmailReducer', 'awlgripEmailAccelerator', 'resultCoverage'], 'awlgripEmailRecap');
+    injectEmailCaptureUI('awlgripEmailCapture', 'Awlgrip Paint Mix', ['awlgripEmailBasis', 'awlgripEmailPaint', 'awlgripEmailConverter', 'awlgripEmailReducer', 'awlgripEmailReducerNote', 'awlgripEmailAccelerator', 'resultCoverage'], 'awlgripEmailRecap');
   });
 </script>
 <!-- Bootstrap JS (ensure Popper.js is loaded if needed by Bootstrap v4) -->

@@ -940,7 +940,7 @@ main.mp-calc-app{
    Epifanes Polyurethane Calculator, built on the shared .mp-* component
    vocabulary (see the CLOTHCALC/MEKPCALC/AWLGRIPCALC sections above). The
    shared components cover everything this page needs, so this section
-   holds only pointers to them and no rules of its own.
+   holds only pointers to them and one rule of its own.
    ============================================================ */
 
 /* The page shell is main.mp-calc-app (SHARED SITE COMPONENTS -- CALCULATOR
@@ -961,6 +961,10 @@ main.mp-calc-app{
    CALCULATOR PARTS). */
 
 /* The email-results.js container is .mp-email-capture. */
+
+/* The coverage note is the one .mp-note inside the results panel; the
+   callout's amber text is 3.8:1 on its cream, so here it takes the darker ink. */
+#epifanesCoverageNote{color:var(--chrome-ink-700);}
 
 /* ============================================================
    ALEXSEAL PAGE-SPECIFIC STYLES
@@ -3859,6 +3863,11 @@ body,
    right padding (see above), so the row gets the panel's full width and this
    floor is a safety net. */
 #captureEmailInput{min-width:10rem;}
+
+/* The same injected row's buttons (Email Me, Log In / Sign Up): Bootstrap's
+   #007bff puts white text at 3.97:1, so the panel uses the darker blues. */
+.mp-results-panel .mp-email-capture .btn-primary{background-color:#0069d9;border-color:#0069d9;}
+.mp-results-panel .mp-email-capture .btn-primary:hover{background-color:#0056b3;border-color:#0056b3;}
 .mp-results-head{
   display:flex;align-items:center;justify-content:space-between;gap:1rem;
   padding:1rem 1.5rem;border-bottom:1px solid rgba(255,255,255,.1);

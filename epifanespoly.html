@@ -88,7 +88,7 @@
   <script async custom-element="amp-auto-ads"
         src="https://cdn.ampproject.org/v0/amp-auto-ads-0.1.js">
 </script> -->
-  <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs@06c7a5e134f116402699f03cda5819e10a0e5787/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <script src="/vendor/qrcodejs@06c7a5e/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
 	<script src="affiliate-click-tracker.js"></script>
 <script src="/global-account-modal.js"></script>
 <!-- #BeginLibraryItem "/Library/head-common.lbi" -->
@@ -177,7 +177,7 @@
 <script src="/meta-pixel.js"></script>
 
 <!-- Supabase -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+<script src="/vendor/supabase-js@2.118.0/supabase.js"></script>
 <script src="/supabase-client.js"></script>
 <script src="/global-auth.js"></script>
 <!-- #EndLibraryItem -->
@@ -325,7 +325,7 @@
               <p class="mp-field-hint">Sets the result labels and which application methods are available.</p>
             </div>
           </div>
-          <select id="epifanesProduct" class="mp-select">
+          <select autocomplete="off" id="epifanesProduct" class="mp-select">
             <optgroup label="Standard">
               <option value="en009" selected>Poly-urethane Clear Gloss</option>
               <option value="en010">Poly-urethane Clear Satin</option>
@@ -367,7 +367,7 @@
             <button type="button" class="mp-unit-btn" data-method="brush" aria-pressed="true">Brush/Roll</button>
             <button type="button" class="mp-unit-btn" data-method="spray" aria-pressed="false">Spray</button>
           </div>
-          <select id="epifanesMethod" hidden><option value="brush" selected>Brush/Roll</option><option value="spray">Spray</option></select>
+          <select autocomplete="off" id="epifanesMethod" hidden><option value="brush" selected>Brush/Roll</option><option value="spray">Spray</option></select>
           <!-- Shown only for a standard (non-Speedcoat) product with
                Spray selected -- carries Epifanes' own guidance toward
                the Speedcoat sibling for spray work. -->
@@ -392,17 +392,17 @@
             <button type="button" class="mp-unit-btn" data-input-mode="volume" aria-pressed="true">Total volume</button>
             <button type="button" class="mp-unit-btn" data-input-mode="area" aria-pressed="false">Area to cover</button>
           </div>
-          <select id="epifanesInputMode" hidden><option value="volume" selected>Total volume</option><option value="area">Area to cover</option></select>
+          <select autocomplete="off" id="epifanesInputMode" hidden><option value="volume" selected>Total volume</option><option value="area">Area to cover</option></select>
           <div id="epifanesVolumeRow" class="mt-3">
             <label for="totalVolume" class="mp-input-label">Total Mixed Volume Needed</label>
-            <input type="number" class="mp-input" id="totalVolume" required min="0" step="any" placeholder="e.g., 750">
+            <input autocomplete="off" type="number" class="mp-input" id="totalVolume" required min="0" step="any" placeholder="e.g., 750">
           </div>
           <div id="epifanesAreaRow" class="mt-3" style="display:none;">
             <label for="epifanesArea" class="mp-input-label">Area to Cover</label>
-            <input type="number" class="mp-input" id="epifanesArea" min="0" step="any" placeholder="e.g., 100">
+            <input autocomplete="off" type="number" class="mp-input" id="epifanesArea" min="0" step="any" placeholder="e.g., 100">
             <div class="mt-3">
               <label for="epifanesAreaUnit" class="mp-input-label">Area Units</label>
-              <select class="mp-select" id="epifanesAreaUnit">
+              <select autocomplete="off" class="mp-select" id="epifanesAreaUnit">
                 <option value="ft2" selected>Square feet (ft&sup2;)</option>
                 <option value="m2">Square meters (m&sup2;)</option>
               </select>
@@ -410,7 +410,7 @@
           </div>
           <div class="mt-3">
             <label for="volumeUnit" class="mp-input-label">Volume Units</label>
-            <select class="mp-select" id="volumeUnit">
+            <select autocomplete="off" class="mp-select" id="volumeUnit">
               <option value="ccs" selected>Milliliters (mL/cc)</option>
               <option value="ounces">Fluid Ounces (US fl oz)</option>
               <option value="liters">Liters (L)</option>
@@ -425,7 +425,7 @@
               <label for="epifanesWaste">Waste allowance:</label>
               <span id="epifanesWasteValue" class="mp-slider-value">0%</span>
             </div>
-            <input type="range" id="epifanesWaste" class="mp-slider" min="0" max="25" value="0" step="1">
+            <input autocomplete="off" type="range" id="epifanesWaste" class="mp-slider" min="0" max="25" value="0" step="1">
             <div class="mp-slider-scale"><span>0%</span><span>25%</span></div>
           </div>
         </section>

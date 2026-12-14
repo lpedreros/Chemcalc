@@ -786,6 +786,11 @@ function reportBrokenLink(affKey) {
 
 /* -- Drag-and-drop reordering (SortableJS) -- */
 function initSortable() {
+  // SortableJS comes from a CDN that some networks block. Without it only drag-to-reorder is missing.
+  if (typeof Sortable === 'undefined') {
+    if (!initSortable.warned) { initSortable.warned = true; console.warn('Drag-to-reorder is unavailable: the SortableJS library did not load.'); }
+    return;
+  }
   // Materials table rows
   var matBody = document.getElementById('materialsBody');
   if (matBody && !matBody._sortable) {

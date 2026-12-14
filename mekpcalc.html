@@ -92,7 +92,7 @@
   <script async custom-element="amp-auto-ads"
         src="https://cdn.ampproject.org/v0/amp-auto-ads-0.1.js">
 </script>  -->
-  <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs@06c7a5e134f116402699f03cda5819e10a0e5787/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <script src="/vendor/qrcodejs@06c7a5e/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
 	<script src="affiliate-click-tracker.js"></script>
 <script src="/global-account-modal.js"></script>
 <!-- #BeginLibraryItem "/Library/head-common.lbi" -->
@@ -181,7 +181,7 @@
 <script src="/meta-pixel.js"></script>
 
 <!-- Supabase -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+<script src="/vendor/supabase-js@2.118.0/supabase.js"></script>
 <script src="/supabase-client.js"></script>
 <script src="/global-auth.js"></script>
 <!-- #EndLibraryItem -->
@@ -342,7 +342,7 @@
             <button type="button" class="mp-unit-btn" data-system="imperial" aria-pressed="true">Imperial</button>
             <button type="button" class="mp-unit-btn" data-system="metric" aria-pressed="false">Metric</button>
           </div>
-          <select id="unitSystem" hidden><option value="imperial" selected>Imperial (oz / qt / gal, °F)</option><option value="metric">Metric (mL / L, °C)</option></select>
+          <select autocomplete="off" id="unitSystem" hidden><option value="imperial" selected>Imperial (oz / qt / gal, °F)</option><option value="metric">Metric (mL / L, °C)</option></select>
           <p class="mp-unit-quip">The resin doesn't care which system you use — only that you pick one.</p>
         </section>
 
@@ -357,7 +357,7 @@
           </div>
           <div class="mekp-input-row">
             <label class="sr-only" for="ambientTemp">Ambient temperature</label>
-            <input type="number" id="ambientTemp" class="mp-input" placeholder="Enter temperature">
+            <input autocomplete="off" type="number" id="ambientTemp" class="mp-input" placeholder="Enter temperature">
             <!-- Visible control: a two-button toggle (mockup pattern). The
                  hidden input below keeps id="tempUnit" with a plain
                  .value of "fahrenheit"/"celsius" in sync with it, so
@@ -368,7 +368,7 @@
               <button type="button" class="mp-unit-btn" data-unit="fahrenheit" aria-pressed="true">&deg;F</button>
               <button type="button" class="mp-unit-btn" data-unit="celsius" aria-pressed="false">&deg;C</button>
             </div>
-            <input type="hidden" id="tempUnit" value="fahrenheit">
+            <input autocomplete="off" type="hidden" id="tempUnit" value="fahrenheit">
           </div>
           <!-- Placement matches the approved mockup's CalculatorForm.tsx:
                the temperature note sits directly under this card's
@@ -390,10 +390,10 @@
           <div class="mekp-input-row">
             <div class="mekp-input-with-unit">
               <label class="sr-only" for="resinVolume">Resin or gelcoat volume</label>
-              <input type="number" id="resinVolume" class="mp-input" placeholder="Enter volume" min="0" step="any">
+              <input autocomplete="off" type="number" id="resinVolume" class="mp-input" placeholder="Enter volume" min="0" step="any">
             </div>
             <label class="sr-only" for="volumeUnit">Volume unit</label>
-            <select id="volumeUnit" class="mp-select"></select>
+            <select autocomplete="off" id="volumeUnit" class="mp-select"></select>
           </div>
         </section>
 
@@ -408,7 +408,7 @@
           </div>
 
           <label class="mekp-duratec-toggle" for="usingDuratec">
-            <input type="checkbox" id="usingDuratec" class="mekp-checkbox">
+            <input autocomplete="off" type="checkbox" id="usingDuratec" class="mekp-checkbox">
             <span>
               <span class="mekp-duratec-title">Using Duratec 904&#8209;001 Additive? <span class="mekp-badge">Auto 2%</span></span>
               <span class="mekp-duratec-hint">Check if using Duratec Hi-Gloss Additive to lock MEKP at 2%</span>
@@ -426,7 +426,7 @@
             <label for="customPercentage">Custom Percentage (optional)</label>
             <span id="customPercentageValue" class="mp-slider-value">1.8%</span>
           </div>
-          <input type="range" id="customPercentage" class="mp-slider" min="1" max="3" step="0.05" value="1.8">
+          <input autocomplete="off" type="range" id="customPercentage" class="mp-slider" min="1" max="3" step="0.05" value="1.8">
           <div class="mp-slider-scale"><span>1%</span><span>2%</span><span>3%</span></div>
         </section>
 
