@@ -7,12 +7,12 @@ R1     Awlgrip Topcoat roll/brush shows the maker's reducer blend for the temper
        server's size limit), print (one page); spray and 545 are unchanged.
 R2     The cloth calculator takes its starting units from the page: a page that opens in Celsius is read as Celsius.
 BACK   After Back, every calculator comes up fresh, so the unit buttons and the math agree.
-DATES  Every sitemap lastmod is the date of the last commit that changed that page.
+DATES  Every sitemap lastmod follows the date rule: it moves when visible content changes, not for code or style.
 
 Libraries (hosted copies, blocked hosts, the estimator without SortableJS) are outside_host_check.py and vendor_check.py;
 text contrast is contrast_check.py. CHEMCALC_SITE points it at another tree, to show a check fails. DevTools port 9377.
 """
-import base64, http.server, json, re, subprocess, sys, threading, time, xml.etree.ElementTree as ET
+import base64, html.parser, http.server, json, re, subprocess, sys, threading, time, xml.etree.ElementTree as ET
 
 import batch_1212_check as b
 import save_in_place_check as sip
@@ -106,16 +106,57 @@ def back(br, p, base):
                 (kind, sorted(set(now) ^ set(fresh))))
 
 
+# The date rule, amended 2026-12-13: a page's dates move only when what a visitor reads on it changes (not for a script
+# tag, a colour, a style or an attribute). Dates set before the amendment may be later than the last such change.
+AMENDED = "2026-12-13"
+
+
+class Visible(html.parser.HTMLParser):
+    """The text a visitor reads: every text node outside script, style and template, without the "Last reviewed" date."""
+    def __init__(self):
+        super().__init__(); self.skip = 0; self.out = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style", "noscript", "template", "time"): self.skip += 1
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "noscript", "template", "time"): self.skip -= 1
+
+    def handle_data(self, data):
+        if not self.skip: self.out.append(data)
+
+
+def visible(markup):
+    v = Visible(); v.feed(markup); v.close()
+    return " ".join("".join(v.out).split())
+
+
+def git(*args):
+    r = subprocess.run(["git"] + list(args), cwd=REPO, capture_output=True, encoding="utf-8", errors="replace")
+    return r.stdout if r.returncode == 0 else None
+
+
+def last_text_change(path):
+    """(date of the newest commit that changed the page's visible text, date of the newest commit that changed the file)."""
+    log = [line.split() for line in git("log", "--format=%H %cs", "--", path).splitlines()]
+    for commit, day in log:
+        now, before = git("show", "%s:%s" % (commit, path)), git("show", "%s^:%s" % (commit, path))
+        if now is None or before is None or visible(now) != visible(before):
+            return day, log[0][1]
+    return log[-1][1], log[0][1]
+
+
 def dates(br, p, base):
     ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
     wrong, count = [], 0
     for url in ET.parse(SITE / "sitemap.xml").getroot():
         path = url.find(ns + "loc").text.replace("https://chemcalc.co/", "") or "index.html"
-        committed = subprocess.run(["git", "log", "-1", "--format=%cs", "--", "testing/" + path], cwd=REPO, capture_output=True, text=True, check=True).stdout.strip()
+        changed, committed = last_text_change("testing/" + path)
+        lastmod = url.find(ns + "lastmod").text
         count += 1
-        if url.find(ns + "lastmod").text != committed:
-            wrong.append((path, url.find(ns + "lastmod").text, committed))
-    b.check("DATES all %d sitemap lastmod values equal the page's last commit date" % count, count > 0 and not wrong, wrong)
+        if not (changed <= lastmod <= committed and (lastmod == changed or lastmod <= AMENDED)):
+            wrong.append((path, "lastmod " + lastmod, "text changed " + changed, "file changed " + committed))
+    b.check("DATES all %d sitemap lastmod values follow the date rule (they move with visible content, not with code or style)" % count, count > 0 and not wrong, wrong)
 
 
 SECTIONS = {"R1": r1, "R2": r2, "BACK": back, "DATES": dates}
