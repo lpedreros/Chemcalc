@@ -53,7 +53,7 @@ test('the effective dates are byte-identical to the base', () => {
 });
 // The shared head block's Supabase library tag is not part of the legal wording: it moved from jsdelivr to /vendor/ on 2026-12-13
 // and its version changes with library updates, so both sides of the comparison read it as the same line.
-const libraryTag = (s) => s.replace(/<script src="(?:https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+|\/vendor\/supabase-js@[\d.]+\/supabase\.js)"><\/script>/g, '<script src="SUPABASE-LIBRARY"></script>');
+const libraryTag = (s) => s.replace(/<script src="(?:https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+|\/vendor\/supabase-js(?:@[\d.]+)?\/supabase\.js)"><\/script>/g, '<script src="SUPABASE-LIBRARY"></script>');
 
 test('privacy.html differs from the base only by the two list items and the one Supabase phrase', () => {
   const was = base('privacy.html', 'Business Logo (Pro, optional)').split('\n');
