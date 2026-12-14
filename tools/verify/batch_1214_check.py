@@ -7,6 +7,7 @@ K3  Epifanes: weight units split exactly 2:1, the "On a scale" line for volume a
     the whole-kit note, Area to cover with a weight unit, email, print and analytics codes.
 K4  Add to Trello on an estimate that is already on a card: the question, the order of the calls, the names, the comment
     and every failure path, with the function answers faked (tools/verify/trello_handler.test.mjs tests the function).
+K5d The cloth and MEKP email copies and sheets carry the notes and amounts the screen shows.
 
     python tools/verify/batch_1214_check.py            all sections
     python tools/verify/batch_1214_check.py --only K2  some sections
@@ -356,7 +357,47 @@ def k4(br, p, base):
     b.check("K4 the button is free again and no page errors", p.ev("[_trelloAddBusy, document.getElementById('addToTrelloBtn').disabled]") == [False, False] and p.errs() == [], p.errs())
 
 
-SECTIONS = {"K2": k2, "K3": k3, "K4": k4}
+STUB = """(() => { window.getAuthState = () => ({ user: { email: 'person@example.test' } }); window.markEmailCaptured = async () => {};
+  Object.defineProperty(_sb, 'functions', { configurable: true, get: () => ({ invoke: async (n, o) => { window.__sent = o.body; return { data: {}, error: null }; } }) });
+  window.dispatchEvent(new CustomEvent('chemcalc:authchange', { detail: window.getAuthState() })); return 1; })()"""
+
+
+def k5d(br, p, base):
+    limit = int(re.search(r"MAX_RESULTS_HTML\s*=\s*(\d+)", (REPO / "supabase/functions/send-results/handler.ts").read_text(encoding="utf-8")).group(1))
+
+    def email():
+        p.ev("window.__sent = null; 1"); p.click("#btnEmailResults"); time.sleep(0.5)
+        return (p.ev("window.__sent || null") or {}).get("resultsHtml", "")
+
+    def text(i): return p.text(i) or ""
+    def sheet(): return text("printLetterhead")
+    def pages(): return len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", base64.b64decode(br.ws.call("Page.printToPDF", {"printBackground": True})["data"])))
+
+    p.go("/clothcalc.html"); p.ev(STUB); p.setv("length", "100"); p.setv("width", "50")
+    cost = "document.querySelector('#resin-cost, #resinCost, input[id*=ost][type=number]')"
+    p.ev("(() => { const e = %s; e.value = '80'; e.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()" % cost)
+    for resin in ("polyester", "vinylester", "epoxy"):
+        p.setv("resin-type", resin, ("change",)); time.sleep(0.3)
+        html = email()
+        must = [text("cloth-estimates-note"), text("cloth-resin-ratio"), "Working Time:</p>"[:-4] + " " + text("working-time"), text("cost-hint")]
+        mekp = "MEKP Catalyst: %s • %s • %s" % (text("mekp-percentage"), text("mekp-ccs"), text("mekp-drops"))
+        missing = [x for x in must if not x or x not in html]
+        b.check("K5d cloth %s email has the estimates note, ratio, working time and cost basis%s" % (resin, "" if resin == "epoxy" else ", and the MEKP amounts"),
+                not missing and ((mekp in html) if resin != "epoxy" else "MEKP Catalyst" not in html) and len(html) <= limit, (missing, len(html)))
+        b.check("K5d cloth %s sheet has the cost basis and the estimates note, on one page" % resin,
+                text("cost-hint") in sheet() and text("cloth-estimates-note") in sheet() and pages() == 1, sheet()[-300:])
+    p.ev("(() => { const e = %s; e.value = ''; e.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()" % cost); time.sleep(0.3)
+    html = email()
+    b.check("K5d cloth with no price: no cost-basis line in the email or on the sheet", "Estimated cost" not in html.replace("Estimated Cost:", "") and "Estimated cost" not in sheet(), html[-300:])
+
+    p.go("/mekpcalc.html"); p.ev(STUB); p.setv("resinVolume", "1"); p.setv("ambientTemp", "55"); time.sleep(0.3)
+    html = email(); note = text("mekpDropsNote")
+    b.check("K5d MEKP email has the drops note", bool(note) and note in html and len(html) <= limit, html[-300:])
+    b.check("K5d MEKP sheet has the drops note and the cold warning, on one page", note in sheet() and "below 60°F" in sheet() and pages() == 1, sheet()[-300:])
+    b.check("K5d no page errors", p.errs() == [], p.errs())
+
+
+SECTIONS = {"K2": k2, "K3": k3, "K4": k4, "K5d": k5d}
 
 
 def main():

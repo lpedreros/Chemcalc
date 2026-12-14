@@ -532,9 +532,12 @@
                  copy the label back. Visually hidden but still
                  announced to assistive tech in full-sentence form. -->
             <p id="clothEmailVolume" class="sr-only">Total resin needed: &mdash;</p>
+            <p id="clothEmailRatio" class="sr-only">Average Cloth to Resin Ratio: &mdash;</p>
             <p id="clothEmailWeight" class="sr-only">Resin Weight: &mdash;</p>
             <p id="clothEmailHardener" class="sr-only" style="display:none;">Resin : Hardener: &mdash;</p>
+            <p id="clothEmailWorkingTime" class="sr-only">Working Time: &mdash;</p>
             <p id="clothEmailCost" class="sr-only">Estimated Cost: &mdash;</p>
+            <p id="clothEmailMekp" class="sr-only" style="display:none;">MEKP Catalyst: &mdash;</p>
 
             <div id="clothEmailCapture" class="mp-email-capture cloth-email-capture"></div>
           </div>
@@ -841,7 +844,7 @@
         }
 
         document.addEventListener("DOMContentLoaded", function() {
-            injectEmailCaptureUI('clothEmailCapture', 'Fiberglass Cloth Saturation', ['clothEmailVolume', 'clothEmailWeight', 'clothEmailHardener', 'clothEmailCost'], 'clothcalcEmailRecap');
+            injectEmailCaptureUI('clothEmailCapture', 'Fiberglass Cloth Saturation', ['clothEmailVolume', 'clothEmailRatio', 'clothEmailWeight', 'clothEmailHardener', 'clothEmailWorkingTime', 'clothEmailCost', 'cost-hint', 'clothEmailMekp', 'cloth-estimates-note'], 'clothcalcEmailRecap');
         });
     </script>
     <script src="affiliate_links.js"></script>

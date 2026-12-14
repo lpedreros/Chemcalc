@@ -61,6 +61,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const clothEmailWeightEl = document.getElementById("clothEmailWeight");
   const clothEmailHardenerEl = document.getElementById("clothEmailHardener");
   const clothEmailCostEl = document.getElementById("clothEmailCost");
+  const clothEmailRatioEl = document.getElementById("clothEmailRatio");
+  const clothEmailWorkingTimeEl = document.getElementById("clothEmailWorkingTime");
+  const clothEmailMekpEl = document.getElementById("clothEmailMekp");
 
   // Print Summary Elements
   const printTimestampEl = document.getElementById("print-timestamp");
@@ -1042,6 +1045,14 @@ document.addEventListener("DOMContentLoaded", () => {
       window._ccLastCalc = { calculator: 'clothcalc', inputs: _ccInputs, results: _ccResults };
     }
 
+    // The email copy carries what the screen and the printed sheet show: the ratio, the working time and, for polyester and
+    // vinylester, the catalyst. (The cost basis and the estimates note are listed for it by their own ids.)
+    clothEmailRatioEl.textContent = clothResinRatioEl.textContent;
+    clothEmailWorkingTimeEl.textContent = "Working Time: " + workingTimeEl.textContent;
+    const mekpShown = resinType !== 'epoxy' && !!(mekpPercentageEl.textContent || mekpCcsEl.textContent || mekpDropsEl.textContent);
+    clothEmailMekpEl.textContent = mekpShown ? 'MEKP Catalyst: ' + mekpPercentageEl.textContent + ' • ' + mekpCcsEl.textContent + ' • ' + mekpDropsEl.textContent : '';
+    clothEmailMekpEl.style.display = mekpShown ? "block" : "none";
+
     if (typeof ChemCalcPrintLetterhead !== 'undefined') {
       function selectedOptionText(select) {
         if (!select || select.selectedIndex < 0) return '';
@@ -1065,6 +1076,8 @@ document.addEventListener("DOMContentLoaded", () => {
             ? ('MEKP Catalyst: ' + mekpPercentageEl.textContent + ' • ' + mekpCcsEl.textContent + ' • ' + mekpDropsEl.textContent)
             : '');
 
+      const costNote = (costHintEl && costHintEl.style.display !== 'none') ? costHintEl.textContent : '';
+
       // The estimates note under the on-screen results (#cloth-estimates-note) is read from the page so the printed sheet carries the same words.
       const estimatesNoteEl = document.getElementById('cloth-estimates-note');
       const estimatesNote = estimatesNoteEl ? estimatesNoteEl.textContent.trim() : '';
@@ -1084,7 +1097,7 @@ document.addEventListener("DOMContentLoaded", () => {
           { label: 'Estimated Cost', value: estimatedCostEl.textContent || '—' }
         ],
         advisory: catalystText,
-        disclaimer: 'Reference only — always confirm cure characteristics against your resin manufacturer’s technical data sheet. Recalculate before every batch; temperature and layer schedule both change resin demand.' + (estimatesNote ? ' ' + estimatesNote : '')
+        disclaimer: 'Reference only — always confirm cure characteristics against your resin manufacturer’s technical data sheet. Recalculate before every batch; temperature and layer schedule both change resin demand.' + (costNote ? ' ' + costNote : '') + (estimatesNote ? ' ' + estimatesNote : '')
       });
     }
   }
