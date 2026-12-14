@@ -10,6 +10,7 @@ Log In dialogs, calculator results, Related Products, the QR code on print, the 
 links, and the History list. Not probed, because they are the libraries' own jobs: styling (Bootstrap CSS), the Donate
 dialog (Bootstrap and jQuery), drag-to-reorder (SortableJS) and PDF drawing (jsPDF, html2canvas). Errors thrown inside
 a library because the library it needs is blocked are listed, not failed. CHEMCALC_SITE points it at another tree.
+The browser runs with its extensions off (save_in_place_check.Browser), so only the site's scripts can throw.
 DevTools port 9376.
 """
 import http.server, json, sys, threading, time
@@ -70,8 +71,7 @@ def main():
 
             def spy(read=read, thrown=thrown):
                 m = read()
-                # the one skipped message is the browser's own extension messaging; no script on the site sends extension messages
-                if m.get("method") == "Runtime.exceptionThrown" and "Receiving end does not exist" not in json.dumps(m):
+                if m.get("method") == "Runtime.exceptionThrown":
                     d = m["params"]["exceptionDetails"]; frames = (d.get("stackTrace") or {}).get("callFrames") or [{}]
                     thrown.append(((d.get("url") or frames[0].get("url") or ""), ((d.get("exception") or {}).get("description") or d.get("text") or "").split("\n")[0][:110]))
                 return m
