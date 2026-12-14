@@ -37,7 +37,7 @@
     "url": "https://chemcalc.co/epifanespoly.html",
     "author": { "@type": "Person", "@id": "https://chemcalc.co/#founder", "name": "Leonardo Williams", "url": "https://chemcalc.co/about.html" },
     "publisher": { "@type": "Organization", "@id": "https://chemcalc.co/#organization", "name": "ChemCalc", "url": "https://chemcalc.co/" },
-    "dateModified": "2026-11-30",
+    "dateModified": "2026-12-13",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "All",
     "browserRequirements": "Requires JavaScript. Tested on modern browsers.",
@@ -52,7 +52,7 @@
     "mainEntity": {
       "@type": "HowTo",
       "name": "How to Use the Epifanes Polyurethane Calculator",
-      "description": "Choose your Epifanes Poly-urethane product and application method, then calculate the correct 2:1 mix — specified by weight, given as the volume equivalent.",
+      "description": "Choose your Epifanes Poly-urethane product and application method, then calculate the correct 2:1 mix — specified by weight, mixed by volume or on a scale.",
       "step": [
         {
           "@type": "HowToStep",
@@ -62,8 +62,8 @@
         },
         {
           "@type": "HowToStep",
-          "name": "Enter Total Volume Needed",
-          "text": "Input the total final volume of mixed product you require, and choose its units (e.g., mL, oz, L, qt, gal).",
+          "name": "Enter the Total Amount Needed",
+          "text": "Input the total amount of mixed product you require, and choose a volume unit (mL, fl oz, L, qt, gal) or a weight unit (g, kg, oz wt, lb).",
           "url": "https://chemcalc.co/epifanespoly.html#totalVolumeCard"
         },
         {
@@ -177,7 +177,7 @@
 <script src="/meta-pixel.js"></script>
 
 <!-- Supabase -->
-<script src="/vendor/supabase-js@2.118.0/supabase.js"></script>
+<script src="/vendor/supabase-js/supabase.js"></script>
 <script src="/supabase-client.js"></script>
 <script src="/global-auth.js"></script>
 <!-- #EndLibraryItem -->
@@ -306,7 +306,7 @@
 <div class="mp-hero mp-hero--overlap d-print-none">
   <h1 class="mp-hero-title">Epifanes Polyurethane Paint &amp; Varnish Calculator</h1>
   <p class="mp-hero-tagline">Poly-urethane Clear Gloss &middot; Clear Satin &middot; Colour &middot; PU Speedcoat Clear Gloss &middot; Clear Satin &middot; Colour</p>
-  <p class="mp-hero-copy">Pick your product and application method, set your total mixed volume, and get exact base and hardener amounts plus thinning guidance &mdash; every product in this line mixes 2:1, specified by weight and given here as the volume equivalent.</p>
+  <p class="mp-hero-copy">Pick your product and application method, set your total mixed volume or weight, and get exact base and hardener amounts plus thinning guidance &mdash; every product in this line mixes 2:1, specified by weight and given here as the volume equivalent.</p>
   <div class="mp-hero-actions">
     <button type="button" class="mp-btn mp-btn--ghost" data-compare-open="epifanes" aria-haspopup="dialog">How we compare</button>
   </div>
@@ -381,15 +381,15 @@
           <div class="mp-field-head">
             <span class="mp-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M7 3v7l-4.3 7.6A1 1 0 0 0 3.6 19h16.8a1 1 0 0 0 .9-1.4L17 10V3"/><path d="M6.5 14h11"/></svg></span>
             <div>
-              <h2 class="mp-field-title">Total Volume</h2>
-              <p class="mp-field-hint">How much mixed product you need, and in what units.</p>
+              <h2 class="mp-field-title">Total Amount</h2>
+              <p class="mp-field-hint">How much mixed product you need, by volume or by weight.</p>
             </div>
           </div>
           <!-- Input mode: a two-button toggle (same markup as the Application
                Method toggle above). The hidden select keeps the value
                ("volume" or "area"), the same way epifanesMethod does. -->
           <div class="mp-unit-toggle mp-unit-toggle--compact" role="group" aria-label="Input mode">
-            <button type="button" class="mp-unit-btn" data-input-mode="volume" aria-pressed="true">Total volume</button>
+            <button type="button" class="mp-unit-btn" data-input-mode="volume" aria-pressed="true">Total amount</button>
             <button type="button" class="mp-unit-btn" data-input-mode="area" aria-pressed="false">Area to cover</button>
           </div>
           <select autocomplete="off" id="epifanesInputMode" hidden><option value="volume" selected>Total volume</option><option value="area">Area to cover</option></select>
@@ -409,13 +409,21 @@
             </div>
           </div>
           <div class="mt-3">
-            <label for="volumeUnit" class="mp-input-label">Volume Units</label>
+            <label for="volumeUnit" class="mp-input-label">Units</label>
             <select autocomplete="off" class="mp-select" id="volumeUnit">
-              <option value="ccs" selected>Milliliters (mL/cc)</option>
-              <option value="ounces">Fluid Ounces (US fl oz)</option>
-              <option value="liters">Liters (L)</option>
-              <option value="quarts">Quarts (US qt)</option>
-              <option value="gallons">Gallons (US gal)</option>
+              <optgroup label="Volume">
+                <option value="ccs" selected>Milliliters (mL/cc)</option>
+                <option value="ounces">Fluid Ounces (US fl oz)</option>
+                <option value="liters">Liters (L)</option>
+                <option value="quarts">Quarts (US qt)</option>
+                <option value="gallons">Gallons (US gal)</option>
+              </optgroup>
+              <optgroup label="Weight">
+                <option value="grams">Grams (g)</option>
+                <option value="kilograms">Kilograms (kg)</option>
+                <option value="ozwt">Ounces by weight (oz wt)</option>
+                <option value="pounds">Pounds (lb)</option>
+              </optgroup>
             </select>
           </div>
           <!-- Waste allowance: the user's own allowance, not an Epifanes figure.
@@ -458,6 +466,14 @@
             </div>
           </div>
 
+          <!-- Volume units only: the same A and B as weights, from the data-sheet densities. Text is set by epifanesScript.js. -->
+          <div class="mp-result-compare" id="epifanesScaleBox" style="display:none;">
+            <div class="mp-compare-box mp-compare-box-wide">
+              <span class="mp-compare-value-sub" id="epifanesScaleNote"></span>
+            </div>
+          </div>
+          <p class="mp-note" id="epifanesKitNote">Mixing a whole kit? Pour all of B into A &mdash; the cans are pre-weighed (e.g. 500 g A + 250 g B).</p>
+
           <!-- Area mode only: which coverage, coats and waste produced the total. -->
           <div id="epifanesCoverageNote" class="mp-note" style="display:none;"></div>
 
@@ -473,6 +489,8 @@
           <p id="epifanesEmailHardener" class="sr-only">Component B (hardener): &mdash;</p>
           <p id="epifanesEmailThinner" class="sr-only">Thinning: &mdash;</p>
           <p id="epifanesEmailCoverage" class="sr-only" style="display:none;"></p>
+          <p id="epifanesEmailScale" class="sr-only" style="display:none;"></p>
+          <p id="epifanesEmailKit" class="sr-only">Mixing a whole kit? Pour all of B into A &mdash; the cans are pre-weighed (e.g. 500 g A + 250 g B).</p>
 
           <div id="epifanesEmailCapture" class="mp-email-capture"></div>
 
@@ -500,19 +518,19 @@
     <ol>
       <li><strong>Select your product</strong> &mdash; Choose from the six Epifanes Poly-urethane products, standard or PU Speedcoat.</li>
       <li><strong>Choose an application method</strong> &mdash; Brush/Roll or Spray. PU Speedcoat products are spray-only, so Brush/Roll is disabled for those.</li>
-      <li><strong>Choose how to enter the amount</strong> &mdash; type the total mixed volume you need, or switch to Area to cover and the calculator works out the volume from Epifanes' printed coverage and coats or film thickness for your product.</li>
+      <li><strong>Choose how to enter the amount</strong> &mdash; type the total amount you need, or switch to Area to cover and the calculator works out the volume from Epifanes' printed coverage and coats or film thickness for your product.</li>
       <li><strong>Set a waste allowance</strong> &mdash; the printed coverage is theoretical, so the slider adds a percentage for real-world loss. It starts at 0%, so the first number you see is the data sheet's theoretical coverage with no allowance added.</li>
-      <li><strong>Enter total volume needed</strong> &mdash; Input how much mixed product you need, and select mL, oz, L, qt, or gal.</li>
+      <li><strong>Enter the total amount needed</strong> &mdash; Input how much mixed product you need, and select a volume unit (mL, fl oz, L, qt, gal) or a weight unit (g, kg, oz wt, lb).</li>
       <li><strong>Read the result</strong> &mdash; The calculator shows exact base and hardener amounts, with thinning guidance. Results update automatically.</li>
     </ol>
     <h3>Key facts</h3>
     <ul>
-      <li><strong>Mix ratio:</strong> Epifanes specifies 2 parts base : 1 part hardener by weight; this calculator gives you the volume equivalent.</li>
+      <li><strong>Mix ratio:</strong> Epifanes specifies 2 parts base : 1 part hardener by weight; this calculator splits a weight directly, or converts a volume and shows the scale weights.</li>
       <li><strong>Pot life:</strong> Approximately 3 hours at 68&deg;F &mdash; mix only what you can use.</li>
       <li><strong>Thinning:</strong> Standard line 0&ndash;15% brush/roll or 15&ndash;20% spray; PU Speedcoat 15&ndash;20% spray only. See the product's TDS for the exact thinner to use.</li>
       <li><strong>Recoat window:</strong> 24&ndash;48 hours between coats at 68&deg;F.</li>
     </ul>
-    <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-11-30">November 30, 2026</time>.</p>
+    <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-12-13">December 13, 2026</time>.</p>
   </section>
 
   <!-- Tips & Safety / Other Calculators -->
@@ -660,13 +678,13 @@
       <ol class="help-modal-steps">
         <li><strong>Select your product</strong> &mdash; Choose from the six Epifanes Poly-urethane products, standard or PU Speedcoat.</li>
         <li><strong>Choose an application method</strong> &mdash; Brush/Roll or Spray. PU Speedcoat products are spray-only, so Brush/Roll is disabled for those.</li>
-        <li><strong>Choose how to enter the amount</strong> &mdash; type the total mixed volume you need, or switch to Area to cover and the calculator works out the volume from Epifanes' printed coverage and coats or film thickness for your product.</li>
+        <li><strong>Choose how to enter the amount</strong> &mdash; type the total amount you need, or switch to Area to cover and the calculator works out the volume from Epifanes' printed coverage and coats or film thickness for your product.</li>
         <li><strong>Set a waste allowance</strong> &mdash; the printed coverage is theoretical, so the slider adds a percentage for real-world loss. It starts at 0%, so the first number you see is the data sheet's theoretical coverage with no allowance added.</li>
-        <li><strong>Enter total volume needed</strong> &mdash; Input how much mixed product you need, and select mL, oz, L, qt, or gal.</li>
+        <li><strong>Enter the total amount needed</strong> &mdash; Input how much mixed product you need, and select a volume unit (mL, fl oz, L, qt, gal) or a weight unit (g, kg, oz wt, lb).</li>
         <li><strong>Read the result</strong> &mdash; The calculator shows exact base and hardener amounts, with thinning guidance. Results update automatically.</li>
       </ol>
       <ul class="help-modal-bullets">
-        <li><strong>Mix ratio:</strong> Epifanes specifies 2 parts base : 1 part hardener by weight; this calculator gives you the volume equivalent.</li>
+        <li><strong>Mix ratio:</strong> Epifanes specifies 2 parts base : 1 part hardener by weight; this calculator splits a weight directly, or converts a volume and shows the scale weights.</li>
         <li><strong>Pot life:</strong> Approximately 3 hours at 68&deg;F &mdash; mix only what you can use.</li>
         <li><strong>Thinning:</strong> Standard line 0&ndash;15% brush/roll or 15&ndash;20% spray; PU Speedcoat 15&ndash;20% spray only. See the product's TDS for the exact thinner to use.</li>
         <li><strong>Recoat window:</strong> 24&ndash;48 hours between coats at 68&deg;F.</li>
@@ -683,13 +701,13 @@
       <ol class="help-modal-steps">
         <li><strong>Select your product</strong> &mdash; Choose from the six Epifanes Poly-urethane products, standard or PU Speedcoat.</li>
         <li><strong>Choose an application method</strong> &mdash; Brush/Roll or Spray. PU Speedcoat products are spray-only, so Brush/Roll is disabled for those.</li>
-        <li><strong>Choose how to enter the amount</strong> &mdash; type the total mixed volume you need, or switch to Area to cover and the calculator works out the volume from Epifanes' printed coverage and coats or film thickness for your product.</li>
+        <li><strong>Choose how to enter the amount</strong> &mdash; type the total amount you need, or switch to Area to cover and the calculator works out the volume from Epifanes' printed coverage and coats or film thickness for your product.</li>
         <li><strong>Set a waste allowance</strong> &mdash; the printed coverage is theoretical, so the slider adds a percentage for real-world loss. It starts at 0%, so the first number you see is the data sheet's theoretical coverage with no allowance added.</li>
-        <li><strong>Enter total volume needed</strong> &mdash; Input how much mixed product you need, and select mL, oz, L, qt, or gal.</li>
+        <li><strong>Enter the total amount needed</strong> &mdash; Input how much mixed product you need, and select a volume unit (mL, fl oz, L, qt, gal) or a weight unit (g, kg, oz wt, lb).</li>
         <li><strong>Read the result</strong> &mdash; The calculator shows exact base and hardener amounts, with thinning guidance. Results update automatically.</li>
       </ol>
       <ul class="help-modal-bullets">
-        <li><strong>Mix ratio:</strong> Epifanes specifies 2 parts base : 1 part hardener by weight; this calculator gives you the volume equivalent.</li>
+        <li><strong>Mix ratio:</strong> Epifanes specifies 2 parts base : 1 part hardener by weight; this calculator splits a weight directly, or converts a volume and shows the scale weights.</li>
         <li><strong>Pot life:</strong> Approximately 3 hours at 68&deg;F &mdash; mix only what you can use.</li>
         <li><strong>Thinning:</strong> Standard line 0&ndash;15% brush/roll or 15&ndash;20% spray; PU Speedcoat 15&ndash;20% spray only. See the product's TDS for the exact thinner to use.</li>
         <li><strong>Recoat window:</strong> 24&ndash;48 hours between coats at 68&deg;F.</li>
@@ -703,7 +721,7 @@
     <div class="help-modal-section" id="helpContentPro">
       <h3 class="modal-title">Epifanes Calculator &mdash; Pro Quick Reference</h3>
       <ul class="help-modal-bullets">
-        <li><strong>Mix ratio:</strong> Epifanes specifies 2 parts base : 1 part hardener by weight; this calculator gives the volume equivalent. Do not deviate from the ratio.</li>
+        <li><strong>Mix ratio:</strong> Epifanes specifies 2 parts base : 1 part hardener by weight; this calculator splits a weight directly, or converts a volume and shows the scale weights. Do not deviate from the ratio.</li>
         <li><strong>Pot life:</strong> ~3 hours at 68&deg;F. Shorter in heat, longer in cold.</li>
         <li><strong>Spray:</strong> Standard line 15&ndash;20% with Epifanes Poly-urethane Spray Thinner (Speedcoat recommended instead); PU Speedcoat 15&ndash;20% with Epifanes PU Speedcoat Spraythinner.</li>
         <li><strong>Brush/roll:</strong> 0&ndash;15% depending on coat and substrate, with Epifanes Poly-urethane Brush Thinner or Epifanes PU Slow Reducer. See the TDS.</li>
@@ -804,12 +822,13 @@
   <script src="affiliate_links.js"></script>
   <!-- Custom JS -->
   <script src="calc-tracker.js"></script>
+  <script src="unit-conversions.js"></script>
   <script src="email-results.js"></script>
   <script src="print-letterhead.js"></script>
   <script src="epifanesScript.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function() {
-      injectEmailCaptureUI('epifanesEmailCapture', 'Epifanes Polyurethane Mix', ['epifanesEmailArea', 'epifanesEmailWaste', 'epifanesEmailTotal', 'epifanesEmailBase', 'epifanesEmailHardener', 'epifanesEmailThinner', 'epifanesEmailCoverage']);
+      injectEmailCaptureUI('epifanesEmailCapture', 'Epifanes Polyurethane Mix', ['epifanesEmailArea', 'epifanesEmailWaste', 'epifanesEmailTotal', 'epifanesEmailBase', 'epifanesEmailHardener', 'epifanesEmailThinner', 'epifanesEmailCoverage', 'epifanesEmailScale', 'epifanesEmailKit']);
     });
   </script>
   <script src="main.js"></script>

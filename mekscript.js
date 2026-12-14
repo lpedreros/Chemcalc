@@ -108,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let tempC = NaN;
     if (!isNaN(temp)) {
-        tempC = (selectedTempUnit === "fahrenheit") ? (temp - 32) * 5 / 9 : temp;
+        tempC = (selectedTempUnit === "fahrenheit") ? window.CC_CONVERT.fToC(temp) : temp;
     }
 
     let mekpPercentage = 0;
@@ -214,9 +214,10 @@ document.addEventListener("DOMContentLoaded", () => {
               { label: 'Recommended (by temp)', value: recommendedPct },
               { label: 'Percentage used', value: mekpPercentage.toFixed(2) + '%' }
             ],
-            advisory: (!isNaN(tempC) && tempC < 15.6)
+            // the drops note from the screen, then the cold warning
+            advisory: [(document.getElementById('mekpDropsNote') || {}).textContent, (!isNaN(tempC) && tempC < 15.6)
               ? 'Warning: Temperature is below 60°F (15.6°C). Curing may be significantly slowed or inhibited. Consider warming the workspace or materials.'
-              : '',
+              : ''].filter(Boolean).join(' '),
             disclaimer: 'Reference only — always confirm cure characteristics against your resin manufacturer’s technical data sheet. Recalculate before every batch; temperature and catalyst percentage both change gel time.'
           });
         }

@@ -68,26 +68,169 @@ document.addEventListener("DOMContentLoaded", function() {
   var outCLabel = document.getElementById("resultConverterLabel");
   var outR = document.getElementById("resultReducer");
   var outRLabel = document.getElementById("resultReducerLabel");
-  // Awlgrip Topcoat roll/brush: the maker names no single reducer, it gives blends by temperature
-  // (Awlgrip Topcoat VOC Compliant data sheet, Ref 10299). Shown on screen, emailed and printed.
-  var TOPCOAT_BRUSH_NOTE = "Brushing reducer blends (Awlgrip data sheet): 59–73°F (15–23°C): 3 parts T0002 or T0001 with 7 parts T0163. 73–86°F (23–30°C): 3 parts T0003 with 7 parts T0167, or 2.5 parts T0005 with 7.5 parts T0163. Above 86°F (30°C): 2.5 parts T0005 with 7.5 parts T0168. Below 59°F (15°C) the sheet gives no blend.";
+  // ── Temperature guidance ───────────────────────────────────────
+  // Labels and advice only: nothing in this block changes an amount. One set of tables drives the screen, the email and
+  // the print. f and c are the maker's own figures for each unit, inclusive; "above" means warmer than the one figure.
+  var SPRAY_REDUCERS = [
+    // Awlgrip Reducers product data sheet, Rev 4, Nov 2011 (the current Awlgrip Europe page says only "cooler temperatures")
+    { code: "T0002", name: "T0002 Fast", f: [55, 70], c: [13, 21], source: "Awlgrip reducer sheet, 2011" },
+    // awlgrip.com North America reducer page
+    { code: "T0001", name: "T0001 Fast", f: [60, 75], c: [16, 24] },
+    // awlgrip.com North America reducer page
+    { code: "T0003", name: "T0003 Standard", f: [70, 90], c: [21, 32] },
+    // awlgrip.com North America reducer page
+    { code: "T0005", name: "T0005 Hot weather", f: [90, 105], c: [32, 41] }
+  ];
+  // Awlcraft SE data sheet: T0001, T0003 and T0005 only (it lists no T0002).
+  var SE_REDUCERS = ["T0001", "T0003", "T0005"];
+  // Awlgrip Topcoat roll/brush: VOC-compliant reducer blends, Awlgrip Topcoat VOC Compliant US data sheet, Ref 10299
+  var BRUSH_BLENDS = [
+    { code: "T0002/T0001+T0163", name: "3 parts T0002 (or T0001) with 7 parts T0163", label: "T0002 or T0001 with T0163, 3:7", f: [59, 73], c: [15, 23] },
+    { code: "T0003+T0167", name: "3 parts T0003 with 7 parts T0167", label: "T0003 with T0167, 3:7", f: [73, 86], c: [23, 30] },
+    { code: "T0005+T0163", name: "2.5 parts T0005 with 7.5 parts T0163", label: "T0005 with T0163, 2.5:7.5", f: [73, 86], c: [23, 30] },
+    { code: "T0005+T0168", name: "2.5 parts T0005 with 7.5 parts T0168", label: "T0005 with T0168, 2.5:7.5", above: true, f: [86], c: [30] }
+  ];
+  // Awlgrip HDT Clear activators: HDT Clear TDS Ref 10555 and HDT Tips 9624FLY
+  var HDT_ACTIVATORS = [
+    { code: "OA0020", name: "OA0020 Fast", f: [59, 73], c: [15, 23] },
+    { code: "OA0015", name: "OA0015 Medium", f: [68, 86], c: [20, 30] },
+    { code: "OA0010+OA0020", name: "OA0010 and OA0020 mixed 50/50 by volume", label: "OA0010 + OA0020, 50/50", f: [68, 86], c: [20, 30] },
+    { code: "OA0010", name: "OA0010 Slow", above: true, f: [86], c: [30] }
+  ];
+  // Application limits (ambient) from each product's data sheet
+  var APPLICATION_LIMITS = {
+    awlgrip: { f: [55, 105], c: [13, 41] },
+    awlcraft2000: { f: [55, 105], c: [13, 41] },
+    "545primer": { f: [55, 105], c: [13, 41] },
+    awlcraftse: { f: [50, 105], c: [10, 41], recommended: { f: [70, 90], c: [21, 32] } },
+    awlgriphdtclear: { f: [41, 86], c: [5, 30], what: " air and surface", product: { f: [59, 95], c: [15, 35] } }
+  };
+  // 545 Epoxy Primer TDS Ref 10147: T0006 spray, T0031 brush/roller, no temperature given; below this the sheet allows M3066 by brush.
+  var PRIMER_COLD = { f: 77, c: 25 };
+
+  var tempInput = document.getElementById("awlgripTemp");
+  var tempUnitLabel = document.getElementById("awlgripTempUnit");
+  var choiceRow = document.getElementById("reducerChoiceRow");
+  var choiceLabel = document.getElementById("reducerChoiceLabel");
+  var choiceSelect = document.getElementById("reducerChoice");
+  var choiceNoteEl = document.getElementById("reducerChoiceNote");
+  var rangeNoteEl = document.getElementById("resultRangeNote");
+  var primerNoteEl = document.getElementById("resultPrimerNote");
   var outRNote = document.getElementById("resultReducerNote");
-  var outRNoteBox = document.getElementById("resultReducerNoteBox");
   var emailRNote = document.getElementById("awlgripEmailReducerNote");
-  function showReducerNote(text) {
-    if (outRNote) outRNote.textContent = text;
-    if (outRNoteBox) outRNoteBox.style.display = text ? "" : "none";
-    if (emailRNote) { emailRNote.textContent = text; emailRNote.style.display = text ? "block" : "none"; }
+  var tempTyped = { value: 77, system: "imperial" };   // what was typed, and in which system: switching back restores it exactly
+  var userPick = null;    // the reducer the user chose for this product and method; null follows the suggestion
+  var pickFor = "";
+
+  function tempUnit(system) { return system === "metric" ? "°C" : "°F"; }
+  function figures(row, system) { return row[system === "metric" ? "c" : "f"]; }
+  function span(row, system) {
+    var r = figures(row, system);
+    return row.above ? "above " + r[0] + tempUnit(system) : r[0] + "–" + r[1] + tempUnit(system);
   }
-  // Adds the note to the printed sheet, as its own line under the coverage line.
-  function printReducerNote(text) {
-    var advisory = document.querySelector("#printLetterhead .print-lh-advisory");
-    if (!text || !advisory) return;
-    var line = document.createElement("p");
-    line.className = "print-lh-advisory";
-    line.textContent = text;
-    advisory.parentNode.insertBefore(line, advisory.nextSibling);
+  function fits(row, t, system) {
+    var r = figures(row, system);
+    return row.above ? t > r[0] : t >= r[0] && t <= r[1];
   }
+  function withSource(row, system) { return span(row, system) + (row.source ? ", " + row.source : ""); }
+  function readTemp() { var t = parseFloat(tempInput.value); return isNaN(t) ? null : t; }
+  function showTempForSystem() {
+    var system = sys.value, v = tempTyped.value;
+    if (v !== null && tempTyped.system !== system) v = Math.round(system === "metric" ? window.CC_CONVERT.fToC(v) : window.CC_CONVERT.cToF(v));
+    tempInput.value = v === null ? "" : String(v);
+    tempUnitLabel.textContent = tempUnit(system);
+  }
+
+  // Everything the temperature says about this product and method: texts for the panel, the list to offer and the choice.
+  function guidance(paintType, methodType) {
+    var system = sys.value, t = readTemp(), shown = t === null ? "" : t + tempUnit(system);
+    var g = { temp: t, rows: [], chosen: null, noun: paintType === "awlgriphdtclear" ? "Activator" : "Reducer", suggestion: "", outside: "", range: "", primer: "" };
+    var key = paintType + "|" + methodType;
+    if (key !== pickFor) { pickFor = key; userPick = null; }
+
+    if (paintType === "545primer") {
+      g.suggestion = "545 data sheet reducer for " + (methodType === "spray" ? "spray: T0006" : "brush/roller: T0031") + " (no temperature range given).";
+      if (methodType === "roll" && t !== null && t < PRIMER_COLD[system === "metric" ? "c" : "f"]) {
+        g.primer = "Below " + PRIMER_COLD.f + "°F (" + PRIMER_COLD.c + "°C) the 545 data sheet says you may use Cold Cure Accelerator (M3066) to maintain dry and cure times (brush application).";
+      }
+    } else {
+      var brush = paintType === "awlgrip" && methodType === "roll";
+      var rows = paintType === "awlgriphdtclear" ? HDT_ACTIVATORS : brush ? BRUSH_BLENDS
+        : paintType === "awlcraftse" ? SPRAY_REDUCERS.filter(function (r) { return SE_REDUCERS.indexOf(r.code) !== -1; }) : SPRAY_REDUCERS;
+      var matches = t === null ? [] : rows.filter(function (r) { return fits(r, t, system); });
+      g.rows = brush ? matches : rows;   // brush: only the blend(s) for this temperature are offered
+      var picked = g.rows.filter(function (r) { return r.code === userPick; })[0];
+      if (userPick && !picked) userPick = null;
+      g.chosen = picked || matches[0] || null;
+
+      if (t === null) {
+        g.suggestion = "Enter a temperature to see the maker’s suggestion.";
+      } else if (!matches.length) {
+        g.suggestion = brush && t < figures(BRUSH_BLENDS[0], system)[0]
+          ? "The Awlgrip data sheet gives no brushing blend below 59°F (15°C)."
+          : "No maker " + g.noun.toLowerCase() + " range covers " + shown + ".";
+      } else {
+        var list = matches.length === 1
+          ? matches[0].name + " (maker range " + withSource(matches[0], system) + ")"
+          : matches.map(function (r) { return r.name + " (" + withSource(r, system) + ")"; }).join(" or ");
+        g.suggestion = "Suggested for " + shown + ": " + list + "." + (brush ? " VOC-compliant blend" + (matches.length > 1 ? "s" : "") + " from the Awlgrip data sheet." : "");
+      }
+      if (picked && t !== null && !fits(picked, t, system)) {
+        g.outside = "Your choice: " + picked.name + " (maker range " + withSource(picked, system) + "). Outside the suggested range for " + shown + ".";
+      }
+    }
+
+    var limit = APPLICATION_LIMITS[paintType];
+    if (limit && t !== null) {
+      var r = figures(limit, system), where = t < r[0] ? "Below" : t > r[1] ? "Above" : "", u = tempUnit(system);
+      var pair = function (o) { var f = figures(o, system); return f[0] + "–" + f[1] + u; };
+      if (where) {
+        g.range = where + " the maker’s application range for this product (" + pair(limit) + (limit.what || "") +
+          (limit.recommended ? "; recommended " + pair(limit.recommended) : "") + (limit.product ? "; product " + pair(limit.product) : "") + ").";
+      }
+    }
+    return g;
+  }
+
+  // The panel: the suggestion, the list (its choice) and the notices. Shown whether or not an amount has been entered.
+  function showGuidance(g) {
+    var system = sys.value;
+    outRNote.textContent = g.suggestion;
+    choiceNoteEl.textContent = g.outside;
+    rangeNoteEl.textContent = g.range;
+    primerNoteEl.textContent = g.primer;
+    choiceRow.style.display = g.rows.length ? "" : "none";
+    choiceLabel.textContent = g.noun + " you’ll use";
+    var options = (g.chosen ? [] : [["", "Choose " + (g.noun === "Activator" ? "an activator" : "a reducer")]])
+      .concat(g.rows.map(function (r) { return [r.code, r.name + " (" + withSource(r, system) + ")"]; }));
+    var signature = JSON.stringify(options);
+    if (signature !== choiceSelect.getAttribute("data-options")) {
+      choiceSelect.setAttribute("data-options", signature);
+      choiceSelect.innerHTML = "";
+      options.forEach(function (o) { choiceSelect.add(new Option(o[1], o[0])); });
+    }
+    choiceSelect.value = g.chosen ? g.chosen.code : "";
+  }
+  // The same advice as lines of text, for the email copy and the printed sheet (the reducer label already names the choice).
+  function guidanceLines(g) { return [g.suggestion, g.outside, g.range, g.primer].filter(Boolean); }
+  function showEmailGuidance(lines) {
+    if (!emailRNote) return;
+    emailRNote.textContent = lines.join(" ");
+    emailRNote.style.display = lines.length ? "block" : "none";
+  }
+  // Adds the advice to the printed sheet, one line each under the coverage line.
+  function printGuidance(lines) {
+    var after = document.querySelector("#printLetterhead .print-lh-advisory");
+    if (!after) return;
+    lines.forEach(function (text) {
+      var line = document.createElement("p");
+      line.className = "print-lh-advisory";
+      line.textContent = text;
+      after.parentNode.insertBefore(line, after.nextSibling);
+      after = line;
+    });
+  }
+  function temperatureRecap(g) { return { label: "Temperature", value: g.temp === null ? "—" : g.temp + tempUnit(sys.value) }; }
   var outA = document.getElementById("resultAccelerator");
   var outALabel = document.getElementById("resultAcceleratorLabel");
   var outAccelBox = document.getElementById("resultAcceleratorBox");
@@ -380,6 +523,8 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     syncWasteToSelection(paintType, methodType);
+    var advice = guidance(paintType, methodType);
+    showGuidance(advice);
     var wastePct = 0;   // set in the area branch below; stays 0 for a typed-in paint volume
 
     // Show/hide Awlcraft 2000/3000 reducer slider
@@ -439,7 +584,7 @@ document.addEventListener("DOMContentLoaded", function() {
     toggleResRow(isArea); 
 
     if (inVal <= 0) {
-      reset();
+      reset(null, advice);
       if(resultsCard) resultsCard.style.display = "block"; 
       return;
     }
@@ -449,13 +594,13 @@ document.addEventListener("DOMContentLoaded", function() {
     if (isArea) {
       var coverageInfo = (cov[paintType] || {})[methodType];
       if (!coverageInfo) {
-        reset("—");
+        reset("—", advice);
         return;
       }
       var areaFt2 = inUnit === "squareFootage" ? inVal : convert(inVal, "squareMeters", "squareFootage");
 
       if (areaFt2 === null) {
-        reset("Err");
+        reset("Err", advice);
         return;
       }
 
@@ -474,7 +619,7 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     if (baseCC === null || baseCC <= 0) {
-      reset("Err");
+      reset("Err", advice);
       return;
     }
 
@@ -566,6 +711,10 @@ document.addEventListener("DOMContentLoaded", function() {
       convLabel = "Curing Solution (OC0010)";
       redLabel = "Activator";
     }
+    if (advice.chosen) {
+      var code = advice.chosen.label || advice.chosen.code;
+      redLabel = paintType === "awlcraft2000" ? "Reducer (" + code + ", " + ((document.getElementById("reducerPercent") || {}).value || 25) + "%)" : advice.noun + " (" + code + ")";
+    }
 
     // Label/value split (visual rebuild only -- see build report): these
     // used to write one combined sentence ("Paint Base: 12.34 oz") into
@@ -588,8 +737,7 @@ document.addEventListener("DOMContentLoaded", function() {
     emailP.textContent = baseLabel + ": " + pText;
     emailC.textContent = convLabel + ": " + cText;
     emailR.textContent = redLabel + ": " + rText;
-    var reducerNote = (paintType === "awlgrip" && methodType === "roll") ? TOPCOAT_BRUSH_NOTE : "";
-    showReducerNote(reducerNote);
+    showEmailGuidance(guidanceLines(advice));
 
     // Show accelerator only for Awlcraft 2000/3000 and Awlgrip Topcoat, always in mL for easier
     // measurement. Accelerator name follows the same dynamic-label style
@@ -652,7 +800,10 @@ document.addEventListener("DOMContentLoaded", function() {
           ? { value: inVal, unit: inputValueUnit, base: areaFt2, baseUnit: CC.FT2 }
           : { value: inVal, unit: inputValueUnit, base: baseCC, baseUnit: CC.CCS },
         unitSystem:  sysType,
-        acceleratorType: acceleratorType.value
+        acceleratorType: acceleratorType.value,
+        // Guidance inputs (no amount depends on them). 545 has no choice: its data sheet names one reducer per method.
+        temperature: advice.temp === null ? null : { value: advice.temp, unit: sysType === "metric" ? CC.C : CC.F },
+        reducerCode: advice.chosen ? advice.chosen.code : paintType === "545primer" ? (methodType === "spray" ? "T0006" : "T0031") : null
       };
       // Only an area-based calculation has a waste allowance.
       if (isArea) _ccInputs.wastePct = { value: wastePct, unit: CC.PCT };
@@ -697,7 +848,8 @@ document.addEventListener("DOMContentLoaded", function() {
           { label: 'Product Line', value: (paint.options[paint.selectedIndex] ? paint.options[paint.selectedIndex].text : '') || '—' },
           { label: 'Application Method', value: (method.options[method.selectedIndex] ? method.options[method.selectedIndex].text : '') || '—' },
           { label: 'Coating Amount', value: printAmountText },
-          { label: 'Mix basis', value: basisText || '—' }
+          { label: 'Mix basis', value: basisText || '—' },
+          temperatureRecap(advice)
         ],
         primary: { label: outPLabel.textContent, value: outP.textContent, unit: null, sub: null },
         compare: [
@@ -708,11 +860,11 @@ document.addEventListener("DOMContentLoaded", function() {
         advisory: outCov.textContent,
         disclaimer: 'Reference only — always confirm mix ratios against the product’s technical data sheet. Recalculate before every batch; application method and product line both change the reducer ratio.'
       });
-      printReducerNote(reducerNote);
+      printGuidance(guidanceLines(advice));
     }
   }
 
-  function reset(msg) {
+  function reset(msg, advice) {
     if (!msg) msg = "—";
     outPLabel.textContent = "Paint Base";
     outP.textContent = msg;
@@ -723,7 +875,7 @@ document.addEventListener("DOMContentLoaded", function() {
     emailP.textContent = "Paint Base: " + msg;
     emailC.textContent = "Converter / Catalyst: " + msg;
     emailR.textContent = "Reducer: " + msg;
-    showReducerNote("");
+    showEmailGuidance([]);
     outBasis.textContent = "";
     outBasis.style.display = "none";
     emailB.textContent = "Mix basis: —";
@@ -744,7 +896,8 @@ document.addEventListener("DOMContentLoaded", function() {
           { label: 'Product Line', value: (paint.options[paint.selectedIndex] ? paint.options[paint.selectedIndex].text : '') || '—' },
           { label: 'Application Method', value: (method.options[method.selectedIndex] ? method.options[method.selectedIndex].text : '') || '—' },
           { label: 'Coating Amount', value: '—' },
-          { label: 'Mix basis', value: '—' }
+          { label: 'Mix basis', value: '—' },
+          temperatureRecap(advice)
         ],
         primary: { label: 'Paint Base', value: msg, unit: null, sub: null },
         compare: [
@@ -754,11 +907,21 @@ document.addEventListener("DOMContentLoaded", function() {
         advisory: '',
         disclaimer: 'Reference only — always confirm mix ratios against the product’s technical data sheet. Recalculate before every batch; application method and product line both change the reducer ratio.'
       });
+      printGuidance(guidanceLines(advice));
     }
   }
 
   sys.addEventListener("change", function() {
     populateLists();
+    showTempForSystem();
+    calc();
+  });
+  tempInput.addEventListener("input", function () {
+    tempTyped = { value: readTemp(), system: sys.value };
+    calc();
+  });
+  choiceSelect.addEventListener("change", function () {
+    userPick = choiceSelect.value || null;
     calc();
   });
   
@@ -831,6 +994,7 @@ document.addEventListener("DOMContentLoaded", function() {
   }
 
   populateLists();
+  showTempForSystem();
   toggleInputMethod(); 
   calc();
 });

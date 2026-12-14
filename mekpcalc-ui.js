@@ -74,10 +74,10 @@
   // code with clothcalc.js, so this is a small parallel copy, not an
   // import.
   function celsiusToFahrenheit(celsius) {
-    return (celsius * 9 / 5) + 32;
+    return window.CC_CONVERT.cToF(celsius);
   }
   function fahrenheitToCelsius(fahrenheit) {
-    return (fahrenheit - 32) * 5 / 9;
+    return window.CC_CONVERT.fToC(fahrenheit);
   }
 
   // ---------- 1. Temperature-unit toggle ----------

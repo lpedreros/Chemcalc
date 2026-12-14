@@ -128,7 +128,9 @@
   // ── doLogout ─────────────────────────────────────────────────────────────
   if (typeof window.doLogout !== 'function') {
     window.doLogout = async function () {
-      await _sb.auth.signOut();
+      // Same rule as doLogout in auth.js: if the server does not confirm, still sign this device out.
+      var out = await _sb.auth.signOut();
+      if (out && out.error) await _sb.auth.signOut({ scope: 'local' });
       _cachedUser = null;
       _cachedProfile = null;
       // Close the account modal if open

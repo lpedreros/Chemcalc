@@ -181,7 +181,7 @@
 <script src="/meta-pixel.js"></script>
 
 <!-- Supabase -->
-<script src="/vendor/supabase-js@2.118.0/supabase.js"></script>
+<script src="/vendor/supabase-js/supabase.js"></script>
 <script src="/supabase-client.js"></script>
 <script src="/global-auth.js"></script>
 <!-- #EndLibraryItem -->
@@ -789,6 +789,7 @@
 <!-- Load affiliate links data first -->
 <script src="affiliate_links.js"></script>
 <script src="calc-tracker.js"></script>
+<script src="unit-conversions.js"></script>
 <script src="email-results.js"></script>
 <script src="mekp-curve.js"></script>
 <script src="print-letterhead.js"></script>
@@ -841,7 +842,7 @@
 
   document.addEventListener("DOMContentLoaded", function() {
     // Inject email capture into the results card
-    injectEmailCaptureUI('mekpEmailCapture', 'MEKP Catalyst', ['mekpRecommended', 'mekpPercentage', 'mekpCcs', 'mekpDrops', 'tempAdvice'], 'mekpEmailRecap');
+    injectEmailCaptureUI('mekpEmailCapture', 'MEKP Catalyst', ['mekpRecommended', 'mekpPercentage', 'mekpCcs', 'mekpDrops', 'mekpDropsNote', 'tempAdvice'], 'mekpEmailRecap');
   });
 </script>
 <script src="main.js"></script>

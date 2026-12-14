@@ -154,7 +154,7 @@
 <script src="/meta-pixel.js"></script>
 
 <!-- Supabase -->
-<script src="/vendor/supabase-js@2.118.0/supabase.js"></script>
+<script src="/vendor/supabase-js/supabase.js"></script>
 <script src="/supabase-client.js"></script>
 <script src="/global-auth.js"></script>
 <!-- #EndLibraryItem -->
@@ -532,9 +532,12 @@
                  copy the label back. Visually hidden but still
                  announced to assistive tech in full-sentence form. -->
             <p id="clothEmailVolume" class="sr-only">Total resin needed: &mdash;</p>
+            <p id="clothEmailRatio" class="sr-only">Average Cloth to Resin Ratio: &mdash;</p>
             <p id="clothEmailWeight" class="sr-only">Resin Weight: &mdash;</p>
             <p id="clothEmailHardener" class="sr-only" style="display:none;">Resin : Hardener: &mdash;</p>
+            <p id="clothEmailWorkingTime" class="sr-only">Working Time: &mdash;</p>
             <p id="clothEmailCost" class="sr-only">Estimated Cost: &mdash;</p>
+            <p id="clothEmailMekp" class="sr-only" style="display:none;">MEKP Catalyst: &mdash;</p>
 
             <div id="clothEmailCapture" class="mp-email-capture cloth-email-capture"></div>
           </div>
@@ -793,6 +796,7 @@
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
     <!-- Custom JS -->
     <script src="calc-tracker.js"></script>
+    <script src="unit-conversions.js"></script>
     <script src="email-results.js"></script>
     <script src="mekp-curve.js"></script>
     <script src="print-letterhead.js"></script>
@@ -840,7 +844,7 @@
         }
 
         document.addEventListener("DOMContentLoaded", function() {
-            injectEmailCaptureUI('clothEmailCapture', 'Fiberglass Cloth Saturation', ['clothEmailVolume', 'clothEmailWeight', 'clothEmailHardener', 'clothEmailCost'], 'clothcalcEmailRecap');
+            injectEmailCaptureUI('clothEmailCapture', 'Fiberglass Cloth Saturation', ['clothEmailVolume', 'clothEmailRatio', 'clothEmailWeight', 'clothEmailHardener', 'clothEmailWorkingTime', 'clothEmailCost', 'cost-hint', 'clothEmailMekp', 'cloth-estimates-note'], 'clothcalcEmailRecap');
         });
     </script>
     <script src="affiliate_links.js"></script>

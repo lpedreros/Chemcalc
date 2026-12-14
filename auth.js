@@ -184,7 +184,9 @@ async function doSignup() {
 
 /* ── Logout ──────────────────────────────────────────────── */
 async function doLogout() {
-  await _sb.auth.signOut();
+  // supabase-js 2.119.0 and later keeps the session when the server does not confirm a sign-out. Log Out must still sign this device out.
+  const { error } = await _sb.auth.signOut();
+  if (error) await _sb.auth.signOut({ scope: 'local' });
 }
 
 /* ── Save estimate to Supabase ───────────────────────────── */

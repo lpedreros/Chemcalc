@@ -1,7 +1,7 @@
 /* ============================================================
    trello.js — ChemCalc Estimator Trello Integration
    Handles: OAuth token flow, board/list picker (all Trello calls go through the `trello` Edge Function),
-            Trello card creation (with a link back to the saved estimate),
+            Trello card creation (with a link back to the saved estimate), updating the card an estimate is already on,
             and the client-ready estimate PDF that addToTrello() attaches to the new card (the page's own print layout,
             drawn with html2canvas and cut into Letter pages with jsPDF)
    ============================================================ */
@@ -172,6 +172,7 @@ async function _trelloCall(body) {
     try { detail = await res.error.context.json(); } catch (e) { /* no JSON body: a network or gateway failure */ }
     var err = new Error((detail && detail.error) || res.error.message || 'request failed');
     err.code = detail && detail.code;
+    err.status = res.error.context && res.error.context.status;
     if (err.code === 'not_connected') { // the server says there is no connection (e.g. disconnected in another tab)
       _trelloConnected = false;
       _trelloShowConnectedUI(false);
@@ -375,7 +376,8 @@ async function trelloSaveBoardList() {
    Order (Stage 3): guard on, the choice popup (Itemized and Internal only), save the estimate, collect the data, make the PDF
    on the server, THEN create the card, THEN attach. The PDF is made before the card exists, so a failed render never leaves a
    card behind without the user's say. A second card is never created: if the PDF cannot be made the user is asked, and if the
-   attach fails after the card exists the user is told and nothing is retried. */
+   attach fails after the card exists the user is told and nothing is retried.
+   An estimate that is already on a card asks first: update that card (see _trelloUpdateCard), create a new one, or cancel. */
 var _trelloAddBusy = false;   // the in-flight guard: set at the first press, cleared in a finally on every way out
 var _trelloAddBtnText = null;
 
@@ -499,6 +501,32 @@ async function _addToTrelloRun() {
 
   var desc = descLines.join('\n');
 
+  // 3a. Is this estimate already on a card? The user decides what happens before anything is rendered.
+  var existing = null, cardNotice = '';
+  var linkedId = await _trelloLinkedCard(estimateUUID);
+  if (linkedId === null && !confirm('Could not check whether this estimate is already on a Trello card. Create a new card?')) { setStatus(''); return; }
+  if (linkedId) {
+    setStatus('Checking the Trello card…');
+    var state = null;
+    try {
+      state = await _trelloCall({ action: 'cardState', idCard: linkedId });
+    } catch (e) {
+      if (!_trelloUpdatesOff(e)) {
+        setStatus('');
+        alert('Could not check the Trello card this estimate is on (' + e.message + '). Nothing was changed on Trello. The estimate is saved.');
+        return;
+      }
+      console.warn('Trello card updates are not switched on yet:', e.message);
+      cardNotice = ' Card updates are not switched on yet; a new card was created.';
+    }
+    if (state && state.found === false) cardNotice = ' The earlier card was not found on Trello, so this is a new card.';
+    if (state && state.found) {
+      var choice = await _trelloAskUpdate(state.card);
+      if (!choice) { setStatus(''); return; }   // Cancel: the estimate stays saved, Trello is untouched
+      if (choice === 'update') existing = state;
+    }
+  }
+
   // 3b. A logo saved before the copy existed is copied now, once per address per page load (kept in memory only: a failure is not retried
   //     until the page is reloaded). The answer is ignored: a failure changes nothing, the logo-omitted sentence still applies.
   //     logoImportCopy redraws the page header, so the live #printLogoImg holds the copy's address before the snapshot clones the page.
@@ -532,7 +560,16 @@ async function _addToTrelloRun() {
   }
   if (pdfFailure) {
     setStatus('');
+    if (existing) {   // without a new PDF the earlier one stays the current one: change nothing
+      alert('The PDF could not be made (' + pdfFailure + '), so the Trello card was not changed. The estimate is saved.');
+      return;
+    }
     if (!confirm('The PDF could not be made (' + pdfFailure + '). Create the Trello card without it?')) return;   // No: nothing is created, the estimate stays saved
+  }
+
+  if (existing) {
+    await _trelloUpdateCard(existing, { data: data, view: view, cardName: cardName, desc: desc, pdfBase64: pdfBase64, logoNote: logoNote, estimateId: estimateUUID, setStatus: setStatus });
+    return;
   }
 
   // 5. Create Trello card
@@ -577,16 +614,185 @@ async function _addToTrelloRun() {
     var cardWhere = 'Card added to Trello: "' + _trelloListName + '" on "' + _trelloBoardName + '"';
     var logoSentence = (pdfBase64 && logoNote) ? ' Your logo could not be included in the PDF (' + logoNote + ').' : '';
     if (!pdfBase64) {
-      alert(cardWhere + ', without a PDF.');
+      alert(cardWhere + ', without a PDF.' + cardNotice);
     } else if (attachError) {
-      alert(cardWhere + ', but the estimate PDF could not be attached (' + attachError + '). Print the estimate to PDF and attach it on the card by hand.' + logoSentence);
+      alert(cardWhere + ', but the estimate PDF could not be attached (' + attachError + '). Print the estimate to PDF and attach it on the card by hand.' + logoSentence + cardNotice);
     } else {
-      alert(cardWhere + ', with the estimate PDF attached.' + logoSentence);
+      alert(cardWhere + ', with the estimate PDF attached.' + logoSentence + cardNotice);
     }
   } catch (e) {
     setStatus('');
     alert('Failed to create Trello card: ' + e.message);
   }
+}
+
+/* -- Updating the card an estimate is already on: pure helpers -----------------------------------------------------
+   Which PDFs on the card are earlier copies of this estimate and what they are renamed to, what changed since the card
+   was last written (read from its description, the format built in _addToTrelloRun), and the note left on the card.
+   Tested in node: tools/verify/trello_card_update.test.mjs. */
+
+/* attachments: [{id, name, date}] from cardState. ownNames: the file names this estimate would be sent under; they catch
+   a long title whose estimate number was cut off the file name. */
+function _cardVersionPlan(attachments, estimateNumber, ownNames) {
+  var number = String(estimateNumber || '').trim();
+  var numberRe = number ? new RegExp('(^|[^A-Za-z0-9])' + number.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])') : null;
+  var versionRe = / V(\d+)\.pdf$/i, highest = 0, plain = [];
+  (attachments || []).forEach(function (a) {
+    var name = String((a && a.name) || '');
+    if (!/\.pdf$/i.test(name)) return;
+    var v = versionRe.exec(name);
+    var unversioned = v ? name.replace(versionRe, '.pdf') : name;
+    if (!((numberRe && numberRe.test(unversioned)) || (ownNames || []).indexOf(unversioned) !== -1)) return;
+    if (v) highest = Math.max(highest, parseInt(v[1], 10));
+    else plain.push(a);
+  });
+  plain.sort(function (x, y) { return String(x.date || '').localeCompare(String(y.date || '')); });   // oldest gets the lower number
+  var renames = plain.map(function (a, i) {
+    return { id: a.id, from: a.name, to: String(a.name).replace(/\.pdf$/i, ' V' + (highest + 1 + i) + '.pdf') };
+  });
+  return { renames: renames, version: highest + renames.length + 1 };   // version: the number of the copy about to be uploaded
+}
+
+function _cardDescParse(desc) {
+  var lines = String(desc || '').replace(/\r/g, '').split('\n').map(function (l) { return l.replace(/\s+$/, ''); });
+  var fields = {}, start = -1;
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i] === '**Scope of Work:**') { start = i + 1; break; }
+    var f = /^\*\*([^*]+):\*\*(.*)$/.exec(lines[i]);
+    if (f) fields[f[1]] = f[2].trim();
+  }
+  var body = start === -1 ? [] : lines.slice(start), tasks = [], m;
+  while (body.length && (body[body.length - 1] === '' || /^\[View Estimate on ChemCalc\]/.test(body[body.length - 1]))) body.pop();
+  while (body.length && (m = /^- (.*) \((-?\d+(?:\.\d+)?) hrs\)$/.exec(body[body.length - 1]))) { tasks.unshift({ name: m[1], hours: m[2] }); body.pop(); }
+  return { known: start !== -1 && Object.prototype.hasOwnProperty.call(fields, 'Total'), fields: fields, scope: body.join('\n').trim(), tasks: tasks };
+}
+
+/* One line per difference between the card's description as it was and as it is about to be. */
+function _cardChanges(oldDesc, newDesc) {
+  var a = _cardDescParse(oldDesc), b = _cardDescParse(newDesc), out = [];
+  if (!a.known) return ['The card’s earlier description could not be read, so the changes are not listed.'];
+  function field(key, label) {
+    var x = a.fields[key] || '', y = b.fields[key] || '';
+    if (x !== y) out.push(label + ': ' + (x || '(blank)') + ' → ' + (y || '(blank)'));
+  }
+  field('Total', 'Total');
+  // tasks are matched by name; two with the same name are matched in the order listed
+  var before = a.tasks.slice();
+  b.tasks.forEach(function (t) {
+    for (var i = 0; i < before.length; i++) {
+      if (before[i].name === t.name) {
+        if (before[i].hours !== t.hours) out.push('Task hours: ' + t.name + ' ' + before[i].hours + ' → ' + t.hours);
+        before.splice(i, 1);
+        return;
+      }
+    }
+    out.push('Task added: ' + t.name + ' (' + t.hours + ' hrs)');
+  });
+  before.forEach(function (t) { out.push('Task removed: ' + t.name + ' (' + t.hours + ' hrs)'); });
+  if (a.scope !== b.scope) out.push('Scope of work changed');
+  [['Estimate', 'Estimate number'], ['Client', 'Client'], ['Contact', 'Contact'], ['Phone', 'Phone'], ['Email', 'Email'], ['Vessel', 'Vessel'],
+    ['Boat Name', 'Boat name'], ['Boat #', 'Boat #'], ['HIN', 'HIN'], ['Date', 'Estimate date'], ['Valid Until', 'Valid until']]
+    .forEach(function (p) { field(p[0], p[1]); });
+  return out;
+}
+
+function _cardComment(dateText, version, fileName, previousNames, changes) {
+  var head = 'Estimate updated ' + dateText + ' (version ' + version + '). Use for final billing: ' + fileName +
+    '. Previous version(s): ' + (previousNames.length ? previousNames.join('; ') : 'none') + '. Changes since the last version:';
+  var lines = changes.length ? changes.map(function (c) { return '- ' + c; }) : ['No changes found in the totals, tasks or details; the PDF was resent.'];
+  return [head].concat(lines).join('\n').slice(0, 16384);
+}
+
+/* The Edge Function that is deployed does not know the card actions yet (it answers 400 "Unknown action."). */
+function _trelloUpdatesOff(err) {
+  return !!err && err.status === 400 && /unknown action|cardState|versionAttachment|updateCard|\bcomment action/i.test(String(err.message || ''));
+}
+
+/* -- Updating the card: the calls ---------------------------------- */
+
+/* The id of the card this saved estimate is on: '' when it is on none, null when that could not be read. */
+async function _trelloLinkedCard(estimateId) {
+  if (!estimateId || typeof _sb === 'undefined' || !_sb) return '';
+  try {
+    var res = await _sb.from('estimates').select('trello_card_id').eq('id', estimateId);
+    if (res && res.error) { console.warn('Could not read the Trello card id:', res.error); return null; }
+    var row = res && res.data && (Array.isArray(res.data) ? res.data[0] : res.data);
+    return (row && row.trello_card_id) || '';
+  } catch (e) {
+    console.warn('Could not read the Trello card id:', e);
+    return null;
+  }
+}
+
+/* The same popup as the version question. Resolves 'update', 'new' or null (Cancel). */
+function _trelloAskUpdate(card) {
+  return _trelloAsk({
+    title: 'This estimate is already on Trello',
+    sub: 'This estimate is already on Trello: ' + card.name,
+    choices: [
+      { value: 'update', label: card.closed ? 'Update the archived card (it stays archived)' : 'Update that card with a new version' },
+      { value: 'new', label: 'Create a new card' }
+    ]
+  });
+}
+
+/* Rename the earlier PDF(s), upload the new one, rewrite the card, leave a note. It never creates a card. Stops at the first
+   step that would leave the card wrong; a failure after the upload is only reported. */
+async function _trelloUpdateCard(state, o) {
+  var card = state.card, fileName = estimateFileName(o.data, _pdfFileLabel(o.view));
+  var own = ['', 'Itemized', 'Internal'].map(function (s) { return estimateFileName(o.data, s); });
+  var plan = _cardVersionPlan(state.attachments, o.data.estimateNumber, own);
+  var renamed = [], extra = [];
+  var renamedSentence = function () { return renamed.length ? ' The earlier PDF is now named ' + renamed.join('; ') + '.' : ''; };
+
+  for (var i = 0; i < plan.renames.length; i++) {
+    var r = plan.renames[i];
+    o.setStatus('Renaming the earlier PDF…');
+    try {
+      var out = await _trelloCall({ action: 'versionAttachment', idCard: card.id, idAttachment: r.id, newName: r.to });
+      renamed.push(r.to);
+      if (out.originalRemoved === false) extra.push('A copy is named ' + r.to + ', but the original "' + r.from + '" could not be removed.');
+    } catch (e) {
+      o.setStatus('');
+      alert('The Trello card was not updated: renaming the earlier PDF "' + r.from + '" failed (' + e.message + '). Nothing new was uploaded.' + renamedSentence());
+      return;
+    }
+  }
+
+  o.setStatus('Attaching estimate PDF…');
+  try {
+    await _trelloCall({ action: 'attach', idCard: card.id, filename: fileName, pdfBase64: o.pdfBase64 });
+  } catch (e) {
+    o.setStatus('');
+    alert('The new estimate PDF could not be attached to "' + card.name + '" (' + e.message + ').' + renamedSentence() +
+      ' Print the estimate to PDF and attach it on the card by hand.');
+    return;
+  }
+
+  o.setStatus('Updating the Trello card…');
+  try {
+    await _trelloCall({ action: 'updateCard', idCard: card.id, name: o.cardName, desc: o.desc });
+  } catch (e) {
+    extra.push('The card’s name and description could not be updated (' + e.message + ').');
+  }
+  try {
+    var today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    await _trelloCall({ action: 'comment', idCard: card.id, text: _cardComment(today, plan.version, fileName, renamed, _cardChanges(card.desc, o.desc)) });
+  } catch (e) {
+    extra.push('The note listing the changes could not be added (' + e.message + ').');
+  }
+  try {
+    var synced = await _sb.from('estimates').update({ trello_synced_at: new Date().toISOString() }).eq('id', o.estimateId);
+    if (synced && synced.error) console.warn('Failed to save the Trello sync time:', synced.error);
+  } catch (e) {
+    console.warn('Failed to save the Trello sync time:', e);
+  }
+
+  o.setStatus('');
+  alert('Trello card updated: "' + o.cardName + '", with the new estimate PDF attached.' + renamedSentence() +
+    (extra.length ? ' ' + extra.join(' ') : ' A comment on the card lists the changes.') +
+    (card.closed ? ' The card is still archived.' : '') +
+    (o.logoNote ? ' Your logo could not be included in the PDF (' + o.logoNote + ').' : ''));
 }
 
 /* ============================================================================================================================
@@ -1350,11 +1556,22 @@ function _pdfFileLabel(view) { return view === 'itemized' ? 'Itemized' : view ==
 
 /* Shows the popup and resolves with the chosen view, or null for Cancel, the X, a click on the overlay or the Escape key. */
 function _pdfAskView(current) {
-  var choices = _pdfChoices(current), modal = document.getElementById('trelloPdfChoiceModal');
+  var choices = _pdfChoices(current);
   if (!choices) return Promise.resolve(current);
+  return _trelloAsk({
+    warning: current === 'internal' ? _PDF_INTERNAL_WARNING : '',
+    choices: choices.map(function (c) { return { value: c.view, label: c.label }; })
+  });
+}
+
+/* The popup itself. ask: { title?, sub?, warning?, choices: [{value, label}] }; without a title the popup keeps its own wording. */
+function _trelloAsk(ask) {
+  var modal = document.getElementById('trelloPdfChoiceModal');
   if (!modal) return Promise.resolve(null);   // no popup markup: a choice cannot be made, so cancel (never attach a copy without the warning)
   return new Promise(function (resolve) {
     var list = document.getElementById('trelloPdfChoiceButtons'), warn = document.getElementById('trelloPdfChoiceWarning');
+    var title = document.getElementById('trelloPdfChoiceTitle'), sub = modal.querySelector('.modal-sub');
+    var own = { title: title ? title.textContent : '', sub: sub ? sub.textContent : '' };
     var done = false;
     function finish(value) {
       if (done) return;
@@ -1362,19 +1579,23 @@ function _pdfAskView(current) {
       document.removeEventListener('keydown', onKey, true);
       modal.removeEventListener('click', onOverlay);
       modal.style.display = 'none';
+      if (title) title.textContent = own.title;
+      if (sub) sub.textContent = own.sub;
       resolve(value);
     }
     function onKey(ev) { if (ev.key === 'Escape') { ev.stopPropagation(); finish(null); } }
     function onOverlay(ev) { if (ev.target === modal) finish(null); }
-    if (warn) { warn.textContent = current === 'internal' ? _PDF_INTERNAL_WARNING : ''; warn.style.display = current === 'internal' ? '' : 'none'; }
+    if (title && ask.title) title.textContent = ask.title;
+    if (sub && ask.sub) sub.textContent = ask.sub;
+    if (warn) { warn.textContent = ask.warning || ''; warn.style.display = ask.warning ? '' : 'none'; }
     list.textContent = '';
-    choices.forEach(function (c, n) {
+    ask.choices.forEach(function (c, n) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = (n === 0 ? 'btn-modal-primary' : 'btn-modal-secondary') + ' trello-pdf-choice-btn';
-      b.setAttribute('data-view', c.view);
+      b.setAttribute('data-view', c.value);
       b.textContent = c.label;
-      b.addEventListener('click', function () { finish(c.view); });
+      b.addEventListener('click', function () { finish(c.value); });
       list.appendChild(b);
     });
     var cancel = document.createElement('button');
