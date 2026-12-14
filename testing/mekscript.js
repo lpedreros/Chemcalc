@@ -108,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let tempC = NaN;
     if (!isNaN(temp)) {
-        tempC = (selectedTempUnit === "fahrenheit") ? (temp - 32) * 5 / 9 : temp;
+        tempC = (selectedTempUnit === "fahrenheit") ? window.CC_CONVERT.fToC(temp) : temp;
     }
 
     let mekpPercentage = 0;

@@ -912,6 +912,10 @@ main.mp-calc-app{
 .awlgrip-accel-table td:first-child{color:var(--chrome-ink-600);font-weight:600;}
 .awlgrip-accel-table tbody tr:last-child th,
 .awlgrip-accel-table tbody tr:last-child td{border-bottom:none;}
+/* Temperature guidance inside the result panel: the suggestion, the list of reducers and the notices. */
+#reducerChoiceRow{margin:.5rem 0 .1rem;}
+#resultReducerNote,#reducerChoiceNote,#resultRangeNote,#resultPrimerNote{color:#fff;}
+#reducerChoiceNote:empty,#resultRangeNote:empty,#resultPrimerNote:empty{display:none;}
 .awlgrip-accel-footnote{font-size:.72rem;color:var(--chrome-ink-500);font-style:italic;}
 
 /* Right-side clearance from the fixed bottom-right floating-action cluster

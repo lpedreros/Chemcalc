@@ -25,7 +25,7 @@ CALCS = ("awlgrip", "alexseal", "clothcalc", "epifanespoly", "mekpcalc")
 PAGES = sorted(p.stem for p in SITE.glob("*.html") if '<meta' in p.read_text(encoding="utf-8", errors="replace")[:600])
 WIDTHS = (1280, 375)
 # Text the batch since 3943fdc added or changed outside the result panels: found by a phrase it contains.
-BATCH_TEXT = {"awlgrip": ["Picking a reducer:", "Roll/brush 2:1 base", "Last reviewed"], "clothcalc": []}
+BATCH_TEXT = {"awlgrip": ["Picking a reducer:", "Roll/brush 2:1 base", "Last reviewed", "Temperature (", "It sets the reducer suggestion"], "clothcalc": []}
 
 MEASURE = r"""((rootSel, phrases, outside) => {
   const rgba = s => { const a = (s.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number); if (a.length < 4) a.push(1); return a; };
@@ -83,6 +83,16 @@ CONTROLS = r"""(() => { const vis = e => e.getClientRects().length && !e.disable
   main.slice(1).forEach(s => [...s.options].forEach(o => steps.push(() => { set(s, o.value); fill(); })));
   press();
   ['temperature', 'ambientTemp'].forEach(id => { const t = document.getElementById(id); if (t) ['40', '55', '75', '95', '110', '68'].forEach(v => steps.push(() => set(t, v))); });
+  // Awlgrip: the temperature advice has notes that show only for some choices; put each on screen once
+  const heat = document.getElementById('awlgripTemp');
+  if (heat) {
+    const choose = (id, v) => set(document.getElementById(id), v), method = m => { const b = document.querySelector('.mp-unit-btn[data-appmethod="' + m + '"]'); if (b && !b.disabled) b.click(); };
+    steps.push(() => { const u = document.querySelector('.mp-unit-btn[data-system="imperial"]'); if (u) u.click(); choose('paintType', 'awlgrip'); method('spray'); set(heat, '95'); choose('reducerChoice', 'T0001'); fill(); });
+    steps.push(() => set(heat, '110'));
+    steps.push(() => { choose('paintType', '545primer'); method('roll'); set(heat, '40'); fill(); });
+    steps.push(() => { choose('paintType', 'awlgriphdtclear'); set(heat, '95'); fill(); });
+    steps.push(() => { method('spray'); set(heat, '77'); });
+  }
   const cost = document.querySelector('#resin-cost, #resinCost, input[id*="ost"][type=number]'); if (cost) steps.push(() => set(cost, '80'));
   document.querySelectorAll('.mp-fields input[type=checkbox]:not([hidden]), input#usingDuratec').forEach(c => [1, 2].forEach(() => steps.push(() => { c.click(); fill(); })));
   const custom = document.getElementById('customPercentageSlider'); if (custom) ['1.0', '3.0', '2.0'].forEach(v => steps.push(() => set(custom, v)));
@@ -132,6 +142,8 @@ def main():
                                 if i:
                                     br.ev("window.__steps[%d]()" % (i - 1)); time.sleep(0.04)
                                 keep(seen, page, width, state, br.ev(panel))
+                            if page == "awlgrip":
+                                keep(seen, page, width, state, br.ev(MEASURE + "('#awlgripTemp', [], false)"))
                             if BATCH_TEXT.get(page):
                                 # the How to Use card, the byline, the Help dialog and the Pro quick reference carry this batch's words
                                 br.ev("(() => { const h = document.getElementById('helpModal'); if (h) { h.style.display = 'flex'; h.querySelectorAll('.help-modal-section').forEach(s => s.style.display = 'block'); } return 1; })()")

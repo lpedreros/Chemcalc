@@ -3,7 +3,7 @@
     python tools/verify/batch_1213_check.py                all sections
     python tools/verify/batch_1213_check.py --only R1,BACK  some of them
 
-R1     Awlgrip Topcoat roll/brush shows the maker's reducer blends: screen, email (captured, never sent, within the
+R1     Awlgrip Topcoat roll/brush shows the maker's reducer blend for the temperature: screen, email (captured, never sent, within the
        server's size limit), print (one page); spray and 545 are unchanged.
 R2     The cloth calculator takes its starting units from the page: a page that opens in Celsius is read as Celsius.
 BACK   After Back, every calculator comes up fresh, so the unit buttons and the math agree.
@@ -20,10 +20,10 @@ from common import REPO, SITE
 
 sip.PORT = 9377
 CALCS = ("mekpcalc", "awlgrip", "alexseal", "epifanespoly", "clothcalc")
-NOTE = ("Brushing reducer blends (Awlgrip data sheet): 59–73°F (15–23°C): 3 parts T0002 or T0001 with 7 parts T0163. "
-        "73–86°F (23–30°C): 3 parts T0003 with 7 parts T0167, or 2.5 parts T0005 with 7.5 parts T0163. "
-        "Above 86°F (30°C): 2.5 parts T0005 with 7.5 parts T0168. Below 59°F (15°C) the sheet gives no blend.")
-BLEND_LABEL = "Reducer (brushing blend by temperature)"
+# The advice for the default 77°F on Awlgrip Topcoat roll/brush (2026-12-14: it replaced the fixed four-band note).
+NOTE = ("Suggested for 77°F: 3 parts T0003 with 7 parts T0167 (73–86°F) or 2.5 parts T0005 with 7.5 parts T0163 (73–86°F). "
+        "VOC-compliant blends from the Awlgrip data sheet.")
+BLEND_LABEL = "Reducer (T0003 with T0167, 3:7)"
 
 
 class CelsiusSite(sip.Site):
@@ -59,11 +59,11 @@ def r1(br, p, base):
     b.check("R1 Topcoat roll/brush: the blend label and the exact note on screen", r["label"] == BLEND_LABEL and r["note"] == NOTE, (r["label"], r["note"]))
     b.check("R1 ...and in the email copy", r["email"] == "%s: %s" % (BLEND_LABEL, r["red"]) and r["emailNote"] == NOTE, (r["email"], r["emailNote"]))
     b.check("R1 ...and on the print sheet", BLEND_LABEL in (r["print"] or "") and NOTE in (r["print"] or ""), (r["print"] or "")[-200:])
-    b.check("R1 Topcoat spray and 545 roll keep their own reducer labels, with no note anywhere",
-            s["label"] == "Reducer (T0001/T0002/T0003/T0005)" and x["label"] == "Reducer (T0031)" and all(v["note"] is None and v["emailNote"] is None and "Brushing reducer blends" not in (v["print"] or "") for v in (s, x)),
+    b.check("R1 Topcoat spray and 545 roll keep their own reducer labels, with no blend anywhere",
+            s["label"] == "Reducer (T0003)" and x["label"] == "Reducer (T0031)" and all("with 7 parts" not in (v["note"] or "") + (v["emailNote"] or "") + (v["print"] or "") for v in (s, x)),
             (s["label"], x["label"]))
     drive("awlgrip", "roll"); p.setv("inputValue", ""); time.sleep(0.3); e = p.ev(AWL)
-    b.check("R1 clearing the amount removes the note", e["note"] is None and e["emailNote"] is None, e)
+    b.check("R1 clearing the amount takes the advice out of the email copy (it stays on screen)", e["note"] == NOTE and e["emailNote"] is None, e)
     drive("awlgrip", "roll")
     p.ev("""(() => { window.getAuthState = () => ({ user: { email: 'person@example.test' } }); window.markEmailCaptured = async () => {};
       Object.defineProperty(_sb, 'functions', { configurable: true, get: () => ({ invoke: async (n, o) => { window.__sent = o.body; return { data: {}, error: null }; } }) });

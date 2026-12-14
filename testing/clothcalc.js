@@ -302,11 +302,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function celsiusToFahrenheit(celsius) {
-    return (celsius * 9/5) + 32;
+    return window.CC_CONVERT.cToF(celsius);
   }
 
   function fahrenheitToCelsius(fahrenheit) {
-    return (fahrenheit - 32) * 5/9;
+    return window.CC_CONVERT.fToC(fahrenheit);
   }
 
   function updateInputOptions() {
