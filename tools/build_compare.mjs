@@ -83,10 +83,15 @@ for (const [attr, sel] of [['data-cmp-count', '[data-cmp-count]'], ['data-cmp-to
   page = page.replace(re, (m, a, b) => `${a}${escText(stat[sel].textContent)}${b}`);
 }
 
+// Line endings are not content: a Windows checkout has CRLF where this script writes LF. Everything else must match.
+const lf = (s) => s.replace(/\r\n/g, '\n');
+const stale = lf(page) !== lf(original);
+const output = original.includes('\r\n') ? lf(page).replace(/\n/g, '\r\n') : page;
+
 if (process.argv.includes('--check')) {
-  if (page !== original) { console.error('testing/compare.html is out of date: run node tools/build_compare.mjs'); process.exit(1); }
+  if (stale) { console.error('testing/compare.html is out of date: run node tools/build_compare.mjs'); process.exit(1); }
   console.log('testing/compare.html is up to date with compare.js');
 } else {
-  if (page !== original) writeFileSync(HTML, page);
-  console.log(page !== original ? 'wrote testing/compare.html' : 'testing/compare.html already up to date');
+  if (stale) writeFileSync(HTML, output);
+  console.log(stale ? 'wrote testing/compare.html' : 'testing/compare.html already up to date');
 }
