@@ -27,8 +27,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       # Writes any drifted .lbi/HEAD-COMMON content into the pages that embed
@@ -63,7 +63,7 @@ jobs:
       # github.sha, the commit that triggered the run, frozen before gate's
       # auto-commit above. That would deploy pre-sync content. Checking out
       # the branch tip instead picks up gate's commit if it made one.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
       - name: FTP sync
@@ -83,6 +83,8 @@ jobs:
           local-dir: ./testing/
           server-dir: ./
           dangerous-clean-slate: false
+          # A name with no "/" matches at any depth, so LICENSE alone also held back the licence files that ship with the
+          # vendor libraries. The "!" line takes those back out; only the one at the top of testing/ stays off the server.
           exclude: |
             **/.git*
             **/.git*/**
@@ -98,6 +100,7 @@ jobs:
             requirements.txt
             LICENSE
             CNAME
+            !vendor/**/LICENSE
 
   production:
     name: Deploy to chemcalc.co — MANUAL ONLY
