@@ -268,6 +268,8 @@ TRELLO_SETUP = """(() => {
   w.saveCurrentEstimate = async () => ({ data: { id: '00000000-0000-4000-8000-000000000001' } });
   w.collectEstimateData = () => JSON.parse(JSON.stringify(t.data));
   w.logoCopyNeeded = undefined; w._pdfAskView = async () => 'summary';
+  // the fake data's amounts as the page would show them: tasks at $100 an hour, materials the rest of the total
+  w._cardMoney = () => { const p = t.data.tasks.map(k => k.rows.reduce((s, r) => s + r.hours, 0) * 100); return { taskPrices: p, materials: t.data.grandTotal - p.reduce((s, x) => s + x, 0), rate: 100 }; };
   w._snapBuild = async () => ({ html: '<p></p>', logoNote: '' });
   w._pdfRequest = async () => { if (t.fail.pdf) throw Object.assign(new Error('x'), { reason: 'the PDF service is busy' }); return { pdfBase64: 'JVBERi0xLjQK' }; };
   _sb.from = () => { const q = { op: 'select', payload: null }; const api = { select() { return api; }, eq() { return api; }, update(p) { q.op = 'update'; q.payload = p; return api; },
@@ -320,9 +322,11 @@ def k4(br, p, base):
     b.check("K4 the old PDF is V1 and the new one has the plain name", [a["name"] for a in p.ev("__t.attachments")] == [v1, name], p.ev("__t.attachments"))
     text = p.ev("__t.calls.find(c => c.action === 'comment').text")
     today = p.ev("new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })")
-    want = ("Estimate updated %s (version 2). Use for final billing: %s. Previous version(s): %s. Changes since the last version:\n"
-            "- Total: $1,000.00 → $1,250.00\n- Task hours: Keel 4.0 → 6.0\n- Task added: Paint (2.0 hrs)") % (today, name, v1)
-    b.check("K4 the comment lists exactly what changed, read from the card as it was", text == want, text)
+    want = ("Use for final billing: %s. Previous version(s): %s. Changes since the last version:\n"
+            "- Total: $1,000.00 → $1,250.00\n- Materials: $600.00 → $450.00\n- Task hours: Keel 4.0 → 6.0\n- Task price: Keel $400.00 → $600.00\n- Task added: Paint (2.0 hrs)") % (name, v1)
+    first, _, rest = text.partition("\n")
+    b.check("K4 the comment lists exactly what changed, read from the card as it was",
+            re.fullmatch(r"Estimate updated %s at \d{1,2}:\d\d (AM|PM) \(version 2\)\." % re.escape(today), first) is not None and rest == want, text)
     b.check("K4 only the sync time is written back; the card id is kept", p.ev("__t.saved") == ["trello_synced_at"], p.ev("__t.saved"))
     b.check("K4 the popup's own wording returns afterwards", p.ev("document.getElementById('trelloPdfChoiceTitle').textContent") == "Which version goes on the Trello card?", "")
     _, _, _, _ = press(UPDATE)

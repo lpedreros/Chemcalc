@@ -309,6 +309,7 @@ function trelloWorld(opts = {}) {
   ctx._trelloCall = async (b) => { w.events.push(b.action === 'card' ? 'card' : 'attach'); return { card: { id: 'c1' } }; };
   const real = ctx._sb.from; ctx._sb.from = (t) => (t === 'estimates' ? { select: () => ({ eq: async () => ({ data: [], error: null }) }), update: () => ({ eq: async () => ({ error: null }) }) } : real(t));
   vm.runInContext(TRELLO_PART, ctx);
+  ctx._cardMoney = () => ({ taskPrices: [], materials: 1, rate: 100 });   // the fake page's amounts: they add up to grandTotal
   return w;
 }
 test('T5 catch-up: a Pro user with an address and no copy makes ONE call between the card text and the snapshot; the snapshot sees the copy', async () => {
