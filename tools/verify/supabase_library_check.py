@@ -86,7 +86,7 @@ def normal(r):
         rows = body if isinstance(body, list) else [body]
         for row in rows:
             if isinstance(row, dict):
-                for k in ("session_id", "created_at", "updated_at", "trello_synced_at"):
+                for k in ("session_id", "p_session_id", "created_at", "updated_at", "trello_synced_at"):
                     row.pop(k, None)
     except (TypeError, ValueError):
         pass
@@ -194,10 +194,12 @@ def scenario_email(base):
 
 
 def scenario_sign_in_out(base):
-    for name, extra in (("the server answers", {}), ("the server cannot be reached", {"logoutUnreachable": True})):
+    # two Log Out handlers: global-account-modal.js on the ordinary pages, auth.js on the estimator
+    for name, page, extra in (("the server answers", "about", {}), ("the server cannot be reached", "about", {"logoutUnreachable": True}),
+                              ("the server answers, on the estimator", "estimate", {}), ("the server cannot be reached, on the estimator", "estimate", {"logoutUnreachable": True})):
         run = Run(base, **extra)
         try:
-            run.go("/about.html")
+            run.go("/%s.html" % page)
             run.ev("(async () => { await doLogout(); return 1; })()", True); time.sleep(0.8)
             rows = run.net("sign out, " + name)
             left = run.ev("localStorage.getItem(%s)" % json.dumps(KEY))
