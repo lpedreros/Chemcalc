@@ -83,3 +83,10 @@ test('logo-import: no bypass or test hook in handler.ts or index.ts (no host rew
   assert.match(index, /await Promise\.all\(\[one\('A'\), one\('AAAA'\)\]\)/, 'both A and AAAA are looked up, and either failing fails the whole lookup');
   assert.match(index, /\n    fetch,\n    resolveHost,\n/, 'the real fetch and the DNS function above, nothing else');
 });
+
+// Function source lives under supabase/functions only. A copy under testing/ or at the repo root is never deployed, only goes stale.
+test('no TypeScript file sits at the repo root or under testing/', () => {
+  const root = process.env.CHEMCALC_REPO || ROOT;
+  const stray = readdirSync(root).filter((n) => n.endsWith('.ts')).concat(walk(join(root, 'testing')).filter((f) => f.endsWith('.ts')).map((f) => relative(root, f).split(sep).join('/')));
+  assert.deepEqual(stray, []);
+});
