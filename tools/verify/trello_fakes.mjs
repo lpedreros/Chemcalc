@@ -22,9 +22,17 @@ export function createWorld() {
     cards: [],                 // cards created: { idList, name, desc }
     attachments: [],           // attach uploads: { idCard, parts: [{name, value | filename,type,size,head}], isFormData, keyInUrl, tokenInUrl, contentTypeHeader }
     revoked: [],               // tokens revoked at Trello
+    onCard: new Map(),         // idCard -> { id, closed, name, desc, idList, attachments: [{ id, name, mimeType, date, bytes }] }
+    comments: [],              // { idCard, text }
+    renameMode: 'works',       // 'works' | 'ignored' (200 but nothing changes) | 'refused' (404)
     fail: {},                  // fault injection: trelloThrow, trelloStatus, restStatus, authThrow, revokeStatus
     log: [],
   };
+  const PDF = () => new TextEncoder().encode('%PDF-1.3\nold estimate\n%%EOF\n');
+  w.onCard.set('cardOLD01', { id: 'cardOLD01', closed: false, name: 'Old card', desc: 'old desc', idList: 'listA001', attachments: [
+    { id: 'attOLD001', name: 'Ada - Robalo - EST-1.pdf', mimeType: 'application/pdf', date: '2026-12-01T10:00:00.000Z', bytes: PDF() },
+    { id: 'attPHOTO1', name: 'photo EST-1.jpg', mimeType: 'image/jpeg', date: '2026-12-02T10:00:00.000Z', bytes: new Uint8Array([255, 216, 255]) },
+  ] });
 
   w.sessions.set('tokA', UID_A);
   w.sessions.set('tokB', UID_B);
@@ -85,6 +93,14 @@ export function createWorld() {
     if (u.hostname === 'api.trello.com') {
       if (w.fail.trelloThrow) throw new TypeError(`error sending request for url (${url})`);
       if (w.fail.trelloStatus) return new Response('upstream said no', { status: w.fail.trelloStatus });
+      const dl = /^\/1\/cards\/([^/]+)\/attachments\/([^/]+)\/download\/(.+)$/.exec(u.pathname);
+      if (dl) {   // the download route authenticates with a header only
+        const ok = [...w.accounts.keys()].some((k) => { const [key, token] = k.split('|'); return headers.authorization === `OAuth oauth_consumer_key="${key}", oauth_token="${token}"`; });
+        if (!ok || u.search) return new Response('unauthorized permission requested', { status: 401 });
+        if (w.fail.downloadStatus) return new Response('no', { status: w.fail.downloadStatus });
+        const a = w.onCard.get(dl[1])?.attachments.find((x) => x.id === dl[2]);
+        return a && decodeURIComponent(dl[3]) === a.name ? new Response(a.bytes, { status: 200, headers: { 'Content-Type': a.mimeType } }) : new Response('not found', { status: 404 });
+      }
       const acct = w.accounts.get(`${u.searchParams.get('key')}|${u.searchParams.get('token')}`);
       if (!acct) return new Response('invalid token', { status: 401 });
       const path = u.pathname.replace(/^\/1/, '');
@@ -97,6 +113,36 @@ export function createWorld() {
         w.cards.push(form);
         return json(200, { id: 'card' + w.cards.length, shortUrl: 'https://trello.com/c/x', ...form });
       }
+      // ---- an existing card
+      m = /^\/cards\/([^/]+)(\/.*)?$/.exec(path);
+      if (m && w.onCard.has(m[1])) {
+        const card = w.onCard.get(m[1]); const rest = m[2] || '';
+        const form = () => Object.fromEntries(new URLSearchParams(init.body));
+        const fail = w.fail[`${method} ${rest.replace(/^(\/attachments)\/[^/]+$/, '$1/{id}') || '/'}`];   // e.g. 'PUT /', 'POST /actions/comments'
+        if (fail) return new Response('upstream said no', { status: fail });
+        if (method === 'GET' && rest === '') { const { attachments, ...c } = card; return json(200, { ...c, secretExtra: 'x' }); }
+        if (method === 'PUT' && rest === '') { Object.assign(card, form()); return json(200, { id: card.id }); }
+        if (method === 'GET' && rest === '/attachments') return json(200, card.attachments.map(({ bytes, ...a }) => ({ ...a, url: 'https://trello.com/x', secretExtra: 'x' })));
+        if (method === 'POST' && rest === '/actions/comments') { w.comments.push({ idCard: card.id, text: form().text }); return json(200, { id: 'comment' + w.comments.length }); }
+        if (method === 'POST' && rest === '/attachments') {
+          const file = init.body.get('file'); const id = 'attNEW' + (card.attachments.length + 1);
+          card.attachments.push({ id, name: init.body.get('name'), mimeType: init.body.get('mimeType'), date: '2026-12-13T10:00:00.000Z', bytes: new Uint8Array(await file.arrayBuffer()) });
+          return json(200, { id });
+        }
+        const one = /^\/attachments\/([^/]+)$/.exec(rest);
+        if (one) {
+          const i = card.attachments.findIndex((a) => a.id === one[1]);
+          if (i < 0) return new Response('not found', { status: 404 });
+          if (method === 'PUT') {
+            if (w.renameMode === 'refused') return new Response('Cannot PUT', { status: 404 });
+            if (w.renameMode === 'works') card.attachments[i].name = form().name;
+            return json(200, {});
+          }
+          if (method === 'DELETE') { card.attachments.splice(i, 1); return json(200, {}); }
+        }
+      }
+      if (/^\/cards\/[^/]+(\/attachments)?$/.test(path) && method === 'GET') return new Response('The requested resource was not found.', { status: 404 });
+
       m = /^\/cards\/([^/]+)\/attachments$/.exec(path);
       if (method === 'POST' && m) {
         const parts = [];

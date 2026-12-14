@@ -5,6 +5,8 @@ K2  Awlgrip: the reducer or activator suggested for a temperature (expected text
     the email copy and print sheet.
 K3  Epifanes: weight units split exactly 2:1, the "On a scale" line for volume and area results (densities typed here),
     the whole-kit note, Area to cover with a weight unit, email, print and analytics codes.
+K4  Add to Trello on an estimate that is already on a card: the question, the order of the calls, the names, the comment
+    and every failure path, with the function answers faked (tools/verify/trello_handler.test.mjs tests the function).
 
     python tools/verify/batch_1214_check.py            all sections
     python tools/verify/batch_1214_check.py --only K2  some sections
@@ -254,7 +256,107 @@ def k3(br, p, base):
     b.check("K3 no page errors", p.errs() == [], p.errs())
 
 
-SECTIONS = {"K2": k2, "K3": k3}
+TRELLO_SETUP = """(() => {
+  const w = window; w.__t = { calls: [], alerts: [], confirms: [], saved: [], attachments: [], card: null, fail: {}, linked: null,
+    data: { estimateNumber: 'EST-20261213-0001', estimateDate: '2026-12-13', estimateValidUntil: '2026-12-23', clientCompany: '', clientFirst: 'Ada', clientLast: 'Lovelace',
+      clientPhone: '555-0100', clientEmail: 'ada@example.test', boatYear: '2004', boatMake: 'Robalo', boatModel: 'R240', boatName: 'Spyder', boatNumber: '', boatHIN: 'HIN123',
+      grandTotal: 1000, scopeNotes: 'Repair the keel.', tasks: [{ name: 'Keel', rows: [{ hours: 4 }] }] } };
+  const t = w.__t;
+  w._trelloConnected = true; w._trelloListId = 'listA001'; w._trelloListName = 'Sent'; w._trelloBoardName = 'Jobs';
+  w.alert = m => t.alerts.push(String(m)); w.confirm = m => { t.confirms.push(String(m)); return true; };
+  w.saveCurrentEstimate = async () => ({ data: { id: '00000000-0000-4000-8000-000000000001' } });
+  w.collectEstimateData = () => JSON.parse(JSON.stringify(t.data));
+  w.logoCopyNeeded = undefined; w._pdfAskView = async () => 'summary';
+  w._snapBuild = async () => ({ html: '<p></p>', logoNote: '' });
+  w._pdfRequest = async () => { if (t.fail.pdf) throw Object.assign(new Error('x'), { reason: 'the PDF service is busy' }); return { pdfBase64: 'JVBERi0xLjQK' }; };
+  _sb.from = () => { const q = { op: 'select', payload: null }; const api = { select() { return api; }, eq() { return api; }, update(p) { q.op = 'update'; q.payload = p; return api; },
+    then(ok, no) { if (q.op === 'update') t.saved.push(Object.keys(q.payload).sort().join(',')); return Promise.resolve({ data: q.op === 'select' ? [{ trello_card_id: t.linked }] : [], error: null }).then(ok, no); } }; return api; };
+  w._trelloCall = async (body) => {
+    t.calls.push(body);
+    const boom = (f) => { const e = new Error(f.message); e.status = f.status; throw e; };
+    if (t.fail[body.action]) boom(t.fail[body.action]);
+    if (body.action === 'card') { t.card = { id: 'cardNEW01', name: body.name, desc: body.desc, closed: false }; t.attachments = []; return { card: { id: 'cardNEW01' } }; }
+    if (body.action === 'cardState') return t.card ? { found: true, card: Object.assign({}, t.card), attachments: t.attachments.map(a => Object.assign({}, a)) } : { found: false };
+    if (body.action === 'attach') { t.attachments.push({ id: 'att' + (t.attachments.length + 1), name: body.filename, date: '2026-12-13T10:0' + t.attachments.length + ':00Z' }); return { attachment: { id: 'x' } }; }
+    if (body.action === 'versionAttachment') { t.attachments.find(a => a.id === body.idAttachment).name = body.newName; return { path: 'rename' }; }
+    if (body.action === 'updateCard') { t.card.name = body.name; t.card.desc = body.desc; }
+    return { ok: true };
+  };
+  return 1; })()"""
+
+
+def k4(br, p, base):
+    p.go("/estimate.html")
+    p.ev(TRELLO_SETUP)
+    modal = "getComputedStyle(document.getElementById('trelloPdfChoiceModal')).display"
+    buttons = "Array.from(document.querySelectorAll('#trelloPdfChoiceButtons button')).map(b => b.textContent)"
+
+    def press(answer=None):
+        """Add to Trello; answer the card question with that button. Returns (question, buttons, actions, alerts)."""
+        p.ev("__t.calls = []; __t.alerts = []; __t.confirms = []; __t.saved = []; window.__done = false; addToTrello().then(() => { window.__done = true; }); 1")
+        asked, shown = None, None
+        for _ in range(60):
+            time.sleep(0.1)
+            if p.ev(modal) == "flex":
+                asked = p.ev("document.querySelector('#trelloPdfChoiceModal .modal-sub').textContent"); shown = p.ev(buttons)
+                if answer is None:
+                    break
+                p.ev("Array.from(document.querySelectorAll('#trelloPdfChoiceButtons button')).find(b => b.textContent === %s).click(); 1" % json.dumps(answer))
+            if p.ev("window.__done"):
+                break
+        return asked, shown, [c["action"] for c in p.ev("__t.calls")], p.ev("__t.alerts")
+
+    UPDATE, NEW = "Update that card with a new version", "Create a new card"
+    asked, _, actions, alerts = press()
+    name = p.ev("estimateFileName(__t.data, '')")
+    b.check("K4 an estimate on no card goes as before: no question, card then PDF", asked is None and actions == ["card", "attach"] and "Card added to Trello" in alerts[0], (asked, actions))
+    p.ev("__t.linked = 'cardNEW01'; __t.data.grandTotal = 1250; __t.data.tasks = [{ name: 'Keel', rows: [{ hours: 6 }] }, { name: 'Paint', rows: [{ hours: 2 }] }]; 1")
+    asked, shown, actions, alerts = press(UPDATE)
+    want_q = "This estimate is already on Trello: " + p.ev("estimateTitle(__t.data)")
+    b.check("K4 an estimate on a card asks: update, new or cancel", asked == want_q and shown == [UPDATE, NEW, "Cancel"], (asked, shown))
+    b.check("K4 update: version the old PDF, upload, rewrite the card, comment; no new card", actions == ["cardState", "versionAttachment", "attach", "updateCard", "comment"], actions)
+    v1 = name[:-4] + " V1.pdf"
+    b.check("K4 the old PDF is V1 and the new one has the plain name", [a["name"] for a in p.ev("__t.attachments")] == [v1, name], p.ev("__t.attachments"))
+    text = p.ev("__t.calls.find(c => c.action === 'comment').text")
+    today = p.ev("new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })")
+    want = ("Estimate updated %s (version 2). Use for final billing: %s. Previous version(s): %s. Changes since the last version:\n"
+            "- Total: $1,000.00 → $1,250.00\n- Task hours: Keel 4.0 → 6.0\n- Task added: Paint (2.0 hrs)") % (today, name, v1)
+    b.check("K4 the comment lists exactly what changed, read from the card as it was", text == want, text)
+    b.check("K4 only the sync time is written back; the card id is kept", p.ev("__t.saved") == ["trello_synced_at"], p.ev("__t.saved"))
+    b.check("K4 the popup's own wording returns afterwards", p.ev("document.getElementById('trelloPdfChoiceTitle').textContent") == "Which version goes on the Trello card?", "")
+    _, _, _, _ = press(UPDATE)
+    text = p.ev("__t.calls.find(c => c.action === 'comment').text")
+    b.check("K4 a second update numbers on (V2, version 3) and says when nothing changed",
+            [a["name"] for a in p.ev("__t.attachments")] == [v1, name[:-4] + " V2.pdf", name] and "(version 3)" in text and text.endswith("No changes found in the totals, tasks or details; the PDF was resent."), text)
+
+    _, _, actions, alerts = press("Cancel")
+    b.check("K4 Cancel: nothing on Trello changes", actions == ["cardState"] and alerts == [], (actions, alerts))
+    p.ev("__t.card.closed = true; 1"); _, shown, _, _ = press("Cancel")
+    b.check("K4 an archived card says it stays archived", shown[0] == "Update the archived card (it stays archived)", shown)
+    p.ev("__t.card.closed = false; 1")
+    _, _, actions, _ = press(NEW)
+    b.check("K4 Create a new card does what Add to Trello always did", actions == ["cardState", "card", "attach"], actions)
+
+    p.ev("__t.card = null; 1"); asked, _, actions, alerts = press()
+    b.check("K4 card gone: no question, a new card, and the message says so", asked is None and actions == ["cardState", "card", "attach"] and "The earlier card was not found on Trello" in alerts[0], (actions, alerts))
+    p.ev("__t.fail = { cardState: { status: 400, message: 'Unknown action.' } }; window.__errs.length = 0; 1"); asked, _, actions, alerts = press()
+    b.check("K4 function not deployed yet: a new card as today, with the short notice and no error",
+            asked is None and actions == ["cardState", "card", "attach"] and alerts[0].endswith("Card updates are not switched on yet; a new card was created.") and p.errs() == [], (actions, alerts, p.errs()))
+    p.ev("__t.fail = { cardState: { status: 502, message: 'Could not reach Trello. Please try again.' } }; 1"); _, _, actions, alerts = press()
+    b.check("K4 the card cannot be checked: nothing is created", actions == ["cardState"] and "Nothing was changed on Trello" in alerts[0], (actions, alerts))
+    p.ev("__t.fail = { versionAttachment: { status: 502, message: 'Trello is busy.' } }; 1"); _, _, actions, alerts = press(UPDATE)
+    b.check("K4 renaming fails: stops before the upload and says which step", actions == ["cardState", "versionAttachment"] and "renaming the earlier PDF" in alerts[0] and "Nothing new was uploaded" in alerts[0], (actions, alerts))
+    p.ev("__t.fail = { attach: { status: 502, message: 'Trello is busy.' } }; 1"); _, _, actions, alerts = press(UPDATE)
+    b.check("K4 upload fails after renaming: says both, leaves the card text alone",
+            actions == ["cardState", "versionAttachment", "attach"] and "could not be attached" in alerts[0] and "is now named" in alerts[0], (actions, alerts))
+    p.ev("__t.fail = { comment: { status: 502, message: 'Trello is busy.' } }; 1"); _, _, actions, alerts = press(UPDATE)
+    b.check("K4 comment fails: reported only, no second card", actions[-2:] == ["updateCard", "comment"] and "card" not in actions and "could not be added" in alerts[0], (actions, alerts))
+    p.ev("__t.fail = { pdf: true }; 1"); _, _, actions, alerts = press(UPDATE)
+    b.check("K4 no PDF: the card is not changed", actions == ["cardState"] and "the Trello card was not changed" in alerts[0] and p.ev("__t.confirms") == [], (actions, alerts))
+    b.check("K4 the button is free again and no page errors", p.ev("[_trelloAddBusy, document.getElementById('addToTrelloBtn').disabled]") == [False, False] and p.errs() == [], p.errs())
+
+
+SECTIONS = {"K2": k2, "K3": k3, "K4": k4}
 
 
 def main():

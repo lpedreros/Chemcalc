@@ -399,3 +399,190 @@ test('attach: a credential sent in the body is ignored', async () => {
   const c = attachCalls()[0];
   assert.ok(c.url.includes(KEY_A) && !c.url.includes(KEY_B));
 });
+
+/* ---------- updating an existing card: cardState / versionAttachment / updateCard / comment ---------- */
+const CARD = 'cardOLD01';
+const card = () => w.onCard.get(CARD);
+const names = () => card().attachments.map((a) => a.name);
+const methods = () => upstream().map((c) => `${c.method} ${new URL(c.url).pathname.replace(/^\/1/, '')}`);
+const NEW_ACTIONS = {
+  cardState: { idCard: CARD },
+  versionAttachment: { idCard: CARD, idAttachment: 'attOLD001', newName: 'Ada - Robalo - EST-1 V1.pdf' },
+  updateCard: { idCard: CARD, name: 'New name', desc: 'New desc' },
+  comment: { idCard: CARD, text: 'Estimate updated.' },
+};
+const version = (extra = {}) => call({ action: 'versionAttachment', ...NEW_ACTIONS.versionAttachment, ...extra });
+
+test('new actions: a non-Pro caller is refused and nothing reaches Trello', async () => {
+  w.profiles.get(UID_A).tier = 'free';
+  for (const [action, body] of Object.entries(NEW_ACTIONS)) {
+    const r = await call({ action, ...body });
+    assert.equal(r.status, 403, action);
+    assert.equal((await r.json()).code, 'pro_required', action);
+  }
+  assert.equal(upstream().length, 0);
+});
+test('new actions: not connected -> 409 and Trello is never called; no session -> 401', async () => {
+  for (const [action, body] of Object.entries(NEW_ACTIONS)) assert.equal((await call({ action, ...body }, { token: null })).status, 401, action);
+  const row = w.profiles.get(UID_A); row.trello_api_key = null; row.trello_token = null;
+  for (const [action, body] of Object.entries(NEW_ACTIONS)) {
+    const r = await call({ action, ...body });
+    assert.equal(r.status, 409, action);
+    assert.equal((await r.json()).code, 'not_connected', action);
+  }
+  assert.equal(upstream().length, 0);
+});
+test('new actions: ids with path tricks, missing or oversize fields -> 400 and nothing reaches Trello', async () => {
+  const bad = [];
+  for (const [action, body] of Object.entries(NEW_ACTIONS)) {
+    for (const idCard of ['../x', 'card/../me', '', 'abc', 'a'.repeat(40), 'card 0001', null, 7]) bad.push({ action, ...body, idCard });
+  }
+  const v = { action: 'versionAttachment', ...NEW_ACTIONS.versionAttachment };
+  bad.push({ ...v, idAttachment: '../x' }, { ...v, idAttachment: undefined }, { ...v, newName: 'a/b.pdf' }, { ...v, newName: 'name.exe' }, { ...v, newName: 'a'.repeat(260) + '.pdf' }, { ...v, newName: 5 });
+  const u = { action: 'updateCard', ...NEW_ACTIONS.updateCard };
+  bad.push({ ...u, name: '  ' }, { ...u, name: undefined }, { ...u, desc: undefined }, { ...u, desc: 'x'.repeat(16385) }, { ...u, desc: 5 }, { ...u, name: 'x'.repeat(16385) });
+  bad.push({ action: 'comment', idCard: CARD, text: '' }, { action: 'comment', idCard: CARD, text: '   ' }, { action: 'comment', idCard: CARD }, { action: 'comment', idCard: CARD, text: 'x'.repeat(16385) });
+  for (const b of bad) assert.equal((await call(b)).status, 400, JSON.stringify(b).slice(0, 80));
+  assert.equal(upstream().length, 0);
+});
+test('cardState: the card and its attachments, only the named fields, no credential', async () => {
+  const r = await call({ action: 'cardState', idCard: CARD });
+  const text = await r.text();
+  assert.equal(r.status, 200);
+  assert.deepEqual(JSON.parse(text), {
+    found: true,
+    card: { id: CARD, closed: false, name: 'Old card', desc: 'old desc', idList: 'listA001' },
+    attachments: [
+      { id: 'attOLD001', name: 'Ada - Robalo - EST-1.pdf', mimeType: 'application/pdf', date: '2026-12-01T10:00:00.000Z' },
+      { id: 'attPHOTO1', name: 'photo EST-1.jpg', mimeType: 'image/jpeg', date: '2026-12-02T10:00:00.000Z' },
+    ],
+  });
+  noSecrets(text, 'cardState');
+  assert.deepEqual(methods(), ['GET /cards/cardOLD01', 'GET /cards/cardOLD01/attachments']);
+});
+test('cardState: an archived card says closed', async () => {
+  card().closed = true;
+  assert.equal((await (await call({ action: 'cardState', idCard: CARD })).json()).card.closed, true);
+});
+test('cardState: Trello 404 and 401 are the answer "not found", not an error', async () => {
+  const gone = await call({ action: 'cardState', idCard: 'cardGONE1' });
+  assert.equal(gone.status, 200);
+  assert.deepEqual(await gone.json(), { found: false });
+  for (const status of [404, 401]) {
+    w.fail = { trelloStatus: status };
+    const r = await call({ action: 'cardState', idCard: CARD });
+    assert.equal(r.status, 200, String(status));
+    assert.deepEqual(await r.json(), { found: false });
+  }
+});
+test('cardState: other Trello failures stay errors (500, 429, unreachable)', async () => {
+  for (const [fail, code] of [[{ trelloStatus: 500 }, 'trello_error'], [{ trelloStatus: 429 }, 'trello_rate_limited'], [{ trelloThrow: true }, 'trello_unreachable']]) {
+    w.fail = fail;
+    const r = await call({ action: 'cardState', idCard: CARD });
+    assert.equal(r.status, 502);
+    assert.equal((await r.json()).code, code);
+  }
+});
+test('versionAttachment: renames in place when Trello does it, and confirms by reading the card again', async () => {
+  const r = await version();
+  assert.deepEqual(await r.json(), { path: 'rename', attachment: { id: 'attOLD001', name: 'Ada - Robalo - EST-1 V1.pdf' } });
+  assert.deepEqual(names(), ['Ada - Robalo - EST-1 V1.pdf', 'photo EST-1.jpg']);
+  assert.deepEqual(methods(), ['GET /cards/cardOLD01/attachments', 'PUT /cards/cardOLD01/attachments/attOLD001', 'GET /cards/cardOLD01/attachments']);
+});
+test('versionAttachment: falls back to a copy when the rename is ignored or refused; the original goes only after the upload', async () => {
+  for (const mode of ['ignored', 'refused']) {
+    w = createWorld(); w.renameMode = mode;
+    const r = await version();
+    const out = await r.json();
+    assert.equal(r.status, 200, mode);
+    assert.equal(out.path, 'copy', mode);
+    assert.equal(out.originalRemoved, true, mode);
+    assert.equal(out.attachment.name, 'Ada - Robalo - EST-1 V1.pdf', mode);
+    assert.deepEqual(names(), ['photo EST-1.jpg', 'Ada - Robalo - EST-1 V1.pdf'], mode);
+    const copy = card().attachments[1];
+    assert.equal(Buffer.from(copy.bytes).toString('latin1'), '%PDF-1.3\nold estimate\n%%EOF\n', mode);
+    const order = methods().filter((m) => /download|^POST|^DELETE/.test(m));
+    assert.equal(order.length, 3, mode);
+    assert.ok(/download/.test(order[0]) && /^POST/.test(order[1]) && /^DELETE/.test(order[2]), mode + ' ' + order);
+    const dl = upstream().find((c) => c.url.includes('/download/'));
+    assert.ok(!dl.url.includes(KEY_A) && !dl.url.includes(TOK_A) && !dl.url.includes('?'), 'no credential in the download URL');
+    assert.ok(dl.headers.authorization.includes(KEY_A) && dl.headers.authorization.includes(TOK_A));
+    assert.ok(dl.url.startsWith('https://api.trello.com/1/cards/cardOLD01/attachments/attOLD001/download/'));
+  }
+});
+test('versionAttachment fallback: a failed download or upload leaves the original alone', async () => {
+  for (const [label, fail] of [['download', { downloadStatus: 401 }], ['upload', { 'POST /attachments': 500 }]]) {
+    w = createWorld(); w.renameMode = 'ignored'; w.fail = fail;
+    const r = await version();
+    assert.equal(r.status, 502, label);
+    assert.deepEqual(names(), ['Ada - Robalo - EST-1.pdf', 'photo EST-1.jpg'], label);
+    assert.ok(!methods().some((m) => m.startsWith('DELETE')), label);
+    noSecrets(await r.text() + logged.join('\n'), label);
+  }
+});
+test('versionAttachment fallback: a failed delete is reported, and both copies stay', async () => {
+  w.renameMode = 'ignored'; w.fail = { 'DELETE /attachments/{id}': 500 };
+  const out = await (await version()).json();
+  assert.deepEqual([out.path, out.originalRemoved], ['copy', false]);
+  assert.equal(names().length, 3);
+});
+test('versionAttachment: an oversize original is not copied', async () => {
+  w.renameMode = 'ignored';
+  card().attachments[0].bytes = new Uint8Array(10000001);
+  const r = await version();
+  assert.equal(r.status, 413);
+  assert.equal(card().attachments.length, 2);
+});
+test('versionAttachment ownership: an attachment that is not on that card is refused before anything changes', async () => {
+  w.onCard.set('cardOTHER', { id: 'cardOTHER', closed: false, name: 'o', desc: '', idList: 'listA001', attachments: [{ id: 'attOTHER1', name: 'other.pdf', mimeType: 'application/pdf', date: '', bytes: new Uint8Array(5) }] });
+  const r = await version({ idAttachment: 'attOTHER1' });
+  assert.equal(r.status, 404);
+  assert.equal((await r.json()).code, 'attachment_not_found');
+  assert.deepEqual(methods(), ['GET /cards/cardOLD01/attachments']);
+  assert.equal(w.onCard.get('cardOTHER').attachments[0].name, 'other.pdf');
+});
+test('versionAttachment: only a PDF can be renamed', async () => {
+  const r = await version({ idAttachment: 'attPHOTO1' });
+  assert.equal(r.status, 400);
+  assert.deepEqual(names(), ['Ada - Robalo - EST-1.pdf', 'photo EST-1.jpg']);
+});
+test('versionAttachment: a card that is gone -> trello_not_found about the card', async () => {
+  const r = await version({ idCard: 'cardGONE1' });
+  assert.equal(r.status, 502);
+  const out = await r.json();
+  assert.deepEqual([out.code, out.error], ['trello_not_found', 'Trello could not find that card.']);
+});
+test('updateCard: PUT name and description on that card; nothing else changes', async () => {
+  const r = await call({ action: 'updateCard', ...NEW_ACTIONS.updateCard });
+  assert.deepEqual(await r.json(), { ok: true });
+  assert.deepEqual([card().name, card().desc, card().idList, card().closed], ['New name', 'New desc', 'listA001', false]);
+  const c = upstream()[0];
+  assert.equal(c.method, 'PUT');
+  assert.equal(c.headers['content-type'], 'application/x-www-form-urlencoded');
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(c.body)), { name: 'New name', desc: 'New desc' });
+});
+test('updateCard: Trello failure is reported and nothing is claimed', async () => {
+  w.fail = { 'PUT /': 500 };
+  const r = await call({ action: 'updateCard', ...NEW_ACTIONS.updateCard });
+  assert.equal(r.status, 502);
+  assert.equal(card().desc, 'old desc');
+});
+test('comment: POST to the card\'s comments with the text', async () => {
+  const text = 'Estimate updated December 13, 2026 (version 2).\n- Total: $1.00 → $2.00';
+  const r = await call({ action: 'comment', idCard: CARD, text });
+  assert.deepEqual(await r.json(), { ok: true });
+  assert.deepEqual(w.comments, [{ idCard: CARD, text }]);
+  assert.deepEqual(methods(), ['POST /cards/cardOLD01/actions/comments']);
+});
+test('comment: 16384 characters pass, Trello failure is reported', async () => {
+  assert.equal((await call({ action: 'comment', idCard: CARD, text: 'x'.repeat(16384) })).status, 200);
+  w.fail = { 'POST /actions/comments': 500 };
+  assert.equal((await call({ action: 'comment', idCard: CARD, text: 'x' })).status, 502);
+});
+test('new actions: each caller uses only their own key and token; a credential or URL in the body is ignored', async () => {
+  for (const [action, body] of Object.entries(NEW_ACTIONS)) await call({ action, ...body, key: KEY_B, token: TOK_B, url: 'https://evil.example/x.pdf' });
+  for (const c of upstream()) {
+    assert.ok(new URL(c.url).hostname === 'api.trello.com', c.url);
+    assert.ok(!c.url.includes(KEY_B) && !c.url.includes(TOK_B));
+  }
+});

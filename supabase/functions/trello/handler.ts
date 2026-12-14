@@ -9,15 +9,21 @@
    called as PostgREST RPCs below), and this function makes the Trello calls on the user's behalf.
    The browser never receives them.
 
-   ONE FUNCTION, SIX ACTIONS (POST, JSON body { action, ... }):
+   ONE FUNCTION, TEN ACTIONS (POST, JSON body { action, ... }):
      connect     { apiKey, token }      verify the pair against Trello, then store it for the caller
      boards      {}                     GET  /1/members/me/boards
      lists       { boardId }            GET  /1/boards/{id}/lists
      card        { idList, name, desc } POST /1/cards
      attach      { idCard, filename, pdfBase64 }  POST /1/cards/{id}/attachments (multipart upload of one PDF)
      disconnect  {}                     delete the caller's Vault secrets, clear the four board/list columns, then revoke the token at Trello
+     cardState   { idCard }             GET the card (closed, name, desc, idList) and its attachments; { found: false } if Trello says 404 or 401
+     versionAttachment { idCard, idAttachment, newName }  rename a PDF on that card (checked); if Trello does not rename it, upload a
+                                        copy under the new name and only then delete the original. Answers which way it went.
+     updateCard  { idCard, name, desc } PUT /1/cards/{id}
+     comment     { idCard, text }       POST /1/cards/{id}/actions/comments
+   Every id is checked against TRELLO_ID_RE and every Trello URL is built here: no URL from the browser is ever requested.
 
-   PLAN: Trello is a Pro feature. After the identity check, connect / boards / lists / card / attach also require the caller's profile to be
+   PLAN: Trello is a Pro feature. After the identity check, every action except disconnect also requires the caller's profile to be
    Pro (tier 'pro' OR subscription_status 'active'); anything else is 403 pro_required, and a failed lookup is 403 pro_check_failed
    (fail closed). disconnect is never blocked, so a lapsed user can still remove the stored credentials.
 
@@ -51,9 +57,13 @@ const MAX_BODY_CHARS = 65536;
 const MAX_ATTACH_BODY_CHARS = 2100000;           // the attach action carries a base64 PDF
 const MAX_PDF_BASE64_CHARS = 2000000;
 const MAX_PDF_BYTES = 1500000;
+const MAX_COPY_BYTES = 10000000;                 // an older attachment that has to be copied to get its new name
+const PRO_ACTIONS = ['connect', 'boards', 'lists', 'card', 'attach', 'cardState', 'versionAttachment', 'updateCard', 'comment'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TRELLO_ID_RE = /^[A-Za-z0-9]{8,32}$/;      // board and list ids; also stops path tricks like "../"
 const PDF_FILENAME_RE = /^[A-Za-z0-9 ._()&,'+-]{1,120}\.pdf$/;
+// An existing attachment keeps its own name plus " V#", so anything Trello allows in a name passes except path characters.
+const RENAMED_PDF_RE = /^[^\u0000-\u001f\u007f\/\\]{1,250}\.pdf$/i;
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const CREDENTIAL_RE = /^[A-Za-z0-9_-]{8,200}$/;  // Trello keys and tokens are plain alphanumerics
 
@@ -335,13 +345,143 @@ async function actionAttach(d: Deps, uid: string, body: Record<string, unknown>)
     throw new HttpError(400, 'bad_request', 'That file is not a PDF.');
   }
   const creds = await requireCreds(d, uid);
+  return { attachment: { id: await uploadPdf(d, creds, idCard, filename, bytes) } };
+}
+
+// One multipart upload of a PDF to a card; returns the new attachment's id.
+async function uploadPdf(d: Deps, creds: Creds, idCard: string, filename: string, bytes: Uint8Array): Promise<string> {
   const form = new FormData();
   form.append('file', new Blob([bytes], { type: 'application/pdf' }), filename);
   form.append('name', filename);
   form.append('mimeType', 'application/pdf');
   const att = await trelloCall(d, creds, 'POST', `/cards/${idCard}/attachments`, {}, undefined, form) as { id?: unknown } | null;
   if (!att || typeof att.id !== 'string') throw new HttpError(502, 'trello_error', 'Trello did not confirm the attachment.');
-  return { attachment: { id: att.id } };
+  return att.id;
+}
+
+/* ---------- updating a card that already exists ---------- */
+
+function trelloId(v: unknown, message: string): string {
+  const id = asText(v, 64) ?? '';
+  if (!TRELLO_ID_RE.test(id)) throw new HttpError(400, 'bad_request', message);
+  return id;
+}
+
+const BAD_CARD = 'The card to update was not recognized.';
+
+// trelloCall's 404 text is about boards and lists; these actions are about a card.
+async function cardCall(d: Deps, creds: Creds, method: string, path: string, query: Record<string, string>, form?: Record<string, string>): Promise<unknown> {
+  try {
+    return await trelloCall(d, creds, method, path, query, form);
+  } catch (e) {
+    if (e instanceof HttpError && e.code === 'trello_not_found') throw new HttpError(502, 'trello_not_found', 'Trello could not find that card.', { trelloStatus: 404 });
+    throw e;
+  }
+}
+
+interface Attachment { id: string; name: string; mimeType: string; date: string }
+
+async function listAttachments(d: Deps, creds: Creds, idCard: string): Promise<Attachment[]> {
+  const data = await cardCall(d, creds, 'GET', `/cards/${idCard}/attachments`, { fields: 'id,name,mimeType,date' });
+  if (!Array.isArray(data)) throw new HttpError(502, 'trello_error', 'Trello did not return the card\'s attachments.');
+  return data
+    .filter((a): a is Record<string, unknown> => !!a && typeof (a as { id?: unknown }).id === 'string')
+    .map((a) => ({ id: String(a.id), name: String(a.name ?? ''), mimeType: String(a.mimeType ?? ''), date: String(a.date ?? '') }));
+}
+
+async function actionCardState(d: Deps, uid: string, body: Record<string, unknown>): Promise<unknown> {
+  const idCard = trelloId(body.idCard, BAD_CARD);
+  const creds = await requireCreds(d, uid);
+  try {
+    const card = await cardCall(d, creds, 'GET', `/cards/${idCard}`, { fields: 'closed,name,desc,idList' }) as Record<string, unknown> | null;
+    if (!card || typeof card.id !== 'string') throw new HttpError(502, 'trello_error', 'Trello did not return the card.');
+    const attachments = await listAttachments(d, creds, idCard);
+    return {
+      found: true,
+      card: { id: card.id, closed: card.closed === true, name: String(card.name ?? ''), desc: String(card.desc ?? ''), idList: String(card.idList ?? '') },
+      attachments,
+    };
+  } catch (e) {
+    // Deleted, or no longer visible to this connection: an answer, not an error.
+    if (e instanceof HttpError && (e.extra.trelloStatus === 404 || e.extra.trelloStatus === 401)) return { found: false };
+    throw e;
+  }
+}
+
+// Trello's own download address for an uploaded file. It takes the key and token in a header, not in the URL.
+async function downloadAttachment(d: Deps, creds: Creds, idCard: string, idAttachment: string, name: string): Promise<Uint8Array> {
+  const url = `${TRELLO_API}/cards/${idCard}/attachments/${idAttachment}/download/${encodeURIComponent(name)}`;
+  const failed = () => new HttpError(502, 'trello_download_failed', 'Trello would not hand back the old PDF, so it was not renamed.');
+  let bytes: Uint8Array;
+  try {
+    const res = await d.fetch(url, {
+      headers: { Authorization: `OAuth oauth_consumer_key="${creds.key}", oauth_token="${creds.token}"` },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) { console.error('trello: attachment download status', res.status); throw failed(); }
+    if (Number(res.headers.get('content-length') ?? 0) > MAX_COPY_BYTES) throw new HttpError(413, 'too_large', 'The old PDF is too large to copy.');
+    bytes = new Uint8Array(await res.arrayBuffer());
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    console.error('trello: attachment download failed:', (e as Error).name, scrub((e as Error).message, [creds.key, creds.token]));
+    throw failed();
+  }
+  if (!bytes.length) throw failed();
+  if (bytes.length > MAX_COPY_BYTES) throw new HttpError(413, 'too_large', 'The old PDF is too large to copy.');
+  return bytes;
+}
+
+async function actionVersionAttachment(d: Deps, uid: string, body: Record<string, unknown>): Promise<unknown> {
+  const idCard = trelloId(body.idCard, BAD_CARD);
+  const idAttachment = trelloId(body.idAttachment, 'The attachment was not recognized.');
+  const newName = asText(body.newName, 260) ?? '';
+  if (!RENAMED_PDF_RE.test(newName)) throw new HttpError(400, 'bad_request', 'The PDF file name is not valid.');
+  const creds = await requireCreds(d, uid);
+  // The attachment has to be on that card, and be a PDF, before anything is changed.
+  const old = (await listAttachments(d, creds, idCard)).find((a) => a.id === idAttachment);
+  if (!old) throw new HttpError(404, 'attachment_not_found', 'That attachment is not on this card.');
+  if (old.mimeType !== 'application/pdf' && !/\.pdf$/i.test(old.name)) throw new HttpError(400, 'bad_request', 'Only a PDF attachment can be renamed.');
+
+  // Trello does not document renaming an attachment, so the answer is not trusted either way: read the card again.
+  try {
+    await cardCall(d, creds, 'PUT', `/cards/${idCard}/attachments/${idAttachment}`, {}, { name: newName });
+  } catch (e) {
+    if (e instanceof HttpError && (e.code === 'trello_rate_limited' || e.code === 'trello_unreachable')) throw e;
+  }
+  if ((await listAttachments(d, creds, idCard)).some((a) => a.id === idAttachment && a.name === newName)) {
+    return { path: 'rename', attachment: { id: idAttachment, name: newName } };
+  }
+
+  // Fall back to a copy. The original goes only after the copy is on the card.
+  const bytes = await downloadAttachment(d, creds, idCard, idAttachment, old.name);
+  const copyId = await uploadPdf(d, creds, idCard, newName, bytes);
+  let originalRemoved = true;
+  try {
+    await cardCall(d, creds, 'DELETE', `/cards/${idCard}/attachments/${idAttachment}`, {});
+  } catch {
+    originalRemoved = false;
+  }
+  return { path: 'copy', originalRemoved, attachment: { id: copyId, name: newName } };
+}
+
+async function actionUpdateCard(d: Deps, uid: string, body: Record<string, unknown>): Promise<unknown> {
+  const idCard = trelloId(body.idCard, BAD_CARD);
+  const name = asText(body.name, 16384) ?? '';
+  const desc = asText(body.desc, 16384);
+  if (!name.trim()) throw new HttpError(400, 'bad_request', 'The card needs a name.');
+  if (desc === null) throw new HttpError(400, 'bad_request', 'The card description is missing or too long.');
+  const creds = await requireCreds(d, uid);
+  await cardCall(d, creds, 'PUT', `/cards/${idCard}`, {}, { name, desc });
+  return { ok: true };
+}
+
+async function actionComment(d: Deps, uid: string, body: Record<string, unknown>): Promise<unknown> {
+  const idCard = trelloId(body.idCard, BAD_CARD);
+  const text = asText(body.text, 16384) ?? '';
+  if (!text.trim()) throw new HttpError(400, 'bad_request', 'The note is missing or too long.');
+  const creds = await requireCreds(d, uid);
+  await cardCall(d, creds, 'POST', `/cards/${idCard}/actions/comments`, {}, { text });
+  return { ok: true };
 }
 
 async function actionDisconnect(d: Deps, uid: string): Promise<unknown> {
@@ -397,7 +537,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     const b = body as Record<string, unknown>;
 
     // --- plan check (Pro) ---
-    if (b.action === 'connect' || b.action === 'boards' || b.action === 'lists' || b.action === 'card' || b.action === 'attach') await requirePro(d, uid);
+    if (PRO_ACTIONS.includes(b.action as string)) await requirePro(d, uid);
     // --- end plan check ---
 
     let result: unknown;
@@ -408,6 +548,10 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
       case 'card':       result = await actionCard(d, uid, b); break;
       case 'attach':     result = await actionAttach(d, uid, b); break;
       case 'disconnect': result = await actionDisconnect(d, uid); break;
+      case 'cardState':  result = await actionCardState(d, uid, b); break;
+      case 'versionAttachment': result = await actionVersionAttachment(d, uid, b); break;
+      case 'updateCard': result = await actionUpdateCard(d, uid, b); break;
+      case 'comment':    result = await actionComment(d, uid, b); break;
       default: throw new HttpError(400, 'bad_request', 'Unknown action.');
     }
     return reply(200, result, cors);

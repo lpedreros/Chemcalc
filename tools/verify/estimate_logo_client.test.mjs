@@ -307,7 +307,7 @@ function trelloWorld(opts = {}) {
   ctx._snapBuild = async () => { w.events.push('snapshot'); w.snapLogoSrc = w.el('printLogoImg').src; return { html: '<p>x</p>', logoNote: '' }; };
   ctx._pdfRequest = async () => { w.events.push('pdf'); return { pdfBase64: 'QUJD' }; };
   ctx._trelloCall = async (b) => { w.events.push(b.action === 'card' ? 'card' : 'attach'); return { card: { id: 'c1' } }; };
-  const real = ctx._sb.from; ctx._sb.from = (t) => (t === 'estimates' ? { update: () => ({ eq: async () => ({ error: null }) }) } : real(t));
+  const real = ctx._sb.from; ctx._sb.from = (t) => (t === 'estimates' ? { select: () => ({ eq: async () => ({ data: [], error: null }) }), update: () => ({ eq: async () => ({ error: null }) }) } : real(t));
   vm.runInContext(TRELLO_PART, ctx);
   return w;
 }
