@@ -3,6 +3,8 @@
 K2  Awlgrip: the reducer or activator suggested for a temperature (expected texts typed from the maker tables, not read
     from the page), the list and the user's own choice, the application-range and M3066 notices, the °F/°C switch, and
     the email copy and print sheet.
+K3  Epifanes: weight units split exactly 2:1, the "On a scale" line for volume and area results (densities typed here),
+    the whole-kit note, Area to cover with a weight unit, email, print and analytics codes.
 
     python tools/verify/batch_1214_check.py            all sections
     python tools/verify/batch_1214_check.py --only K2  some sections
@@ -167,7 +169,92 @@ def k2(br, p, base):
     b.check("K2 no page errors", p.errs() == [], p.errs())
 
 
-SECTIONS = {"K2": k2}
+EPI = """(() => { const t = id => { const e = document.getElementById(id); return e ? e.textContent.trim() : null; };
+  const shown = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
+  const unit = document.getElementById('volumeUnit');
+  return { unit: unit.value, off: [...unit.options].filter(o => o.disabled).map(o => o.value), field: document.querySelector('label[for="totalVolume"]').textContent,
+    aLabel: t('resultBaseLabel'), a: t('resultBase'), bLabel: t('resultHardenerLabel'), b: t('resultHardener'), scale: shown('epifanesScaleBox') ? t('epifanesScaleNote') : null,
+    kit: shown('epifanesKitNote') ? t('epifanesKitNote') : null, print: t('printLetterhead') }; })()"""
+KIT = "Mixing a whole kit? Pour all of B into A — the cans are pre-weighed (e.g. 500 g A + 250 g B)."
+# Epifanes safety data sheet densities (g/cm3), typed here independently of the page
+DENSITY = {"en009": (1.07, 1.05165), "en010": (1.07, 1.05165), "en012": (1.042, 1.05), "en013": (1.042, 1.05), "en105": (1.05, 1.05165), "en110": (1.25, 1.05)}
+ML = {"ccs": 1, "ounces": 29.5735, "liters": 1000, "quarts": 946.353, "gallons": 3785.41}
+TAIL = " (approximate: colour changes the weight (1.10–1.30 g/cm³)). Weighing is recommended for colour products."
+
+
+def scale_text(product, ml, unit):
+    a_d, b_d = DENSITY[product]
+    grams = ml * 3 / (2 / a_d + 1 / b_d)      # weight of the whole mix, then 2:1
+    metric = unit in ("ccs", "liters")
+    show = lambda g: "{:,.1f} g".format(g) if metric else "{:,.2f} oz wt".format(g / 28.349523125)
+    return "On a scale: A %s, B %s%s" % (show(grams * 2 / 3), show(grams / 3), TAIL if product in ("en105", "en110") else ".")
+
+
+def k3(br, p, base):
+    p.go("/epifanespoly.html")
+    wrong = []
+    for unit, label, digits, amount in (("grams", "g", 1, "750"), ("kilograms", "kg", 3, "1.5"), ("ozwt", "oz wt", 2, "32"), ("pounds", "lb", 3, "5")):
+        p.setv("volumeUnit", unit, ("change",)); p.setv("totalVolume", amount)
+        got = p.ev(EPI)
+        fmt = lambda v: "{:,.{d}f} {u}".format(v, d=digits, u=label)
+        want = {"a": fmt(float(amount) * 2 / 3), "b": fmt(float(amount) / 3), "aLabel": "Component A (clear), by weight", "bLabel": "Component B (hardener), by weight",
+                "scale": None, "kit": KIT, "field": "Total Mixed Weight Needed"}
+        wrong += [(unit, k, got[k], v) for k, v in want.items() if got[k] != v]
+        if not all(x in got["print"] for x in (want["a"], want["b"], "by weight", KIT)):
+            wrong.append((unit, "print", got["print"][-200:]))
+    b.check("K3 weight units: A is 2/3 and B is 1/3 of the typed weight, in that unit, on screen and on the sheet", not wrong, wrong[:3])
+    p.setv("epifanesProduct", "en110", ("change",)); p.setv("volumeUnit", "grams", ("change",)); p.setv("totalVolume", "900"); got = p.ev(EPI)
+    b.check("K3 no density in weight mode: the densest colour product splits 900 g into 600 and 300 g", (got["a"], got["b"]) == ("600.0 g", "300.0 g"), (got["a"], got["b"]))
+
+    wrong = []
+    for product in DENSITY:
+        p.setv("epifanesProduct", product, ("change",))
+        for unit, amount in (("ccs", "750"), ("liters", "2"), ("ounces", "16"), ("quarts", "1"), ("gallons", "1")):
+            p.setv("volumeUnit", unit, ("change",)); p.setv("totalVolume", amount)
+            got, want = p.ev(EPI), scale_text(product, float(amount) * ML[unit], unit)
+            if got["scale"] != want or want not in got["print"] or got["field"] != "Total Mixed Volume Needed":
+                wrong.append((product, unit, got["scale"], want))
+    b.check("K3 volume units: the scale line for all six products in all five units (grams or oz wt), the colour products marked approximate", not wrong, wrong[:2])
+
+    p.setv("volumeUnit", "kilograms", ("change",)); p.setv("totalVolume", "1.5")
+    p.click('.mp-unit-btn[data-input-mode="area"]'); p.setv("epifanesArea", "100"); area = p.ev(EPI)
+    ml = float(re.search(r"\(([\d,.]+) mL\)", p.text("resultTotal") or "(0 mL)").group(1).replace(",", "")) if "mL)" in (p.text("resultTotal") or "") else None
+    b.check("K3 Area to cover: weight units are switched off and a weight unit becomes its volume unit", area["off"] == ["grams", "kilograms", "ozwt", "pounds"] and area["unit"] == "liters", (area["unit"], area["off"]))
+    litres = float((p.text("resultTotal") or "0").split()[0].replace(",", ""))
+    a_g = float(re.search(r"A ([\d,.]+) g", area["scale"] or "A 0 g").group(1).replace(",", ""))
+    a_d, b_d = DENSITY["en110"]
+    b.check("K3 Area to cover: the scale line belongs to the total shown", abs(a_g - litres * 1000 * 2 / (2 / a_d + 1 / b_d)) < 25 and area["scale"] in area["print"], (area["scale"], litres))
+    p.click('.mp-unit-btn[data-input-mode="volume"]'); back = p.ev(EPI)
+    b.check("K3 back to Total amount: the weight unit and its result return", back["unit"] == "kilograms" and back["a"] == "1.000 kg" and back["off"] == [], (back["unit"], back["a"]))
+    p.click('.mp-unit-btn[data-input-mode="area"]'); p.setv("volumeUnit", "gallons", ("change",)); p.click('.mp-unit-btn[data-input-mode="volume"]')
+    b.check("K3 a unit picked in Area to cover is kept", p.ev(EPI)["unit"] == "gallons", p.ev(EPI)["unit"])
+
+    p.ev("""(() => { window.getAuthState = () => ({ user: { email: 'person@example.test' } }); window.markEmailCaptured = async () => {};
+      Object.defineProperty(_sb, 'functions', { configurable: true, get: () => ({ invoke: async (n, o) => { window.__sent = o.body; return { data: {}, error: null }; } }) });
+      window.dispatchEvent(new CustomEvent('chemcalc:authchange', { detail: window.getAuthState() })); return 1; })()""")
+    limit = int(re.search(r"MAX_RESULTS_HTML\s*=\s*(\d+)", (REPO / "supabase/functions/send-results/handler.ts").read_text(encoding="utf-8")).group(1))
+
+    def email():
+        p.ev("window.__sent = null; 1"); p.click("#btnEmailResults"); time.sleep(0.5)
+        return (p.ev("window.__sent || null") or {}).get("resultsHtml", "")
+
+    p.click('.mp-unit-btn[data-input-mode="area"]'); p.setv("epifanesArea", "1000"); html = email()
+    b.check("K3 the longest email (area mode, colour product) has the scale line and the kit note within %d characters" % limit,
+            "On a scale: A " in html and KIT in html and "Coverage used" in html and len(html) <= limit, len(html))
+    pdf = base64.b64decode(br.ws.call("Page.printToPDF", {"printBackground": True})["data"])
+    b.check("K3 the longest sheet is one page", len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", pdf)) == 1)
+    p.click('.mp-unit-btn[data-input-mode="volume"]'); p.setv("volumeUnit", "pounds", ("change",)); p.setv("totalVolume", "3"); html = email()
+    b.check("K3 the weight email says by weight and has no scale line", "by weight" in html and "2.000 lb" in html and "On a scale" not in html and KIT in html, html[:200])
+    logged = p.ev("window.__logged.slice(-1)[0] || null") or {}
+    total = (logged.get("inputs") or {}).get("totalWeight") or {}
+    b.check("K3 analytics uses the mass codes, with grams as the base figure",
+            total.get("unit") == "lb" and total.get("baseUnit") == "g" and abs(total.get("base", 0) - 3 * 453.59237) < 0.01 and (logged.get("results") or {}).get("base", {}).get("unit") == "lb", total)
+    p.setv("volumeUnit", "ozwt", ("change",))
+    b.check("K3 ounces by weight are logged as OZ, not FLOZ", (p.ev("window.__logged.slice(-1)[0]")["inputs"]["totalWeight"]["unit"]) == "oz")
+    b.check("K3 no page errors", p.errs() == [], p.errs())
+
+
+SECTIONS = {"K2": k2, "K3": k3}
 
 
 def main():

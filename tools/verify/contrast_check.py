@@ -25,7 +25,8 @@ CALCS = ("awlgrip", "alexseal", "clothcalc", "epifanespoly", "mekpcalc")
 PAGES = sorted(p.stem for p in SITE.glob("*.html") if '<meta' in p.read_text(encoding="utf-8", errors="replace")[:600])
 WIDTHS = (1280, 375)
 # Text the batch since 3943fdc added or changed outside the result panels: found by a phrase it contains.
-BATCH_TEXT = {"awlgrip": ["Picking a reducer:", "Roll/brush 2:1 base", "Last reviewed", "Temperature (", "It sets the reducer suggestion"], "clothcalc": []}
+BATCH_TEXT = {"awlgrip": ["Picking a reducer:", "Roll/brush 2:1 base", "Last reviewed", "Temperature (", "It sets the reducer suggestion"], "clothcalc": [],
+              "epifanespoly": ["by volume or by weight", "Enter the total amount needed", "volume or weight", "Last reviewed", "shows the scale weights"]}
 
 MEASURE = r"""((rootSel, phrases, outside) => {
   const rgba = s => { const a = (s.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number); if (a.length < 4) a.push(1); return a; };

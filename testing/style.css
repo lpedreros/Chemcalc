@@ -914,6 +914,7 @@ main.mp-calc-app{
 .awlgrip-accel-table tbody tr:last-child td{border-bottom:none;}
 /* Temperature guidance inside the result panel: the suggestion, the list of reducers and the notices. */
 #reducerChoiceRow{margin:.5rem 0 .1rem;}
+#epifanesScaleNote{color:#fff;}
 #resultReducerNote,#reducerChoiceNote,#resultRangeNote,#resultPrimerNote{color:#fff;}
 #reducerChoiceNote:empty,#resultRangeNote:empty,#resultPrimerNote:empty{display:none;}
 .awlgrip-accel-footnote{font-size:.72rem;color:var(--chrome-ink-500);font-style:italic;}
@@ -966,9 +967,9 @@ main.mp-calc-app{
 
 /* The email-results.js container is .mp-email-capture. */
 
-/* The coverage note is the one .mp-note inside the results panel; the
-   callout's amber text is 3.8:1 on its cream, so here it takes the darker ink. */
-#epifanesCoverageNote{color:var(--chrome-ink-700);}
+/* The coverage and whole-kit notes are .mp-note inside the results panel; the
+   callout's amber text is 3.8:1 on its cream, so here they take the darker ink. */
+#epifanesCoverageNote,#epifanesKitNote{color:var(--chrome-ink-700);}
 
 /* ============================================================
    ALEXSEAL PAGE-SPECIFIC STYLES

@@ -92,6 +92,60 @@ document.addEventListener("DOMContentLoaded", () => {
     gallons: "Gallons"
   };
 
+  // Weight units (the typed amount only). The split is the TDS ratio itself, 2 parts A : 1 part B by weight, so no density
+  // is used. toG is for the analytics base figure; the pound and ounce factors are the site's shared ones.
+  const KG_TO_LB = window.CC_CONVERT.KG_TO_LB;
+  const LB_TO_OZ = window.CC_CONVERT.LB_TO_OZ;
+  const weightUnits = {
+    grams:     { label: "g",     digits: 1, toG: 1,                            code: "G" },
+    kilograms: { label: "kg",    digits: 3, toG: 1000,                         code: "KG" },
+    ozwt:      { label: "oz wt", digits: 2, toG: 1000 / (KG_TO_LB * LB_TO_OZ), code: "OZ" },
+    pounds:    { label: "lb",    digits: 3, toG: 1000 / KG_TO_LB,              code: "LB" }
+  };
+  // Area to cover works out a volume, so weight units are switched off there; this is the volume unit each one falls back to.
+  const volumeForWeight = { grams: "ccs", kilograms: "liters", ozwt: "ounces", pounds: "quarts" };
+  let unitBeforeArea = null;
+  const scaleBoxEl = document.getElementById("epifanesScaleBox");
+  const scaleNoteEl = document.getElementById("epifanesScaleNote");
+  const emailScaleEl = document.getElementById("epifanesEmailScale");
+  const kitNoteEl = document.getElementById("epifanesKitNote");
+  const amountLabelEl = document.querySelector('label[for="totalVolume"]');
+  let lastScaleText = "";
+
+  function syncUnitChoices(isArea) {
+    Array.prototype.forEach.call(volumeUnitSelect.options, (o) => { if (weightUnits[o.value]) o.disabled = isArea; });
+    if (isArea && weightUnits[volumeUnitSelect.value]) {
+      unitBeforeArea = volumeUnitSelect.value;
+      volumeUnitSelect.value = volumeForWeight[unitBeforeArea];
+    } else if (!isArea && unitBeforeArea) {
+      volumeUnitSelect.value = unitBeforeArea;
+      unitBeforeArea = null;
+    }
+  }
+
+  // "On a scale" line for a volume result: the same A and B as weights, from the densities below. Grams for metric volume
+  // units, ounces by weight for US ones.
+  function scaleLine(productType, baseCcs, hardenerCcs, unit) {
+    const d = componentDensities[productType];
+    if (!d) return "";
+    const metric = unit === "ccs" || unit === "liters";
+    const show = (grams) => {
+      const value = metric ? grams : grams / 1000 * KG_TO_LB * LB_TO_OZ;
+      const digits = metric ? 1 : 2;
+      return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }) + (metric ? " g" : " oz wt");
+    };
+    const text = "On a scale: A " + show(baseCcs * d.A) + ", B " + show(hardenerCcs * d.B);
+    return colourProducts.indexOf(productType) === -1 ? text + "."
+      : text + " (approximate: colour changes the weight (1.10–1.30 g/cm³)). Weighing is recommended for colour products.";
+  }
+
+  function setScale(text) {
+    lastScaleText = text;
+    if (scaleNoteEl) scaleNoteEl.textContent = text;
+    if (scaleBoxEl) scaleBoxEl.style.display = text ? "" : "none";
+    if (emailScaleEl) { emailScaleEl.textContent = text; emailScaleEl.style.display = text ? "" : "none"; }
+  }
+
   // Component densities in g/cm3 at 20 C (68 F), used to turn the TDS mix
   // ratio (2 parts A : 1 part B BY WEIGHT) into a volume split.
   // - Source: Epifanes safety data sheets, Section 9, "Density at 20 C (68 F)";
@@ -214,6 +268,16 @@ document.addEventListener("DOMContentLoaded", () => {
       compare: compare,
       advisory: isArea ? lastCoverageParts.join(' ') : '',
       disclaimer: 'Reference only — always confirm mix ratios against Epifanes’ technical data sheet.'
+    });
+    // The scale weights and the whole-kit note go on the sheet too, one line each under the coverage line.
+    let after = document.querySelector('#printLetterhead .print-lh-advisory');
+    [lastScaleText, kitNoteEl ? kitNoteEl.textContent : ''].filter(Boolean).forEach((text) => {
+      if (!after) return;
+      const line = document.createElement('p');
+      line.className = 'print-lh-advisory';
+      line.textContent = text;
+      after.parentNode.insertBefore(line, after.nextSibling);
+      after = line;
     });
   }
 
@@ -437,6 +501,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setThinnerAdvisory(productType, methodType);
 
     const isArea = syncInputModeUI();
+    syncUnitChoices(isArea);
     const totalVolumeValue = parseFloat(totalVolumeInput.value) || 0;
     const areaValue = parseFloat(areaInput.value) || 0;
     const unit = volumeUnitSelect.value;
@@ -445,10 +510,33 @@ document.addEventListener("DOMContentLoaded", () => {
     const wastePercent = parseFloat(wasteSlider.value) || 0;
     wasteValueEl.textContent = wastePercent + "%";
 
+    const weight = isArea ? null : weightUnits[unit];
+    if (amountLabelEl) amountLabelEl.textContent = weight ? "Total Mixed Weight Needed" : "Total Mixed Volume Needed";
+    setScale("");   // set again below once there is a volume result
+
     if (isArea ? areaValue <= 0 : totalVolumeValue <= 0) {
       setResults(baseLabel, "--", hardenerLabel, "--");
       showValue(resultTotalDisplay, "--");
       setAreaMirrors(false);
+      renderPrintLetterhead(productType, methodType, baseLabel, hardenerLabel);
+      return;
+    }
+
+    // Typed weight: 2 parts A : 1 part B by weight, in the unit typed. No density is involved.
+    if (weight) {
+      const baseWeight = totalVolumeValue * 2 / 3;
+      const hardenerWeight = totalVolumeValue / 3;
+      const show = (v) => v.toLocaleString("en-US", { minimumFractionDigits: weight.digits, maximumFractionDigits: weight.digits }) + " " + weight.label;
+      setResults(baseLabel + ", by weight", show(baseWeight), hardenerLabel + ", by weight", show(hardenerWeight));
+      setAreaMirrors(false);
+      if (typeof logCalculation === 'function') {
+        const CC = window.CC_UNITS;
+        const amount = (v) => ({ value: v, unit: CC[weight.code], base: v * weight.toG, baseUnit: CC.G });
+        const inputs = { productType: productType, methodType: methodType, totalWeight: amount(totalVolumeValue) };
+        const results = { base: amount(baseWeight), hardener: amount(hardenerWeight) };
+        logCalculation('epifanes', inputs, results);
+        window._ccLastCalc = { calculator: 'epifanes', inputs: inputs, results: results };
+      }
       renderPrintLetterhead(productType, methodType, baseLabel, hardenerLabel);
       return;
     }
@@ -510,6 +598,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const showMl = unit === "ounces" || unit === "quarts" || unit === "gallons";
     const mlNote = (ccs) => " (" + ccs.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " mL)";
     setResults(baseLabel, baseValueStr, hardenerLabel, hardenerValueStr, showMl ? mlNote(baseVolumeCcs) : "", showMl ? mlNote(hardenerVolumeCcs) : "");
+    setScale(scaleLine(productType, baseVolumeCcs, hardenerVolumeCcs, unit));
 
     // Area mode: total box, email/print mirrors and the coverage note.
     let totalVolumeOutput = 0;
@@ -593,6 +682,8 @@ document.addEventListener("DOMContentLoaded", () => {
   updateWasteSliderGradient();
   wasteSlider.addEventListener("input", updateWasteSliderGradient);
   wasteSlider.addEventListener("input", calculateEpifanes);
+  // A unit picked while in Area mode is the user's own: do not replace it with the earlier weight unit afterwards.
+  volumeUnitSelect.addEventListener("change", () => { unitBeforeArea = null; });
   volumeUnitSelect.addEventListener("change", calculateEpifanes);
   productSelect.addEventListener("change", calculateEpifanes);
   methodSelect.addEventListener("change", calculateEpifanes);
