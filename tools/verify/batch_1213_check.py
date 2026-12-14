@@ -112,18 +112,26 @@ AMENDED = "2026-12-13"
 
 
 class Visible(html.parser.HTMLParser):
-    """The text a visitor reads: every text node outside script, style and template, without the "Last reviewed" date."""
+    """The text a visitor reads: every text node outside script, style, template and screen-reader-only elements, without the
+    "Last reviewed" date."""
+    VOID = ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
+
     def __init__(self):
-        super().__init__(); self.skip = 0; self.out = []
+        super().__init__(); self.stack = []; self.out = []
 
     def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style", "noscript", "template", "time"): self.skip += 1
+        if tag in self.VOID: return
+        hidden = tag in ("script", "style", "noscript", "template", "time") or "sr-only" in (dict(attrs).get("class") or "").split()
+        self.stack.append((tag, hidden))
 
     def handle_endtag(self, tag):
-        if tag in ("script", "style", "noscript", "template", "time"): self.skip -= 1
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
 
     def handle_data(self, data):
-        if not self.skip: self.out.append(data)
+        if not any(hidden for _, hidden in self.stack): self.out.append(data)
 
 
 def visible(markup):
