@@ -80,7 +80,9 @@ class Browser:
         exe = next((b for b in BROWSERS if b and os.path.exists(b)), None)
         if not exe: raise SystemExit("no Chrome/Edge found; set CHEMCALC_BROWSER")
         self.prof = tempfile.mkdtemp(prefix="savecheck-")
-        self.proc = subprocess.Popen([exe, "--headless=" + os.environ.get("CHEMCALC_HEADLESS", "new"), "--disable-gpu", "--disable-extensions", "--remote-debugging-port=%d" % PORT, "--remote-allow-origins=*",
+        self.proc = subprocess.Popen([exe, "--headless=" + os.environ.get("CHEMCALC_HEADLESS", "new"), "--disable-gpu", "--disable-extensions",
+                                      # Edge 159 signs a fresh profile in with the Windows account and opens a sync dialog, which blocks printing
+                                      "--no-first-run", "--disable-sync", "--disable-features=msImplicitSignin", "--remote-debugging-port=%d" % PORT, "--remote-allow-origins=*",
                                       "--user-data-dir=" + self.prof, "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         page = None
         for _ in range(60):
