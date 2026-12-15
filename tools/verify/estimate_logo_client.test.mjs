@@ -14,7 +14,7 @@ const EST_SRC = process.env.LOGO_ESTIMATE_JS ? readFileSync(process.env.LOGO_EST
 const TRELLO_SRC = process.env.LOGO_TRELLO_JS ? readFileSync(process.env.LOGO_TRELLO_JS, 'utf8') : read('trello.js');
 const AUTH_SRC = process.env.LOGO_AUTH_JS ? readFileSync(process.env.LOGO_AUTH_JS, 'utf8') : read('auth.js');
 const ESTIMATE_PART = slice(EST_SRC, '/* -- Business Info (Pro)', '/* -- Phone auto-formatter');
-const TRELLO_PART = (() => { const a = TRELLO_SRC.indexOf('var _logoCatchUpTried'); const end = TRELLO_SRC.indexOf('SERVER-MADE PDF (Stage 3)'); assert.ok(a > 0 && end > a); return TRELLO_SRC.slice(a, TRELLO_SRC.lastIndexOf('/* ===', end)); })();
+const TRELLO_PART = (() => { const a = TRELLO_SRC.indexOf('var _logoCatchUpTried'); const end = TRELLO_SRC.indexOf('SERVER-MADE PDF'); assert.ok(a > 0 && end > a); return TRELLO_SRC.slice(a, TRELLO_SRC.lastIndexOf('/* ===', end)); })();
 const AUTH_PART = slice(AUTH_SRC, 'const PROFILE_COLUMNS', '/* ── Apply UI');
 
 const NOW = Date.parse('2026-12-06T12:00:00.000Z');
