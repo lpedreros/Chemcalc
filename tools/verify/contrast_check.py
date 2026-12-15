@@ -26,7 +26,8 @@ PAGES = sorted(p.stem for p in SITE.glob("*.html") if '<meta' in p.read_text(enc
 WIDTHS = (1280, 375)
 # Text the batch since 3943fdc added or changed outside the result panels: found by a phrase it contains.
 BATCH_TEXT = {"awlgrip": ["Picking a reducer:", "Roll/brush 2:1 base", "Last reviewed", "Temperature (", "It sets the reducer suggestion"], "clothcalc": [],
-              "epifanespoly": ["by volume or by weight", "Enter the total amount needed", "volume or weight", "Last reviewed", "shows the scale weights"]}
+              "epifanespoly": ["by volume or by weight", "Enter the total amount needed", "volume or weight", "Last reviewed", "shows the scale weights"],
+              "trello-setup": ["each task's hours and price", "Changed the estimate later?", "Your own notes stay"]}
 
 MEASURE = r"""((rootSel, phrases, outside) => {
   const rgba = s => { const a = (s.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number); if (a.length < 4) a.push(1); return a; };
@@ -123,7 +124,7 @@ def main():
             try:
                 br.ws.call("Network.enable"); br.ws.call("Network.setBlockedURLs", {"urls": ["*google-analytics*", "*googletagmanager*", "*doubleclick*", "*googlesyndication*", "*connect.facebook*"]})
                 cfg = {"user": sip.USER if state == "Pro" else None, "profile": sip.PRO if state == "Pro" else None, "rows": [], "data": {}, "dup": None}
-                pages = PAGES if noticed else CALCS
+                pages = PAGES if noticed else CALCS + tuple(k for k in BATCH_TEXT if k not in CALCS)
                 for width in WIDTHS:
                     first = True
                     for page in pages:
@@ -145,11 +146,11 @@ def main():
                                 keep(seen, page, width, state, br.ev(panel))
                             if page == "awlgrip":
                                 keep(seen, page, width, state, br.ev(MEASURE + "('#awlgripTemp', [], false)"))
-                            if BATCH_TEXT.get(page):
-                                # the How to Use card, the byline, the Help dialog and the Pro quick reference carry this batch's words
-                                br.ev("(() => { const h = document.getElementById('helpModal'); if (h) { h.style.display = 'flex'; h.querySelectorAll('.help-modal-section').forEach(s => s.style.display = 'block'); } return 1; })()")
-                                keep(seen, page, width, state, br.ev(MEASURE + "(null, %s, false)" % json.dumps(BATCH_TEXT[page])))
-                                br.ev("(() => { const h = document.getElementById('helpModal'); if (h) h.style.display = 'none'; return 1; })()")
+                        if BATCH_TEXT.get(page):
+                            # the How to Use card, the byline, the Help dialog and the Pro quick reference carry this batch's words
+                            br.ev("(() => { const h = document.getElementById('helpModal'); if (h) { h.style.display = 'flex'; h.querySelectorAll('.help-modal-section').forEach(s => s.style.display = 'block'); } return 1; })()")
+                            keep(seen, page, width, state, br.ev(MEASURE + "(null, %s, false)" % json.dumps(BATCH_TEXT[page])))
+                            br.ev("(() => { const h = document.getElementById('helpModal'); if (h) h.style.display = 'none'; return 1; })()")
                         if noticed:
                             keep(other, page, width, state, br.ev(MEASURE + "(null, [], true)"))
                         if page in CALCS:

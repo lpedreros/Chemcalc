@@ -109,6 +109,8 @@ def back(br, p, base):
 # The date rule, amended 2026-12-13: a page's dates move only when what a visitor reads on it changes (not for a script
 # tag, a colour, a style or an attribute). Dates set before the amendment may be later than the last such change.
 AMENDED = "2026-12-13"
+# Guidance that a script writes into a page is read by the visitor too, but it is not in the page's own text: the days it changed.
+SCRIPT_TEXT = {"testing/awlgrip.html": "2026-12-15"}
 
 
 class Visible(html.parser.HTMLParser):
@@ -160,6 +162,7 @@ def dates(br, p, base):
     for url in ET.parse(SITE / "sitemap.xml").getroot():
         path = url.find(ns + "loc").text.replace("https://chemcalc.co/", "") or "index.html"
         changed, committed = last_text_change("testing/" + path)
+        changed = max(changed, SCRIPT_TEXT.get("testing/" + path, ""))
         lastmod = url.find(ns + "lastmod").text
         count += 1
         if not (changed <= lastmod <= committed and (lastmod == changed or lastmod <= AMENDED)):

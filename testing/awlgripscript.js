@@ -150,7 +150,8 @@ document.addEventListener("DOMContentLoaded", function() {
 
     if (paintType === "545primer") {
       g.suggestion = "545 data sheet reducer for " + (methodType === "spray" ? "spray: T0006" : "brush/roller: T0031") + " (no temperature range given).";
-      if (methodType === "roll" && t !== null && t < PRIMER_COLD[system === "metric" ? "c" : "f"]) {
+      var primerLowest = figures(APPLICATION_LIMITS["545primer"], system)[0];
+      if (methodType === "roll" && t !== null && t >= primerLowest && t < PRIMER_COLD[system === "metric" ? "c" : "f"]) {
         g.primer = "Below " + PRIMER_COLD.f + "°F (" + PRIMER_COLD.c + "°C) the 545 data sheet says you may use Cold Cure Accelerator (M3066) to maintain dry and cure times (brush application).";
       }
     } else {

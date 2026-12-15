@@ -742,6 +742,7 @@ def run_shrink():
     try:
         envx.page({"id": "shrink", "data": gen(3, 5, 6), "logo": ""}, True)
         br.ev(SHRINK_JS)
+        br.ws.call("Network.enable"); br.ws.call("Network.setBlockedURLs", {"urls": ["https://*"]})   # every outside address is refused: nothing here needs the network
         print("=== T6: the logo shrink ===")
         # 1. a wide PNG with gentle noise: over the cap, but its 900-pixel version fits
         fit = br.ev("__fit('png_big', 'image/png', 'png', undefined, 'opaque')", True)
@@ -803,7 +804,9 @@ def run_shrink():
             check("T6 a corrupt file (%s) returns an omit, not an exception" % ("pasted" if flag == "true" else "fetched"), r.get("omit") == "the image is too large", r)
         # 5. the live page is untouched by a build that shrinks, and the snapshot is accepted by the real handler
         if fit:
-            br.ev("window.loadBusinessInfo = () => ({ name: 'Business Name test', tagline: 'Test Tagline', phone: '1234567890', email: 'testing@testing.com', website: '', address: '', prefix: 'TST', logoUrl: 'https://fake.test/png_big', customTerms: '' }); 1")
+            # the header logo loads from a local address made from the picture's own bytes, so no request leaves the page
+            br.ev("window.__logoLocal = URL.createObjectURL(new Blob([__stash.png_big], { type: 'image/png' })); 1")
+            br.ev("window.loadBusinessInfo = () => ({ name: 'Business Name test', tagline: 'Test Tagline', phone: '1234567890', email: 'testing@testing.com', website: '', address: '', prefix: 'TST', logoUrl: window.__logoLocal, customTerms: '' }); 1")
             br.ev("populatePrintHeader(); 1")
             br.ev("(async () => { await _snapBuild('summary', collectEstimateData()); return 1; })()", True)   # a first build settles the page (header, mirrors); the second must change nothing
             before = br.ev("document.documentElement.outerHTML.length")

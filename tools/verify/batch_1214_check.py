@@ -82,7 +82,7 @@ def expected(paint, method, t):
     if paint == "545primer":
         code = "T0006" if method == "spray" else "T0031"
         out.update(suggest="545 data sheet reducer for %s: %s (no temperature range given)." % ("spray" if method == "spray" else "brush/roller", code),
-                   label="Reducer (%s)" % code, listShown=False, primer=M3066 if method == "roll" and t < 77 else "")
+                   label="Reducer (%s)" % code, listShown=False, primer=M3066 if method == "roll" and 55 <= t < 77 else "")
         return out
     if paint == "awlgriphdtclear":
         s, c, label = HDT[t]; codes = HDT_CODES
@@ -148,6 +148,24 @@ def k2(br, p, base):
             n["suggest"] == "Suggested for 18°C: T0002 Fast (13–21°C, Awlgrip reducer sheet, 2011) or T0001 Fast (16–24°C)." and f["temp"] == "64" and back["temp"] == "18", (n["suggest"], f["temp"], back["temp"]))
     pick(p, "545primer", "roll"); p.setv("awlgripTemp", "24"); c = p.ev(STATE); p.setv("awlgripTemp", "25"); d = p.ev(STATE)
     b.check("K2 545 by brush in Metric: the M3066 note below 25°C only", c["primer"] == M3066 and d["primer"] == "", (c["primer"], d["primer"]))
+    metric = {}
+    for deg in (12, 13, 15, 24, 25):
+        p.setv("awlgripTemp", str(deg)); metric[deg] = p.ev(STATE)
+    b.check("K2 545 by brush in Metric: the M3066 note shows from 13°C (the product's lowest) up to 25°C, and not below 13°C beside the out-of-range notice",
+            [metric[d]["primer"] == M3066 for d in (12, 13, 15, 24, 25)] == [False, True, True, True, False] and metric[12]["range"].startswith("Below the maker") and metric[13]["range"] == "",
+            {d: (metric[d]["primer"][:10], metric[d]["range"][:12]) for d in metric})
+    p.click('.mp-unit-btn[data-system="imperial"]')
+    seen = {}
+    for deg in (40, 50, 54, 55, 60, 76, 77):
+        p.setv("awlgripTemp", str(deg)); seen[deg] = p.ev(STATE)
+    want_note = {deg: 55 <= deg < 77 for deg in seen}
+    b.check("K2 545 by brush: the M3066 note shows at 60°F, and is hidden at 50°F (the out-of-range notice only) and at 77°F; the screen, the email and the print agree",
+            all((seen[d]["primer"] == M3066) == want_note[d] and ("M3066" in (seen[d]["email"] or "")) == want_note[d] and ("M3066" in (seen[d]["print"] or "")) == want_note[d] for d in seen)
+            and seen[50]["range"].startswith("Below the maker") and seen[50]["primer"] == "" and seen[54]["primer"] == "" and seen[55]["primer"] == M3066 and seen[76]["primer"] == M3066 and seen[77]["primer"] == "",
+            {d: (seen[d]["primer"][:8], seen[d]["range"][:8]) for d in seen})
+    pick(p, "545primer", "spray"); p.setv("awlgripTemp", "60"); sp_ = p.ev(STATE)
+    b.check("K2 545 by spray at 60°F: no M3066 note on screen, in the email or on the print", sp_["primer"] == "" and "M3066" not in (sp_["email"] or "") and "M3066" not in (sp_["print"] or ""), sp_["primer"])
+    pick(p, "545primer", "roll")
     p.click('.mp-unit-btn[data-system="imperial"]'); pick(p, "awlgrip", "spray"); p.setv("awlgripTemp", ""); e = p.ev(STATE)
     b.check("K2 no temperature: asks for one, chooses nothing, keeps the generic label",
             e["suggest"] == "Enter a temperature to see the maker’s suggestion." and e["chosen"] == "" and e["label"] == "Reducer (T0001/T0002/T0003/T0005)" and e["range"] == "", (e["suggest"], e["label"]))
@@ -160,12 +178,12 @@ def k2(br, p, base):
     p.ev("""(() => { window.getAuthState = () => ({ user: { email: 'person@example.test' } }); window.markEmailCaptured = async () => {};
       Object.defineProperty(_sb, 'functions', { configurable: true, get: () => ({ invoke: async (n, o) => { window.__sent = o.body; return { data: {}, error: null }; } }) });
       window.dispatchEvent(new CustomEvent('chemcalc:authchange', { detail: window.getAuthState() })); return 1; })()""")
-    pick(p, "545primer", "roll"); p.setv("awlgripTemp", "40"); p.click("#btnEmailResults"); time.sleep(0.5)
+    pick(p, "545primer", "roll"); p.setv("awlgripTemp", "60"); p.click("#btnEmailResults"); time.sleep(0.5)
     html = (p.ev("window.__sent || null") or {}).get("resultsHtml", "")
     limit = int(re.search(r"MAX_RESULTS_HTML\s*=\s*(\d+)", (REPO / "supabase/functions/send-results/handler.ts").read_text(encoding="utf-8")).group(1))
     b.check("K2 Email Me (captured, not sent) carries the advice within the server's %d character limit" % limit, "M3066" in html and "below" in html.lower() and len(html) <= limit, len(html))
     pdf = base64.b64decode(br.ws.call("Page.printToPDF", {"printBackground": True})["data"])
-    b.check("K2 the longest sheet (545 by brush at 40°F) is one page", len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", pdf)) == 1)
+    b.check("K2 the longest sheet (545 by brush at 60°F) is one page", len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", pdf)) == 1)
     logged = p.ev("window.__logged.slice(-1)[0] || null")
     b.check("K2 the analytics inputs carry the temperature with its unit and the code",
             bool(logged) and logged["inputs"].get("temperature") == {"value": 40, "unit": "f"} and logged["inputs"].get("reducerCode") == "T0031", logged and logged["inputs"])
