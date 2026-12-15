@@ -413,6 +413,19 @@ async function addToTrello() {
 
 var _logoCatchUpTried = {};   // addresses already tried on this page load (memory only, no browser storage)
 
+/* The amounts on screen, read the way updateSummary() reads them: each repair's Labor Subtotal (in the order of data.tasks),
+   the Materials subtotal with markup, and the hourly rate those prices were worked out with. */
+function _cardMoney() {
+  return {
+    taskPrices: Array.prototype.map.call(document.querySelectorAll('.repair-card'), function (card) {
+      var subtotal = document.getElementById('taskSubtotal' + card.getAttribute('data-task-id'));
+      return subtotal ? parseCurrency(subtotal.textContent) : 0;
+    }),
+    materials: parseCurrency(document.getElementById('materialsSubtotal').textContent),
+    rate: hourlyRateOrDefault(document.getElementById('hourlyRate').value)
+  };
+}
+
 async function _addToTrelloRun() {
   if (!_trelloConnected) {
     alert('Please set up your Trello connection in My Business Info first.');
@@ -451,55 +464,19 @@ async function _addToTrelloRun() {
 
   // 3. Build card content
   var data = (typeof collectEstimateData === 'function') ? collectEstimateData() : {};
-  var clientName = estimateClientName(data.clientCompany, data.clientFirst, data.clientLast);
-  var contactName = [data.clientFirst, data.clientLast].map(function (v) { return String(v || '').trim(); }).filter(Boolean).join(' ');
-  var vessel = [data.boatYear, data.boatMake, data.boatModel].filter(Boolean).join(' ');
   var cardName = estimateTitle(data);
-
-  var descLines = [
-    '**Estimate:** ' + (data.estimateNumber || ''),
-    '**Date:** ' + (data.estimateDate || ''),
-    '**Valid Until:** ' + (data.estimateValidUntil || ''),
-    '',
-    '**Client:** ' + clientName
-  ].concat(
-    (String(data.clientCompany || '').trim() && contactName) ? ['**Contact:** ' + contactName] : []
-  ).concat([
-    '**Phone:** ' + (data.clientPhone || ''),
-    '**Email:** ' + (data.clientEmail || ''),
-    '',
-    '**Vessel:** ' + vessel
-  ]).concat(
-    String(data.boatName || '').trim() ? ['**Boat Name:** ' + String(data.boatName).trim()] : []
-  ).concat(
-    String(data.boatNumber || '').trim() ? ['**Boat #:** ' + String(data.boatNumber).trim()] : []
-  ).concat([
-    '**HIN:** ' + (data.boatHIN || ''),
-    '',
-    '**Total:** ' + (typeof fmtCurrency === 'function' ? fmtCurrency(data.grandTotal) : '$' + (data.grandTotal || 0)),
-    '',
-    '**Scope of Work:**',
-    data.scopeNotes || ''
-  ]);
-
-  // Add task summaries
-  if (data.tasks && data.tasks.length) {
-    data.tasks.forEach(function (t) {
-      if (t.name) {
-        var hrs = (t.rows || []).reduce(function (s, r) { return s + (r.hours || 0); }, 0);
-        descLines.push('- ' + t.name + ' (' + hrs.toFixed(1) + ' hrs)');
-      }
-    });
-  }
+  var money = _cardMoney();
 
   // Add ChemCalc estimate link (with UUID if available)
   var estimateLink = estimateUUID
     ? 'https://chemcalc.co/estimate.html?draft=' + estimateUUID
     : 'https://chemcalc.co/estimate.html';
-  descLines.push('');
-  descLines.push('[View Estimate on ChemCalc](' + estimateLink + ')');
 
-  var desc = descLines.join('\n');
+  // Nothing goes to Trello unless the task prices the card will list and the materials add up to the total
+  var sumProblem = _cardSumProblem(data, money);
+  if (sumProblem) { setStatus(''); alert(sumProblem); return; }
+
+  var desc = _cardDescription(data, money, estimateLink);
 
   // 3a. Is this estimate already on a card? The user decides what happens before anything is rendered.
   var existing = null, cardNotice = '';
@@ -627,9 +604,82 @@ async function _addToTrelloRun() {
 }
 
 /* -- Updating the card an estimate is already on: pure helpers -----------------------------------------------------
-   Which PDFs on the card are earlier copies of this estimate and what they are renamed to, what changed since the card
-   was last written (read from its description, the format built in _addToTrelloRun), and the note left on the card.
-   Tested in node: tools/verify/trello_card_update.test.mjs. */
+   The card's description and whether its amounts add up; which PDFs on the card are earlier copies of this estimate and
+   what they are renamed to; what changed since the card was last written (read from its description); and the note left
+   on the card. Tested in node: tools/verify/trello_card_update.test.mjs. */
+
+/* The card's description, for a new card and for an update. The DMG Clock app builds bills from this text: keep each
+   task's price, the rate and the materials total on their own lines. money: _cardMoney(). */
+function _cardDescription(data, money, estimateLink) {
+  var contactName = [data.clientFirst, data.clientLast].map(function (v) { return String(v || '').trim(); }).filter(Boolean).join(' ');
+  var lines = [
+    '**Estimate:** ' + (data.estimateNumber || ''),
+    '**Date:** ' + (data.estimateDate || ''),
+    '**Valid Until:** ' + (data.estimateValidUntil || ''),
+    '',
+    '**Client:** ' + estimateClientName(data.clientCompany, data.clientFirst, data.clientLast)
+  ].concat(
+    (String(data.clientCompany || '').trim() && contactName) ? ['**Contact:** ' + contactName] : []
+  ).concat([
+    '**Phone:** ' + (data.clientPhone || ''),
+    '**Email:** ' + (data.clientEmail || ''),
+    '',
+    '**Vessel:** ' + [data.boatYear, data.boatMake, data.boatModel].filter(Boolean).join(' ')
+  ]).concat(
+    String(data.boatName || '').trim() ? ['**Boat Name:** ' + String(data.boatName).trim()] : []
+  ).concat(
+    String(data.boatNumber || '').trim() ? ['**Boat #:** ' + String(data.boatNumber).trim()] : []
+  ).concat([
+    '**HIN:** ' + (data.boatHIN || ''),
+    '',
+    '**Total:** ' + fmtCurrency(data.grandTotal),
+    '**Rate:** ' + fmtCurrency(money.rate) + '/hr',
+    '**Materials:** ' + fmtCurrency(money.materials),
+    '',
+    '**Scope of Work:**',
+    data.scopeNotes || ''
+  ]);
+  (data.tasks || []).forEach(function (t, i) {
+    if (!t.name) return;
+    var hrs = (t.rows || []).reduce(function (s, r) { return s + (r.hours || 0); }, 0);
+    lines.push('- ' + t.name + ' (' + hrs.toFixed(1) + ' hrs): ' + fmtCurrency(money.taskPrices[i]));
+  });
+  lines.push('');
+  lines.push('[View Estimate on ChemCalc](' + estimateLink + ')');
+  return lines.join('\n');
+}
+
+/* '' when the listed task prices plus the materials total equal the estimate total to the cent; otherwise the message.
+   A task with no name is not listed on the card, so a price on one leaves the card short and is named in the message. */
+function _cardSumProblem(data, money) {
+  function cents(v) { return Math.round((v || 0) * 100); }
+  var listed = 0, unnamed = 0;
+  (data.tasks || []).forEach(function (t, i) {
+    if (t.name) listed += cents(money.taskPrices[i]);
+    else unnamed += cents(money.taskPrices[i]);
+  });
+  var difference = cents(data.grandTotal) - listed - cents(money.materials);
+  if (difference === 0 && unnamed === 0) return '';
+  return 'Nothing was sent to Trello: the amounts on the card would not add up.\n' +
+    '\nTask prices: ' + fmtCurrency(listed / 100) +
+    '\nMaterials: ' + fmtCurrency(money.materials) +
+    '\nEstimate total: ' + fmtCurrency(data.grandTotal) +
+    '\nDifference: ' + fmtCurrency(Math.abs(difference) / 100) +
+    (unnamed ? '\n\nA task with no name holds ' + fmtCurrency(unnamed / 100) + ': type a name in that repair’s name box.' : '') +
+    '\n\nFix the estimate, then press Add to Trello again.';
+}
+
+/* Who the update comment names: the name the page greets the user with, else the business name, else (as the greeting
+   does) the start of the email. */
+function _cardWho(profile, user) {
+  var first = String((profile && profile.full_name) || '').trim().split(/\s+/)[0];
+  return first || String((profile && profile.biz_name) || '').trim() || String((user && user.email) || '').split('@')[0];
+}
+
+/* "2:41 PM" in the user's own time zone, with plain spaces so it stays readable when copied. */
+function _cardTime(date) {
+  return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\u00a0\u202f]/g, ' ');
+}
 
 /* attachments: [{id, name, date}] from cardState. ownNames: the file names this estimate would be sent under; they catch
    a long title whose estimate number was cut off the file name. */
@@ -663,7 +713,8 @@ function _cardDescParse(desc) {
   }
   var body = start === -1 ? [] : lines.slice(start), tasks = [], m;
   while (body.length && (body[body.length - 1] === '' || /^\[View Estimate on ChemCalc\]/.test(body[body.length - 1]))) body.pop();
-  while (body.length && (m = /^- (.*) \((-?\d+(?:\.\d+)?) hrs\)$/.exec(body[body.length - 1]))) { tasks.unshift({ name: m[1], hours: m[2] }); body.pop(); }
+  // task lines: "- Name (x hrs): $price"; cards written before the price was added have no ": $price"
+  while (body.length && (m = /^- (.*) \((-?\d+(?:\.\d+)?) hrs\)(?:: (\$-?[\d,]+\.\d\d))?$/.exec(body[body.length - 1]))) { tasks.unshift({ name: m[1], hours: m[2], price: m[3] || '' }); body.pop(); }
   return { known: start !== -1 && Object.prototype.hasOwnProperty.call(fields, 'Total'), fields: fields, scope: body.join('\n').trim(), tasks: tasks };
 }
 
@@ -676,12 +727,15 @@ function _cardChanges(oldDesc, newDesc) {
     if (x !== y) out.push(label + ': ' + (x || '(blank)') + ' → ' + (y || '(blank)'));
   }
   field('Total', 'Total');
+  // a card written before these lines existed has no old rate or materials figure to compare
+  ['Rate', 'Materials'].forEach(function (key) { if (Object.prototype.hasOwnProperty.call(a.fields, key)) field(key, key); });
   // tasks are matched by name; two with the same name are matched in the order listed
   var before = a.tasks.slice();
   b.tasks.forEach(function (t) {
     for (var i = 0; i < before.length; i++) {
       if (before[i].name === t.name) {
         if (before[i].hours !== t.hours) out.push('Task hours: ' + t.name + ' ' + before[i].hours + ' → ' + t.hours);
+        if (before[i].price && t.price && before[i].price !== t.price) out.push('Task price: ' + t.name + ' ' + before[i].price + ' → ' + t.price);
         before.splice(i, 1);
         return;
       }
@@ -696,8 +750,8 @@ function _cardChanges(oldDesc, newDesc) {
   return out;
 }
 
-function _cardComment(dateText, version, fileName, previousNames, changes) {
-  var head = 'Estimate updated ' + dateText + ' (version ' + version + '). Use for final billing: ' + fileName +
+function _cardComment(dateText, timeText, who, version, fileName, previousNames, changes) {
+  var head = 'Estimate updated ' + dateText + ' at ' + timeText + (who ? ' by ' + who : '') + ' (version ' + version + ').\nUse for final billing: ' + fileName +
     '. Previous version(s): ' + (previousNames.length ? previousNames.join('; ') : 'none') + '. Changes since the last version:';
   var lines = changes.length ? changes.map(function (c) { return '- ' + c; }) : ['No changes found in the totals, tasks or details; the PDF was resent.'];
   return [head].concat(lines).join('\n').slice(0, 16384);
@@ -776,8 +830,10 @@ async function _trelloUpdateCard(state, o) {
     extra.push('The card’s name and description could not be updated (' + e.message + ').');
   }
   try {
-    var today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-    await _trelloCall({ action: 'comment', idCard: card.id, text: _cardComment(today, plan.version, fileName, renamed, _cardChanges(card.desc, o.desc)) });
+    var now = new Date();
+    var today = now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    var who = _cardWho((typeof getProfile === 'function') ? getProfile() : null, (typeof getUser === 'function') ? getUser() : null);
+    await _trelloCall({ action: 'comment', idCard: card.id, text: _cardComment(today, _cardTime(now), who, plan.version, fileName, renamed, _cardChanges(card.desc, o.desc)) });
   } catch (e) {
     extra.push('The note listing the changes could not be added (' + e.message + ').');
   }
