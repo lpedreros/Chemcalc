@@ -312,17 +312,12 @@ def main():
             br.ev("loadDraft(%s); 1" % json.dumps(fx)); time.sleep(0.3)
             check("T19 estimate loaded with hourlyRate %r keeps it in the field and the summary" % val, br.ev("document.getElementById('hourlyRate').value") == val and br.ev(LAB) == want, [br.ev("document.getElementById('hourlyRate').value"), br.ev(LAB)])
         page()
-        have_pdf = br.ev("typeof window.jspdf !== 'undefined' || typeof window.jsPDF !== 'undefined'")
-        if not have_pdf:
-            print("NOTE  T20 NOT TESTED: jsPDF did not load (no network?). Read instead: trello.js hourlyRateOrDefault at the 4 former '|| 100' sites")
-        else:
-            fx = saved(); fx["hourlyRate"] = "0"
-            br.ev("loadDraft(%s); 1" % json.dumps(fx))
-            br.ev("window.__pdf = []; const J = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF; const W = function (...a) { const d = new J(...a); const t = d.text.bind(d); d.text = (s, ...r) => { window.__pdf.push(String(s)); return t(s, ...r); }; return d; }; W.prototype = J.prototype; if (window.jspdf) window.jspdf.jsPDF = W; else window.jsPDF = W; 1")
-            br.ev("_generateEstimatePDF('summary').catch(e => window.__pdf.push('ERR ' + e.message)); 1"); time.sleep(2.5)
-            txt = br.ev("window.__pdf")
-            lines = [t for t in txt if "/hr" in t and " x " in t]
-            check("T20 trello.js PDF labor figures with rate 0 use $0/hr = $0.00 (summary style), not 100", bool(lines) and all("$0/hr" in t and "$0.00" in t for t in lines), lines[:3] or txt[:5])
+        for val, want_rate, want_prices in (("0", 0, [0, 0, 0]), ("", 100, [250, 200, 100]), ("85", 85, [212.5, 170, 85])):
+            fx = saved(); fx["hourlyRate"] = val
+            br.ev("loadDraft(%s); 1" % json.dumps(fx)); time.sleep(0.3)
+            money = br.ev("_cardMoney()")
+            check("T20 the Trello card reads rate %r as $%s/hr and the repair prices %s from the page (rate 0 stays 0, blank is 100)" % (val, want_rate, want_prices),
+                  money["rate"] == want_rate and money["taskPrices"] == want_prices and money["taskPrices"] == br.ev(LAB), money)
 
         print("=== Smoke checks on estimate.html ===")
         page(); errs = [e for e in br.ev("window.__errs") if "presets" not in e.lower() and "affiliate" not in e.lower() and "supabase fetch" not in e.lower()]

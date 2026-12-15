@@ -174,7 +174,8 @@ test('capture: addToTrello (Stage 3 flow) guards, asks, saves, snapshots, reques
   const wrapper = extractFunction(trelloSrc, 'addToTrello');
   assert.ok(wrapper.includes('_trelloAddBusy') && wrapper.includes('_addToTrelloRun()') && wrapper.includes('finally'));
   const body = extractFunction(trelloSrc, '_addToTrelloRun');
-  assert.ok(!body.includes('_capturePrintPDF(') && !body.includes('_generateEstimatePDF('));
+  assert.ok(!body.includes('_capturePrintPDF('));
+  assert.ok(!trelloSrc.includes('_generateEstimatePDF'), 'the old jsPDF text generator is gone from trello.js');
   const steps = ['_snapView(window.currentPrintStyle)', '_pdfAskView(current)', 'saveCurrentEstimate', '_snapBuild(view, data)', '_pdfRequest(view, snap.html)',
     "confirm('The PDF could not be made (", "action: 'card'", "action: 'attach'", 'estimateFileName(data, _pdfFileLabel(view))'];
   const at = steps.map((s) => { const i = body.indexOf(s); assert.ok(i >= 0, 'missing: ' + s); return i; });

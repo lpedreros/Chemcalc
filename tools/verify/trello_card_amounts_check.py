@@ -7,7 +7,8 @@ works out and shows, and Trello, Supabase and the PDF service are faked (nothing
 
     python tools/verify/trello_card_amounts_check.py
 
-CHEMCALC_SITE points it at another tree. DevTools port 9381.
+CHEMCALC_SITE points it at another tree. DevTools port 9381. The browser's clock and time zone are fixed (14 December 2026,
+2:41 PM in New York), so the check gives the same result on any day and in any time zone.
 """
 import http.server, json, re, sys, threading, time
 
@@ -33,6 +34,10 @@ OLD_DESC = "**Estimate:** EST-20261214-0001\n**Date:** 12/14/2026\n**Valid Until
 NEW_LINES = ["**Total:** $536.12", "**Rate:** $85.00/hr", "**Materials:** $191.87"]
 TASK_LINES = ["- Keel repair (1.3 hrs): $110.50", "- Gel coat (2.75 hrs): $233.75"]
 
+# The page clock is moved to a fixed moment (the time keeps running) and the zone is New York, whatever the PC says
+FIXED_CLOCK = """(() => { const R = Date, off = Date.UTC(2026, 11, 14, 19, 41, 0) - R.now();
+  function F(...a) { if (!(this instanceof F)) return new R(R.now() + off).toString(); return a.length ? new R(...a) : new R(R.now() + off); }
+  F.prototype = R.prototype; F.now = () => R.now() + off; F.UTC = R.UTC; F.parse = R.parse; Date = F; })()"""
 
 
 def run(br, p, capture=False):
@@ -205,6 +210,8 @@ def main():
     br = sip.Browser(width=1280, height=1000)
     try:
         br.ws.call("Network.enable"); br.ws.call("Network.setBlockedURLs", {"urls": b.BLOCK + ["*ipapi.co*"]})
+        br.ws.call("Emulation.setTimezoneOverride", {"timezoneId": "America/New_York"})
+        b.HOOK = b.HOOK + ";" + FIXED_CLOCK
         run(br, b.Page(br, base), capture="--capture" in sys.argv)
     except Exception as e:
         b.check("ran", False, e)
