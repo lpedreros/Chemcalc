@@ -73,7 +73,7 @@ export function createWorld() {
   const cfDefault = () => ({ status: 200, body: makePdf(3, 690000), headers: { 'X-Browser-Ms-Used': '1200', 'Content-Type': 'application/pdf' } });
 
   w.fetch = async (input, init = {}) => {
-    await Promise.resolve();   // yield, so concurrent requests interleave the way they do against a real database
+    await Promise.resolve();   // yield
     const url = String(input);
     const u = new URL(url);
     const headers = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));

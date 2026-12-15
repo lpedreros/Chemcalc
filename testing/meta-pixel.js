@@ -13,15 +13,6 @@
 //   that also fires a Meta Pixel event whenever logCalculation is called
 // - If logCalculation doesn't exist (non-calculator page), it just fires PageView
 //
-// WHERE TO LOAD:
-// - In <head>, BEFORE any calculator scripts (Library/head-common.lbi loads it
-//   ahead of supabase-client.js; it has no dependency on that file)
-// - Or at the bottom with the other scripts — order doesn't matter for the
-//   wrapper since it uses DOMContentLoaded to set up
-//
-// DEPENDENCIES: None. This is fully standalone.
-// DOES NOT REQUIRE: calc-tracker.js (gracefully skips custom events if absent)
-//
 // ============================================================
 
 (function () {
@@ -32,7 +23,6 @@
 
   // ── Meta Pixel Base Code ───────────────────────────────────
   // Standard Meta snippet (minified). Loads fbevents.js async.
-  // This is the official code from Meta, just wrapped in our IIFE.
   !function (f, b, e, v, n, t, s) {
     if (f.fbq) return;
     n = f.fbq = function () {
@@ -74,7 +64,7 @@
   // This is non-destructive: if logCalculation doesn't exist, nothing breaks.
   //
   // The wrapper preserves the original function's behavior completely,
-  // including its return value (see wrapLogCalculation() below).
+  // including its return value.
   function setupCalculatorTracking() {
     var calculatorName = getCurrentCalculator();
 
@@ -82,8 +72,6 @@
     if (!calculatorName) return;
 
     // Wait for logCalculation to be defined (it's in calc-tracker.js)
-    // Use a simple interval check — calc-tracker.js loads synchronously
-    // so it should be available almost immediately.
     var attempts = 0;
     var maxAttempts = 20; // 2 seconds max wait (20 x 100ms)
 
@@ -107,15 +95,7 @@
     window.logCalculation = function () {
       var args = arguments;
 
-      // 1. Call the original function -- never interfere with its behavior.
-      // Forward ALL arguments untouched -- do not name/limit them here, or a
-      // future argument added to logCalculation() silently gets dropped again.
-      // CAPTURE and RETURN its result (see the return at the end of this
-      // wrapper): calc-tracker.js's logCalculation returns the insert promise
-      // on its immediate=true path, and email-results.js awaits that promise
-      // so the row exists before mark_email_captured() runs. Dropping the
-      // return value here made the wrapped global resolve instantly and
-      // silently defeated that fix.
+      // 1. Call the original function with all arguments untouched and keep its result.
       var result = originalLogCalculation.apply(this, args);
 
       // 2. Fire Meta Pixel custom event
@@ -125,7 +105,7 @@
           calculator_id: args[0]
         });
       } catch (e) {
-        // Never let pixel errors affect the user experience
+        // Pixel errors are caught and logged
         console.warn('[meta-pixel] Custom event failed:', e.message);
       }
 
@@ -136,7 +116,7 @@
   }
 
   // ── Initialize ─────────────────────────────────────────────
-  // Set up the wrapper after DOM is ready (ensures calc-tracker.js has loaded)
+  // Set up the wrapper after DOM is ready
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', setupCalculatorTracking);
   } else {

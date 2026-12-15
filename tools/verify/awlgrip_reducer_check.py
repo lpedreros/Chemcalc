@@ -4,7 +4,7 @@ Awlgrip Topcoat (25% spray, 20% roll/brush) and 545 Epoxy Primer (25% spray, 10%
 base + converter, held in awlgripscript.js as a fraction of base. This check asserts, for each of the two, six rows (volume
 1 gal base; area 100 ft2 at waste 0 and at the default waste, spray and roll/brush): the gallon values (tolerance 0.00001)
 and the three millilitre figures the page shows (exact). It also asserts the fixed regression values for Awlcraft 2000/3000
-(slider 25), Awlcraft SE and Awlgrip HDT Clear, which must not move.
+(slider 25), Awlcraft SE and Awlgrip HDT Clear.
 
     python tools/verify/awlgrip_reducer_check.py          all cases (exit code 0 only if every case passes)
     python tools/verify/awlgrip_reducer_check.py --dump   print the measured values as JSON, assert nothing
@@ -12,15 +12,14 @@ and the three millilitre figures the page shows (exact). It also asserts the fix
 Values are read from the page's own result boxes: the volume shown in gallons (2 decimals) and the millilitre figure beside
 it (imperial results), from which the raw gallons come (mL / 3785.41, the page's own constant), good to well inside the
 0.00001 gal tolerance. Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Serves the site folder itself
-(CHEMCALC_SITE overrides it, for example a freeze.py copy). DevTools port 9373 (every other script in tools/verify uses
-9372), but run one browser test at a time anyway. Analytics hosts and Supabase are blocked, so nothing is logged or sent.
+(CHEMCALC_SITE overrides it). DevTools port 9373. Analytics hosts and Supabase are blocked; nothing is logged or sent.
 """
 import http.server, json, re, sys, threading, time
 
 import save_in_place_check as sip
 from save_in_place_check import Browser, Site
 
-sip.PORT = 9373   # Browser reads this module global when it starts, so this script never shares 9372
+sip.PORT = 9373
 
 HOOK = r"""
 (() => {
@@ -30,7 +29,7 @@ HOOK = r"""
 })();
 """
 BLOCK = ["*supabase.co*", "*google-analytics*", "*analytics.google*", "*googletagmanager*", "*doubleclick*", "*facebook*", "*paypal*"]
-ML_PER_GAL = 3785.41   # convert(gallons -> ccs) in awlgripscript.js
+ML_PER_GAL = 3785.41
 TOL = 0.00001          # gallons
 
 # (label, method, mode, waste) -- mode "vol": 1 gal of base typed in; "area": 100 ft2, waste 0 or "default" (25 spray, 15 roll/brush).
@@ -67,7 +66,7 @@ NEW_VALUES = {
 # Awlgrip Topcoat's two volume-mode reducers, before the page's 2-decimal rounding (1892.705 reads 1892.70, 1135.623 reads 1135.62).
 TOPCOAT_RED_ML = {"vol 1 gal, spray": 1892.705, "vol 1 gal, roll/brush": 1135.623}
 
-# Fixed numbers captured from the page before the change: the base / converter / reducer millilitre figures it shows (exact match).
+# Fixed numbers: the base / converter / reducer millilitre figures it shows (exact match).
 REGRESSION = {
     "awlcraft2000 spray | vol 1 gal":        (3785.41, 1892.70, 1419.53),
     "awlcraft2000 spray | area 100 ft2 waste 0": (1043.96, 521.98, 391.49),
@@ -166,7 +165,7 @@ def main():
             got = (m["base"]["ml"], m["conv"]["ml"], m["red"]["ml"])
             check("%s: base / converter / reducer = %s mL (%s gal)" % (key, " / ".join("%.2f" % e for e in exp), " / ".join("%.5f" % (e / ML_PER_GAL) for e in exp)), got == exp,
                   "page gave " + " / ".join("None" if g is None else "%.2f" % g for g in got))
-        # The Topcoat and 545 runs are asserted above, so they are excluded here by key; any other run must have a fixed value.
+        # The Topcoat and 545 runs are asserted above and excluded here by key; every other run is checked against a fixed value.
         extra = [k for k in measured if k not in new_keys and k not in REGRESSION]
         check("every regression run has a fixed value", REGRESSION and not extra, extra)
         errs = ev("window.__errs || []")

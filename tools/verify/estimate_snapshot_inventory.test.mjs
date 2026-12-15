@@ -1,11 +1,11 @@
 // node --test tools/verify/estimate_snapshot_inventory.test.mjs      (PRINT_INVENTORY=1 prints the table in the form the test holds)
-// P2 of the Stage 3 dispatch. testing/estimate.html is parsed as text and EVERY element that carries
+// testing/estimate.html is parsed as text and EVERY element that carries
 //   class token d-none, d-print-none, help-popover, a class token starting with "modal", or the hidden attribute
 // must be in the table below with its verdict for the snapshot the client builds for the server:
 //   DELETE          the node (with its subtree) is not sent: print hides it, or it is a dialog / help text
 //   KEEP-ALL-VIEWS  print shows it although it carries d-none (.print-header-block): only the token is removed
 //   KEEP-SUMMARY-ONLY  print shows it in the Summary view only (#customerSummary): token removed there, node deleted in Itemized and Internal
-// The test fails when the page has a node that is not in the table and when the table has a node the page no longer has.
+// The test fails when the page has a node that is not in the table and when the table has a node the page does not have.
 // Rows are matched by name + tokens (name = tag#id, or tag.firstClass when there is no id); the line number is for the reader.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ const PAGE = new URL('../../testing/estimate.html', import.meta.url);
 const TOKEN = (t) => t === 'd-none' || t === 'd-print-none' || t === 'help-popover' || t.startsWith('modal');
 
 export function inventory(html) {
-  // blank out comments, scripts and styles (keeping line breaks) so that their text is never read as markup
+  // blank out comments, scripts and styles (keeping line breaks)
   const blank = (m) => m.replace(/[^\n]/g, ' ');
   const text = html.replace(/<!--[\s\S]*?-->/g, blank).replace(/<script\b[\s\S]*?<\/script>/gi, blank).replace(/<style\b[\s\S]*?<\/style>/gi, blank);
   const tagRe = /<([a-zA-Z][\w:-]*)((?:\s+[^\s=>/"']+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
@@ -35,7 +35,7 @@ export function inventory(html) {
   return rows;
 }
 
-// [name, tokens, verdict, line at the time of writing]
+// [name, tokens, verdict, line number]
 const KEEP_ALL = 'KEEP-ALL-VIEWS';
 const KEEP_SUM = 'KEEP-SUMMARY-ONLY';
 const TABLE = [
@@ -137,7 +137,7 @@ test('the scanner itself: tokens, hidden attribute, comments and scripts', () =>
 });
 
 // The chat block is not in estimate.html: testing/chatbot.js injects it into every page. It is the one node the print stylesheet hides by id
-// (not by a d-none token), so the table above cannot list it; this test pins what the snapshot builder relies on.
+// (not by a d-none token).
 test('P2 the Pro chatbot: injected as ONE top-level block with the id the snapshot builder removes, and saved in the format the tests seed', () => {
   const bot = readFileSync(new URL('../../testing/chatbot.js', import.meta.url), 'utf8');
   const page = readFileSync(PAGE, 'utf8');

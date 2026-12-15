@@ -1,7 +1,7 @@
-// P3: every snapshot the REAL client produced is answered 200 by the REAL handler (fake Cloudflare and fake database), and reaches
+// Every snapshot the REAL client produced is answered 200 by the REAL handler (fake Cloudflare and fake database), and reaches
 // Cloudflare with the html unchanged. The same pages, made dirty again, are still refused.
-//   ESTIMATE_SNAP_FOLDER=<folder of snap_<fixture>_<view>_from_<page>.html files>   (estimate_snapshot_browser_check.py p1 writes them
-//   when ESTIMATE_SNAP_OUT is set)       node --test tools/verify/estimate_snapshot_server_accept.test.mjs
+//   ESTIMATE_SNAP_FOLDER=<folder of snap_<fixture>_<view>_from_<page>.html files>
+//   node --test tools/verify/estimate_snapshot_server_accept.test.mjs
 // Prints SKIPPED when the folder is not set.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,8 +50,8 @@ test('P3 every client snapshot is accepted (200) with the html unchanged; the sa
   console.log('P3 accepted ' + rows.length + ' snapshots:\n' + rows.map((r) => '  ' + r.join(' | ')).join('\n'));
 });
 
-// The chat block: the same pages built by the Stage 3 trello.js WITHOUT the chat rule (estimate_snapshot_browser_check.py unfixed writes them
-// to <ESTIMATE_SNAP_OUT>/unfixed) carry the saved chat history, and the real handler refuses every customer view with leak_check.
+// The chat block: the same pages built by trello.js WITHOUT the chat rule
+// carry the saved chat history, and the real handler refuses every customer view with leak_check.
 //   ESTIMATE_SNAP_UNFIXED=<that folder>
 test('the chat block left in a snapshot is refused with leak_check (so the chat rule is what makes the snapshots pass)', async (t) => {
   const udir = process.env.ESTIMATE_SNAP_UNFIXED;
@@ -65,7 +65,7 @@ test('the chat block left in a snapshot is refused with leak_check (so the chat 
     const res = await send(w, view, readFileSync(join(udir, f), 'utf8'));
     const body = await res.clone().json().catch(() => ({}));
     rows.push(`${f} -> ${res.status} ${body.error || ''} ${body.message || ''}`);
-    if (view === 'internal') continue;   // the internal copy is not leak-checked: it is meant to show cost
+    if (view === 'internal') continue;   // the internal copy is not leak-checked
     assert.equal(res.status, 422, f);
     assert.equal(body.error, 'leak_check', f);
     assert.equal(w.cfCalls(), 0, 'Cloudflare not reached');
@@ -73,7 +73,7 @@ test('the chat block left in a snapshot is refused with leak_check (so the chat 
   console.log('unfixed snapshots through the real handler:\n  ' + rows.join('\n  '));
 });
 
-// A logo that needed shrinking (estimate_snapshot_browser_check.py shrink writes the snapshot): the real handler accepts it, and its one embedded image is under the cap.
+// A logo that needed shrinking: the real handler accepts it, and its one embedded image is under the cap.
 //   ESTIMATE_SNAP_SHRINK=<that folder>
 test('a snapshot whose logo was shrunk in the browser is accepted by the real handler, with one embedded image under the 400,000-character cap', async (t) => {
   const sdir = process.env.ESTIMATE_SNAP_SHRINK;

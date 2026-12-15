@@ -1,16 +1,16 @@
-"""The 2026-12-14 batch, on the real pages in headless Chrome/Edge (Supabase and analytics blocked, nothing is sent).
+"""Checks on the real pages in headless Chrome/Edge (Supabase and analytics blocked, nothing is sent).
 
-K2  Awlgrip: the reducer or activator suggested for a temperature (expected texts typed from the maker tables, not read
+Awlgrip: the reducer or activator suggested for a temperature (expected texts typed here, not read
     from the page), the list and the user's own choice, the application-range and M3066 notices, the °F/°C switch, and
     the email copy and print sheet.
-K3  Epifanes: weight units split exactly 2:1, the "On a scale" line for volume and area results (densities typed here),
+Epifanes: weight units split exactly 2:1, the "On a scale" line for volume and area results (densities typed here),
     the whole-kit note, Area to cover with a weight unit, email, print and analytics codes.
-K4  Add to Trello on an estimate that is already on a card: the question, the order of the calls, the names, the comment
-    and every failure path, with the function answers faked (tools/verify/trello_handler.test.mjs tests the function).
-K5d The cloth and MEKP email copies and sheets carry the notes and amounts the screen shows.
+Add to Trello on an estimate that is already on a card: the question, the order of the calls, the names, the comment
+    and every failure path, with the function answers faked.
+The cloth and MEKP email copies and sheets carry the notes and amounts the screen shows.
 
     python tools/verify/batch_1214_check.py            all sections
-    python tools/verify/batch_1214_check.py --only K2  some sections
+    python tools/verify/batch_1214_check.py --only NAMES  some sections (names as printed in the results)
 
 CHEMCALC_SITE points it at another tree. DevTools port 9380.
 """
@@ -197,7 +197,7 @@ EPI = """(() => { const t = id => { const e = document.getElementById(id); retur
     aLabel: t('resultBaseLabel'), a: t('resultBase'), bLabel: t('resultHardenerLabel'), b: t('resultHardener'), scale: shown('epifanesScaleBox') ? t('epifanesScaleNote') : null,
     kit: shown('epifanesKitNote') ? t('epifanesKitNote') : null, print: t('printLetterhead') }; })()"""
 KIT = "Mixing a whole kit? Pour all of B into A — the cans are pre-weighed (e.g. 500 g A + 250 g B)."
-# Epifanes safety data sheet densities (g/cm3), typed here independently of the page
+# Epifanes densities (g/cm3)
 DENSITY = {"en009": (1.07, 1.05165), "en010": (1.07, 1.05165), "en012": (1.042, 1.05), "en013": (1.042, 1.05), "en105": (1.05, 1.05165), "en110": (1.25, 1.05)}
 ML = {"ccs": 1, "ounces": 29.5735, "liters": 1000, "quarts": 946.353, "gallons": 3785.41}
 TAIL = " (approximate: colour changes the weight (1.10–1.30 g/cm³)). Weighing is recommended for colour products."
@@ -368,7 +368,7 @@ def k4(br, p, base):
             asked is None and actions == ["cardState", "card", "attach"] and alerts[0].endswith("Card updates are not switched on yet; a new card was created.") and p.errs() == [], (actions, alerts, p.errs()))
     p.ev("__t.fail = { cardState: { status: 502, message: 'Could not reach Trello. Please try again.' } }; 1"); _, _, actions, alerts = press()
     b.check("K4 the card cannot be checked: nothing is created", actions == ["cardState"] and "Nothing was changed on Trello" in alerts[0], (actions, alerts))
-    p.ev("__t.attachments = [{ id: 'old1', name: %s, date: '2026-12-01' }]; __t.fail = {}; 1" % json.dumps(name))   # a card made before PDFs carried a version number
+    p.ev("__t.attachments = [{ id: 'old1', name: %s, date: '2026-12-01' }]; __t.fail = {}; 1" % json.dumps(name))
     _, _, actions, alerts = press(UPDATE)
     b.check("K4 update of a card with a plain-named PDF: the new PDF is uploaded as V2 first, then the plain one becomes V1",
             actions == ["cardState", "attach", "versionAttachment", "updateCard", "comment"] and [a["name"] for a in p.ev("__t.attachments")] == [v1, v2] and "The earlier PDF is now named" in alerts[0],

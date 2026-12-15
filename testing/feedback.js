@@ -1,11 +1,5 @@
 // Grabs the page's <h1> — the calculator name — regardless of which
-// classes it carries. Every calculator page (alexseal.html, awlgrip.html,
-// clothcalc.html, epifanespoly.html, mekpcalc.html) currently uses
-// h1.mp-hero-title, but the selector below doesn't depend on that class.
-// The old selector ("h1.text-center.my-4") only matched by coincidence
-// on clothcalc.html and silently fell back to the hardcoded name below
-// on every other calculator page. Every calculator page has exactly one
-// <h1> — its title — so a bare "h1" selector works generically.
+// classes it carries. A bare "h1" selector matches the page title.
 function getCalculatorName() {
     let calculatorName = "Fiberglass Cloth Saturation Calculator"; // Default/Fallback name
     const pageTitleElement = document.querySelector("h1");
@@ -21,9 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (feedbackButton) {
         feedbackButton.addEventListener("click", function() {
-            // Pages with a real #feedbackModal (alexseal.html, awlgrip.html,
-            // epifanespoly.html and mekpcalc.html) open it instead of falling
-            // back to mailto.
+            // Pages with a #feedbackModal open it; other pages fall back to mailto.
             if (feedbackModal) {
                 const msg = document.getElementById("feedbackMsg");
                 if (msg) { msg.style.display = "none"; }

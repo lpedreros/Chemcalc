@@ -1,5 +1,5 @@
 // Fake world for the logo-import tests: Supabase Auth, PostgREST (profiles, logo_import_log), Storage, the open web and DNS. Nothing here touches a network.
-// PostgREST filters are decoded exactly as the real one does (URLSearchParams, one decode) and compared as WHOLE values, so an unencoded "&" in a filter breaks here as it would live.
+// PostgREST filters are decoded exactly as the real one does (URLSearchParams, one decode) and compared as WHOLE values.
 export const SUPA = 'https://proj.supabase.co';
 export const ENV = { SUPABASE_URL: SUPA, SUPABASE_ANON_KEY: 'eyJanonKeyForTests', SUPABASE_SERVICE_ROLE_KEY: 'eyJserviceRoleKeyForTests' };
 export const UID_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';

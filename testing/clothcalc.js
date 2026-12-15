@@ -1,4 +1,4 @@
-// clothcalc.js - v12.7.8 (Fixes small value display: avoids zeros, adds dual imperial/metric display for tiny amounts)
+// clothcalc.js - small values show a dual imperial/metric display instead of zero
 
 document.addEventListener("DOMContentLoaded", () => {
 
@@ -16,14 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const unitsSelect = document.getElementById("units");
   const resinTypeSelect = document.getElementById("resin-type");
 
-  // affiliate_links.js's Supabase fetch is async and can resolve after this
-  // page's own init has already called displayAffiliateLinks() against a
-  // still-empty affiliateLinksData -- re-render once the fetch actually
-  // completes. Call displayAffiliateLinks(resinType) directly (not the
-  // full calculateResin()) -- calculateResin() also fires a
-  // logCalculation() analytics call, which must not run a second time as
-  // a side effect of this listener. Derive resinType the same way
-  // calculateResin() does (resinTypeSelect.value).
+  // Re-renders the affiliate links for the selected resin type once the affiliate links data has loaded.
   window.addEventListener('affiliateLinksReady', () => {
     displayAffiliateLinks(resinTypeSelect.value);
   }, { once: true });
@@ -53,10 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const mekpDropsEl = document.getElementById("mekp-drops");
   const clothResinRatioEl = document.getElementById("cloth-resin-ratio");
 
-  // sr-only, full-labeled-sentence mirrors for email-results.js's
-  // injectEmailCaptureUI (see clothcalc.html) -- the visible spans above
-  // hold bare values next to a separate .mp-compare-label element,
-  // which injectEmailCaptureUI can't see.
+  // sr-only, full-labeled-sentence mirrors of the visible result values, for the email copy.
   const clothEmailVolumeEl = document.getElementById("clothEmailVolume");
   const clothEmailWeightEl = document.getElementById("clothEmailWeight");
   const clothEmailHardenerEl = document.getElementById("clothEmailHardener");
@@ -74,8 +64,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const printLayersEl = document.getElementById("print-layers");
 
   let layerCount = 1;
-  // The page decides the starting units. They are read from its own pressed buttons (or the selected option), never
-  // assumed here, so this script and the HTML cannot disagree -- for example while one is uploaded and the other is not.
+  // The starting units are read from the page's own pressed buttons (or the selected option).
   const pressedUnit = (attr) => {
     const btn = document.querySelector(`.mp-unit-btn[${attr}][aria-pressed="true"]`);
     return btn ? btn.getAttribute(attr) : null;
@@ -196,7 +185,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 primaryDisplay = `${valueGal.toFixed(3)} gal`;
             }
         }
-        // every imperial volume (not the "< 0.01 mL" text, not zero) also shows its mL -- same valueLiters * 1000, same toFixed(2) as the small-amount case above
+        // every imperial volume (not the "< 0.01 mL" text, not zero) also shows its mL
         if (secondaryDisplay === "" && primaryDisplay !== "" && primaryDisplay.charAt(0) !== "<" && valueLiters !== 0) {
             secondaryDisplay = `(${(valueLiters * 1000).toFixed(2)} mL)`;
         }
@@ -229,8 +218,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return `${parts.primary} ${parts.secondary}`.trim();
   }
 
-  // On screen: imperial puts the mL on its own line, in a child span that starts with a space so the element's textContent still reads the
-  // one-line text. Metric and anything without an mL part is plain text exactly as before.
+  // On screen: imperial puts the mL on its own line, in a child span that starts with a space. Metric and anything without an mL part is plain text.
   function setVolumeText(el, valueLiters, displayUnit, system) {
     const parts = volumeParts(valueLiters, displayUnit, system);
     if (system === "imperial" && parts.secondary) {
@@ -412,7 +400,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function setupInitialUnitsAndInputs() {
-      // Keep the hidden controls and the temperature label on the same units read above.
+      // Sets the hidden controls and the temperature label to the units read above.
       if (tempUnitToggle) tempUnitToggle.checked = isFahrenheit;
       if (tempUnitLabel) tempUnitLabel.textContent = isFahrenheit ? "°F" : "°C";
       if (!resultSystemSelect) return;
@@ -523,14 +511,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     affiliateLinksList.innerHTML = "";
-    // Curated selection (material-selection.js): job.keys branches by
-    // resinType and is the explicit list this calculator actually needs --
-    // no more identityTags/isResinJob tag-sweep (that matched too broadly).
-    // identityTags:[] and isResinJob:false mean selectMaterialKeys' tag
-    // sweep now only ever contributes universal-tagged rows, same as
-    // Awlgrip. cleanupKeys (same for all 3 resin types) are the chemistry-
-    // specific post-work solvents; universal-tagged rows already cover
-    // general pre-work cleanup.
+    // Curated selection: job.keys branches by resinType; cleanupKeys (same for all 3 resin types) are the chemistry-specific post-work solvents.
     const CLOTHCALC_KEYS_BY_RESIN = {
       polyester: [
         'polyester_resin_1gallon_kit_with_mekp',
@@ -582,26 +563,13 @@ document.addEventListener("DOMContentLoaded", () => {
         'peel_ply_40_inch_x_400_inch'
       ]
     };
-    // role:'base' -- the catalyst/hardener quantity this calculator's math
-    // actually computes (mekpCcs for polyester/vinylester, set in
-    // calculateResin()). Epoxy has no base item:
-    // resinVolumeLiters/hardenerVolumeLiters
-    // are computed, but the hardener has two alternative product choices
-    // (fast/slow cure) the code never picks between -- same "multiple
-    // competing SKUs, none uniquely the computed one" situation as the
-    // resin-kit links above (CLOTHCALC_KEYS_BY_RESIN), so
-    // epoxy_resin_base_1gallon and both hardener
-    // keys stay role:'suggestion' (they land in the Materials & Supplies
-    // fallback section, not a bucket, since they carry only the 'epoxy'
-    // chemistry-identity tag).
+    // Base keys: the catalyst product this calculator computes for polyester and vinylester; epoxy has none.
     const CLOTHCALC_BASE_KEYS_BY_RESIN = {
       polyester: ['mekp_catalyst_8oz_236cc'],
       vinylester: ['mekp_catalyst_8oz_236cc'],
       epoxy: []
     };
-    // ClothCalc only calculates saturation volumes -- it never has fairing
-    // compound in its selection. Excluded explicitly rather than relying
-    // on it just happening to be empty.
+    // Material buckets shown; fairing compound is not part of this calculator's selection.
     const CLOTHCALC_ALLOWED_BUCKETS = ['PPE', 'Prep & Masking', 'Mixing', 'Application', 'Finishing'];
     const job = {
       isResinJob: false,
@@ -626,10 +594,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (affiliateLinksContainer) affiliateLinksContainer.style.display = hasDisplayedLinks ? "block" : "none";
   }
 
-  // Epoxy-only hardener product advisory (fast-cure vs. slow-cure, by
-  // temperature) -- separate from computeClothAdvisory()'s general
-  // cure-temperature warning below. Non-blocking informational text,
-  // does not touch the resin-volume math or mix-ratio dropdown.
+  // Epoxy-only hardener product advisory (fast-cure vs. slow-cure, by temperature). Informational text only.
   function computeEpoxyHardenerAdvisory(rawTemp, isFahrenheitFlag) {
     if (rawTemp === '' || rawTemp === null || isNaN(rawTemp)) return null;
     var f = isFahrenheitFlag ? rawTemp : celsiusToFahrenheit(rawTemp);
@@ -663,11 +628,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Ambient-temperature advisory, resin-dependent. Polyester/vinylester shares MEKP's
-  // breakpoints/copy verbatim (mekpcalc-ui.js's computeAdvisory) — single source of
-  // truth in spec, duplicated here only because this is a separate vanilla file with
-  // no shared module system. Epoxy has its own breakpoints/copy. Copy is Editor-approved
-  // final text — do not edit wording.
+  // Ambient-temperature advisory, resin-dependent: polyester/vinylester and epoxy each have their own breakpoints and copy.
   function computeClothAdvisory(rawTemp, isFahrenheitFlag, resinType) {
     if (rawTemp === '' || rawTemp === null || isNaN(rawTemp)) return null;
     var f = isFahrenheitFlag ? rawTemp : celsiusToFahrenheit(rawTemp);
@@ -683,7 +644,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return { band: 'extreme-hot', text: range('90°F and above', '32.2°C (90°F) and above') + " — enough curing resin in one pot can run away with its own heat; don't mix a batch here." };
     }
 
-    // Polyester / vinylester — identical to MEKP calculator's bands.
+    // Polyester / vinylester bands.
     if (f < 60) return { band: 'extreme-cold', text: range('Below 60°F', 'Below 15.6°C (60°F)') + " — the cure doesn't slow, it stops; warm the shop or walk away." };
     if (f < 65) return { band: 'cool', text: range('60–65°F', '15.6–18.3°C (60–65°F)') + " — the resin's in no rush, and it shows; expect a longer, unhurried cure." };
     if (f < 75) return { band: 'ideal', text: range('65–75°F', '18.3–23.9°C (65–75°F)') + " — the resin behaves exactly as promised, which is rarer than you'd think." };
@@ -708,17 +669,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Dashed-placeholder print letterhead for calculateResin()'s early-
-  // return paths (blank/invalid length, blank/invalid width, zero valid
-  // layers, and the defensive !resinInfo case -- unreachable via the
-  // real <select>, but the same gap in kind, so fixed alongside the
-  // other three rather than left as a known miss). Without this, the
-  // letterhead kept showing the PRIOR successful calculation's real
-  // numbers after inputs were cleared/invalidated, and Print would
-  // generate a QR over that stale printout with no warning (Sentinel's
-  // post-437c891 QA). Mirrors MEKP's own empty-state render() call --
-  // same label strings and disclaimer text as this file's own success-
-  // path render() call below, not retyped from memory.
+  // Dashed-placeholder print letterhead for calculateResin()'s early-return paths (blank/invalid length or width, zero valid layers, missing resin info).
   function renderEmptyPrintLetterhead() {
     if (typeof ChemCalcPrintLetterhead === 'undefined') return;
     ChemCalcPrintLetterhead.render({
@@ -843,11 +794,7 @@ document.addEventListener("DOMContentLoaded", () => {
       mekpResultsContainer.style.display = "none";
     } else { // Polyester or Vinylester
       const tempC = isFahrenheit ? fahrenheitToCelsius(temp) : temp;
-      // MEKP-% now shares the standalone MEKP calculator's curve (mekp-
-      // curve.js) instead of a separately-authored one -- single source
-      // of truth. NaN falls back to the coldest/most-cautious tier
-      // (3.0%) rather than the old code's undocumented fallthrough to
-      // 0.8% -- deliberate.
+      // MEKP-% comes from the standalone MEKP calculator's curve (mekp-curve.js); NaN falls back to the coldest tier (3.0%).
       const recommendedNum = getRecommendedMekpPercent(tempC);
       mekpPercentage = recommendedNum === null ? 3.0 : recommendedNum;
 
@@ -867,12 +814,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (resinCostUnit === "gal") costPerLiter = resinCost * literToGallon;
       else if (resinCostUnit === "liter") costPerLiter = resinCost;
       else if (resinCostUnit === "kg") costPerLiter = resinCost * resinInfo.density;
-      // $/lb -> $/kg is also a MULTIPLY by kgToLb (kg is the heavier unit,
-      // so it costs more per unit): $10/lb * 2.20462 lb/kg = $22.05/kg,
-      // not $10/lb / 2.20462. The ticket's literal text for this branch
-      // still had it backwards even after the gal/kg fixes -- verified by
-      // cross-checking against equivalent gal/liter/kg prices, which only
-      // agree with * kgToLb, not / kgToLb.
+      // $/lb -> $/kg multiplies by kgToLb ($10/lb * 2.20462 lb/kg = $22.05/kg).
       else if (resinCostUnit === "lb") costPerLiter = (resinCost * kgToLb) * resinInfo.density;
       estimatedCost = (resinVolumeLiters + hardenerVolumeLiters) * costPerLiter;
     }
@@ -888,7 +830,6 @@ document.addEventListener("DOMContentLoaded", () => {
     clothResinRatioEl.textContent = `Average Cloth to Resin Ratio: 1:${avgClothResinRatio.toFixed(2)} by weight`;
 
     const selectedSystem = resultSystemSelect.value;
-    // resultUnit is already defined as: const resultUnit = resultVolumeUnitSelect.value;
 
     let weightDisplayUnit;
     if (selectedSystem === "imperial") {
@@ -897,38 +838,22 @@ document.addEventListener("DOMContentLoaded", () => {
         weightDisplayUnit = (resultUnit === "l") ? "kg" : "g";
     }
 
-    // "Total Resin Needed" hero -- epoxy shows the COMBINED resin+hardener
-    // volume. Round 2 left this as base-resin-only for both types, which
-    // read as broken once the Hardener/Catalyst box below also showed
-    // that same base-resin number next to itself (Leo, 2026-09-1X) --
-    // the hero has to actually BE the sum the split box decomposes.
-    // Poly/Vinylester: unchanged, base resin only.
+    // "Total Resin Needed" hero: epoxy shows the combined resin+hardener volume; polyester/vinylester show base resin only.
     const heroVolumeLiters = (resinType === "epoxy") ? (resinVolumeLiters + hardenerVolumeLiters) : resinVolumeLiters;
     setVolumeText(resinVolumeEl, heroVolumeLiters, resultUnit, selectedSystem);
     clothEmailVolumeEl.textContent = "Total resin needed: " + formatDisplayVolume(heroVolumeLiters, resultUnit, selectedSystem);
 
-    // Resin Weight box -- same combined-vs-base-only split as the hero,
-    // and the same label distinction ("Total Resin Weight" for epoxy vs.
-    // plain "Resin Weight" -- no "Base" qualifier needed for
-    // Poly/Vinylester since nothing sits next to it to disambiguate from,
-    // now that the Hardener/Catalyst box is hidden entirely for those types).
+    // Resin Weight box: epoxy shows the combined weight labelled "Total Resin Weight"; polyester/vinylester show the base resin weight labelled "Resin Weight".
     const totalResinWeightKg = (resinType === "epoxy") ? (totalResinKg + hardenerWeightKg) : totalResinKg;
     if (resinWeightLabelEl) resinWeightLabelEl.textContent = (resinType === "epoxy") ? "Total Resin Weight" : "Resin Weight";
     resinWeightEl.textContent = formatDisplayWeight(totalResinWeightKg, weightDisplayUnit, selectedSystem);
     clothEmailWeightEl.textContent = (resinWeightLabelEl ? resinWeightLabelEl.textContent : "Resin Weight") + ": " + resinWeightEl.textContent;
 
-    // Hardener/Catalyst box -- epoxy only. Poly/Vinylester's own MEKP-%
-    // detail block below already covers that case under MEKP's own
-    // "Catalyst" terminology; this box duplicated it under a generic
-    // label. Reverted to hidden entirely (not just its value blanked)
-    // for Poly/Vinylester -- matches this box's pre-Round-2 behavior,
-    // and sidesteps any stale-value-on-resin-type-switch failure mode
-    // regardless of root cause.
+    // Hardener/Catalyst box: shown for epoxy only, hidden entirely for polyester/vinylester.
     const hardenerBoxEl = hardenerAmountEl.closest('.mp-compare-box');
     if (resinType === "epoxy") {
       if (hardenerBoxEl) hardenerBoxEl.style.display = "";
-      // Same key already used to derive ratioParts above -- e.g.
-      // "3:1v" -> "3:1", "100:45w" -> "100:45".
+      // Ratio label from the mix-ratio key, e.g. "3:1v" -> "3:1", "100:45w" -> "100:45".
       const ratioLabel = epoxyMixRatio.replace(/[^0-9:]/g, '');
       if (hardenerLabelEl) hardenerLabelEl.textContent = `Resin : Hardener (${ratioLabel})`;
       const resinVolDisplay = formatDisplayVolume(resinVolumeLiters, resultUnit, selectedSystem);
@@ -939,7 +864,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const hardenerParts = volumeParts(hardenerVolumeLiters, resultUnit, selectedSystem);
       const hardenerLabelText = hardenerLabelEl ? hardenerLabelEl.textContent : "Resin : Hardener";
       if (selectedSystem === "imperial" && resinParts.secondary && hardenerParts.secondary) {
-        // Imperial: volumes, then the weights line (as before), then one more line with the two mL amounts.
+        // Imperial: volumes, then the weights line, then one more line with the two mL amounts.
         const mlOf = (secondary) => secondary.replace(/^\(/, "").replace(/\)$/, "");   // "(11.83 mL)" -> "11.83 mL"
         const mlLine = `(${mlOf(resinParts.secondary)} : ${mlOf(hardenerParts.secondary)})`;
         hardenerAmountEl.textContent = `${resinParts.primary} : ${hardenerParts.primary}`;
@@ -962,12 +887,7 @@ document.addEventListener("DOMContentLoaded", () => {
       clothEmailHardenerEl.style.display = "none";
     }
 
-    // Estimated Cost normally spans both grid columns (.mp-compare-box-wide
-    // -- its value can run long), but when Hardener/Catalyst is hidden
-    // (Poly/Vinylester) that leaves Working Time alone on its own row
-    // with an empty gap next to it instead of the two sharing a row.
-    // Only stay wide when Hardener/Catalyst is genuinely occupying its
-    // usual grid cell.
+    // Estimated Cost spans both grid columns (.mp-compare-box-wide) only when Hardener/Catalyst is shown (epoxy).
     const estimatedCostBoxEl = estimatedCostEl.closest('.mp-compare-box');
     if (estimatedCostBoxEl) {
       estimatedCostBoxEl.classList.toggle('mp-compare-box-wide', resinType === "epoxy");
@@ -977,7 +897,7 @@ document.addEventListener("DOMContentLoaded", () => {
     mekpCcsEl.textContent = `${mekpCcs.toFixed(1)} mL`;
     mekpDropsEl.textContent = `${mekpDrops.toFixed(0)} drops`;
     workingTimeEl.textContent = `~${workingTime.toFixed(0)} minutes`;
-    // No resin cost entered: show the page's empty value, not "$0.00", which reads as a real cost.
+    // No resin cost entered: show the page's empty value instead of "$0.00".
     estimatedCostEl.textContent = resinCost > 0 ? `$${estimatedCost.toFixed(2)}` : "—";
     clothEmailCostEl.textContent = "Estimated Cost: " + estimatedCostEl.textContent;
 
@@ -999,16 +919,13 @@ document.addEventListener("DOMContentLoaded", () => {
     displayAffiliateLinks(resinType);
 
     // ── Analytics: log this calculation (fire-and-forget) ──
-    // Guard: only log when user has entered real dimensions (function already returns early for <= 0)
+    // Only logs when real dimensions are entered.
     if (typeof logCalculation === 'function' && length > 0 && width > 0) {
       const CC = window.CC_UNITS;
       const dimUnitMap = { in: CC.IN, ft: CC.FT, cm: CC.CM, m: CC.M };
       const resultVolUnitMap = { gal: CC.GAL, qt: CC.QT, floz: CC.FLOZ, l: CC.L, ml: CC.ML };
       const dimUnit = dimUnitMap[units];
-      // tempCForWorkingTime (computed above, used in the working-time
-      // formula) is already temp converted to Celsius regardless of
-      // resinType -- reused here as temperature's canonical base rather
-      // than re-deriving the same conversion a second time.
+      // Temperature in Celsius (computed above for the working-time formula), whatever the resin type.
       const _ccInputs = {
         length:        { value: length, unit: dimUnit },
         width:         { value: width, unit: dimUnit },
@@ -1020,13 +937,7 @@ document.addEventListener("DOMContentLoaded", () => {
         resultUnit:    resultVolUnitMap[resultUnit]
       };
       const _ccResults = {
-        // heroVolumeLiters/totalResinWeightKg are the COMBINED (resin +
-        // hardener) numbers for epoxy -- the ones actually shown in the
-        // hero/weight boxes (see the comments above where they're
-        // computed). resinVolumeLiters/totalResinKg (base-resin-only)
-        // are logged separately below, under the "hardener" field, since
-        // that's the box that actually displays the base-vs-hardener
-        // split for epoxy.
+        // Epoxy: the combined (resin + hardener) amounts shown in the hero/weight boxes; the base-resin-only amounts are logged under the "hardener" field.
         resinVolume:   { value: heroVolumeLiters, unit: CC.L },
         resinWeight:   { value: totalResinWeightKg, unit: CC.KG },
         hardener:      (resinType === 'epoxy') ? {
@@ -1040,13 +951,12 @@ document.addEventListener("DOMContentLoaded", () => {
         estimatedCost: { value: estimatedCost, unit: CC.USD }
       };
       logCalculation('clothcalc', _ccInputs, _ccResults);
-      // Cached for Print/Email Me to log this settled answer immediately
-      // (see calc-tracker.js's logCalculation immediate=true path).
+      // Cached for Print/Email Me.
       window._ccLastCalc = { calculator: 'clothcalc', inputs: _ccInputs, results: _ccResults };
     }
 
     // The email copy carries what the screen and the printed sheet show: the ratio, the working time and, for polyester and
-    // vinylester, the catalyst. (The cost basis and the estimates note are listed for it by their own ids.)
+    // vinylester, the catalyst.
     clothEmailRatioEl.textContent = clothResinRatioEl.textContent;
     clothEmailWorkingTimeEl.textContent = "Working Time: " + workingTimeEl.textContent;
     const mekpShown = resinType !== 'epoxy' && !!(mekpPercentageEl.textContent || mekpCcsEl.textContent || mekpDropsEl.textContent);
@@ -1110,11 +1020,7 @@ document.addEventListener("DOMContentLoaded", () => {
         handleRemoveLayer(event);
       }
     });
-    // Delegated so it covers layers added later by handleAddLayer() too.
-    // Without this, picking a material for an existing layer never
-    // recalculates -- the results panel silently keeps showing whatever
-    // was last computed (e.g. that layer's just-cloned default material
-    // from handleAddLayer(), not the material actually selected).
+    // Delegated: a change of any layer's material recalculates, for layers added later too.
     if (layersContainer) layersContainer.addEventListener("change", (event) => {
       if (event.target.classList.contains("material-type")) {
         calculateResin();
@@ -1138,11 +1044,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (resultSystemSelect) resultSystemSelect.addEventListener("change", handleResultSystemChange);
   }
 
-  // Wires the visible °F/°C segmented-pill toggle (.mp-unit-btn) to the
-  // real hidden <input id="temp-unit-toggle"> that setupEventListeners()
-  // already listens on -- mirrors mekpcalc-ui.js's initTempUnitToggle()
-  // pattern exactly. No calculation logic here; handleTempUnitToggle()
-  // (unchanged) does all the real work once the "change" event fires.
+  // Wires the visible °F/°C segmented-pill toggle (.mp-unit-btn) to the hidden <input id="temp-unit-toggle"> and dispatches its "change" event.
   function initTempUnitToggle() {
     const hidden = document.getElementById('temp-unit-toggle');
     const buttons = Array.from(document.querySelectorAll('.mp-unit-btn[data-tempunit]'));
@@ -1154,8 +1056,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const active = btn.getAttribute('data-tempunit') === unit;
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
-      // clothcalc.js's own "change" listener on #temp-unit-toggle
-      // (registered in setupEventListeners()) re-runs handleTempUnitToggle().
+      // The hidden toggle's "change" event re-runs handleTempUnitToggle().
       hidden.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
@@ -1167,21 +1068,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Wires the visible Metric/Imperial segmented-pill toggle (.mp-unit-btn)
-  // to the real hidden <select id="result-system"> that setupEventListeners()
-  // already listens on -- mirrors initTempUnitToggle() above exactly.
-  //
-  // Also keeps the temperature-unit toggle paired with the measurement
-  // system (metric<->celsius, imperial<->fahrenheit), same fix as
-  // mekpcalc-ui.js's setSystem(). If the temp toggle doesn't already
-  // match, convert #temperature's value with the existing
-  // celsiusToFahrenheit/fahrenheitToCelsius functions and update the temp
-  // toggle's hidden checkbox + button states + label directly, WITHOUT
-  // dispatching #temp-unit-toggle's own "change" event -- that would run
-  // calculateResin() a second time (once here, once via #result-system's
-  // own change below), including a second logCalculation() analytics
-  // call. handleResultSystemChange() (unchanged) does the real work once
-  // this function's single "change" event on #result-system fires.
+  // Wires the visible Metric/Imperial segmented-pill toggle (.mp-unit-btn) to the hidden <select id="result-system">.
+  // Also pairs the temperature-unit toggle with the measurement system (metric<->celsius, imperial<->fahrenheit):
+  // when it doesn't match, #temperature's value is converted and the temp toggle's checkbox, buttons and label are updated directly,
+  // without dispatching the temp toggle's own "change" event.
   function initResultSystemToggle() {
     const hidden = document.getElementById('result-system');
     const buttons = Array.from(document.querySelectorAll('.mp-unit-btn[data-system]'));
@@ -1211,8 +1101,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const active = btn.getAttribute('data-system') === system;
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
-      // clothcalc.js's own "change" listener on #result-system
-      // (registered in setupEventListeners()) re-runs handleResultSystemChange().
+      // The hidden select's "change" event re-runs handleResultSystemChange().
       hidden.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
@@ -1238,13 +1127,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const printButton = document.getElementById("printButton");
 
-  // #printQrCode is not looked up here: print-letterhead.js's render()
-  // rebuilds it fresh inside #printLetterhead on every calculateResin()
-  // run (the empty-state letterhead included, so it already exists by the
-  // time this setup code runs), and that innerHTML rebuild would detach
-  // any reference captured here the moment the next calculation runs.
-  // The click handler below (already guarded on lastCalculatedResults)
-  // does its own fresh lookup instead.
+  // #printQrCode is not looked up here; the click handler below looks it up fresh.
   if (printButton && typeof QRCode !== "undefined") {
     printButton.addEventListener("click", (event) => {
       event.preventDefault();

@@ -1,4 +1,4 @@
-"""What the calculators work out, compared with the values recorded at commit 4e9743b.
+"""What the calculators work out, compared with the recorded values.
 
     python tools/verify/amounts_check.py             compare (exit 1 on any difference)
     python tools/verify/amounts_check.py --capture   rewrite tools/verify/amounts_baseline.json from the site under test

@@ -5,18 +5,14 @@
     python css_checks.py orphans   --base REV      classes whose CSS you deleted but a page or script still uses
     python css_checks.py inventory                 duplicated declaration groups (candidates to share)
 
-REV defaults to HEAD. Run `integrity` and `dead` after every CSS refactor; run
-`orphans` against the commit before the whole refactor.
+REV defaults to HEAD.
 
 What each one catches:
-  integrity  A literal "*/" inside a comment body closes it early and swallows the
-             rules after it (this has happened twice); unbalanced braces.
-  dead       A compound selector (".x:first-child", ".a, .b") that still names a class
-             you removed from the markup keeps "working" in the file but matches
-             nothing -- a silent regression a selector diff will not show.
+  integrity  A literal "*/" inside a comment body, which closes the comment early; unbalanced braces.
+  dead       A compound selector (".x:first-child", ".a, .b") that names a class no page or script uses.
   orphans    Markup you missed: a class whose CSS is gone but is still on an element.
-             ID strings that happen to look like a class name are reported too
-             (e.g. an id passed to getElementById); check the hit before acting.
+             ID strings that look like a class name are reported too
+             (e.g. an id passed to getElementById).
 """
 import collections
 import re

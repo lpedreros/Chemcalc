@@ -58,11 +58,11 @@ export function createWorld() {
       const token = (headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (token === ANON_KEY) return json(403, { code: 403, error_code: 'bad_jwt', msg: 'invalid claim: missing sub claim' });
       const uid = w.sessions.get(token);
-      if (!uid) return json(403, { code: 403, error_code: 'bad_jwt', msg: 'invalid JWT: unable to parse or verify signature' }); // real Auth answers 403 bad_jwt (checked 2026-10-08)
+      if (!uid) return json(403, { code: 403, error_code: 'bad_jwt', msg: 'invalid JWT: unable to parse or verify signature' }); // real Auth answers 403 bad_jwt
       return json(200, { id: uid, email: 'x@example.test', is_anonymous: false });
     }
 
-    // The three Vault SQL functions (supabase/migrations/20261009212435_trello_credentials_to_vault.sql), emulated over the same
+    // The three Vault SQL functions, emulated over the same
     // in-memory profiles. Same contract: read -> [{api_key, token}] (nulls when not connected), store/clear -> true, or false for no such profile.
     const rpc = /^\/rest\/v1\/rpc\/(trello_(?:read|store|clear)_credentials)$/.exec(u.pathname);
     if (rpc) {

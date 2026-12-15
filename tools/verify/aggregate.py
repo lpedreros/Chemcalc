@@ -2,10 +2,8 @@
 
     python aggregate.py A B
 
-Use this for a before/after of a whole round of work: it lists each distinct
-(page, kind, property) change once, with a count, the widths it appears at, and
-an example, so you can check the list against what you meant to change.
-Rectangles and sizes are left out (they are knock-on effects of other changes).
+Lists each distinct (page, kind, property) change once, with a count, the widths it appears at, and
+an example. Rectangles and sizes are left out.
 """
 import collections
 import sys

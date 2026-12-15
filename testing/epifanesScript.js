@@ -1,5 +1,4 @@
-/* epifanesScript.js - v3.0 (Product + application-method selectors added;
-   see build report for the .mp-* visual rebuild this pairs with) */
+/* epifanesScript.js */
 
 document.addEventListener("DOMContentLoaded", () => {
   const totalVolumeInput = document.getElementById("totalVolume");
@@ -40,9 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Check if essential elements exist. Thinner label/value, the sr-only
   // email mirrors, the two product/method notes and the method toggle
-  // buttons are soft-checked at their own use sites instead (same
-  // philosophy as the original guard, which already treated
-  // resultThinnerDisplay as optional).
+  // buttons are checked where they are used.
   if (!totalVolumeInput || !volumeUnitSelect || !productSelect || !methodSelect ||
       !resultBaseLabelEl || !resultBaseDisplay || !resultHardenerLabelEl || !resultHardenerDisplay ||
       !inputModeSelect || !areaInput || !areaUnitSelect || !wasteSlider || !wasteValueEl ||
@@ -53,12 +50,8 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  // affiliate_links.js's Supabase fetch is async and can resolve after this
-  // DOMContentLoaded handler's own displayAffiliateLinks() call (below) has
-  // already run against a still-empty affiliateLinksData -- re-render once
-  // the fetch actually completes. displayAffiliateLinks() takes no args and
-  // is pure render (innerHTML rebuild only, no analytics), so it's safe to
-  // call directly here.
+  // Re-renders the affiliate links once affiliate_links.js's Supabase fetch
+  // completes.
   window.addEventListener('affiliateLinksReady', () => {
     displayAffiliateLinks();
   }, { once: true });
@@ -79,11 +72,9 @@ document.addEventListener("DOMContentLoaded", () => {
     gallons: 1 / 3785.41,
   };
 
-  // Human-readable unit labels for display/email only -- toCcs/fromCcs
-  // keys stay the lookup keys and analytics unit codes. "ounces" reads
-  // "fl oz", not "Ounces": these are fluid ounces (the page's own
-  // <option> reads "Fluid Ounces (US fl oz)", and the analytics comment
-  // below states "ounces" maps to FLOZ, not the mass OZ).
+  // Human-readable unit labels for display/email only. The toCcs/fromCcs
+  // keys are the lookup keys and analytics unit codes; "ounces" is fluid
+  // ounces (fl oz).
   const unitLabels = {
     ccs: "mL (cc)",
     ounces: "fl oz",
@@ -92,7 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
     gallons: "Gallons"
   };
 
-  // Weight units (the typed amount only). The split is the TDS ratio itself, 2 parts A : 1 part B by weight, so no density
+  // Weight units (the typed amount only). The split is 2 parts A : 1 part B by weight, so no density
   // is used. toG is for the analytics base figure; the pound and ounce factors are the site's shared ones.
   const KG_TO_LB = window.CC_CONVERT.KG_TO_LB;
   const LB_TO_OZ = window.CC_CONVERT.LB_TO_OZ;
@@ -102,7 +93,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ozwt:      { label: "oz wt", digits: 2, toG: 1000 / (KG_TO_LB * LB_TO_OZ), code: "OZ" },
     pounds:    { label: "lb",    digits: 3, toG: 1000 / KG_TO_LB,              code: "LB" }
   };
-  // Area to cover works out a volume, so weight units are switched off there; this is the volume unit each one falls back to.
+  // Area mode uses volume units; this is the volume unit each weight unit falls back to.
   const volumeForWeight = { grams: "ccs", kilograms: "liters", ozwt: "ounces", pounds: "quarts" };
   let unitBeforeArea = null;
   const scaleBoxEl = document.getElementById("epifanesScaleBox");
@@ -146,16 +137,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (emailScaleEl) { emailScaleEl.textContent = text; emailScaleEl.style.display = text ? "" : "none"; }
   }
 
-  // Component densities in g/cm3 at 20 C (68 F), used to turn the TDS mix
+  // Component densities in g/cm3 at 20 C (68 F), used to turn the mix
   // ratio (2 parts A : 1 part B BY WEIGHT) into a volume split.
-  // - Source: Epifanes safety data sheets, Section 9, "Density at 20 C (68 F)";
-  //   mix ratio 2:1 by weight from each TDS.
-  // - EN-105 and EN-110: one SDS covers all colours; the TDS says the mixed
-  //   density varies by colour (1,10 - 1,30 g/cm3), so the SDS value is used
-  //   as an approximation.
-  // - EN-009 and EN-010: the TDS prints a mixed density of 1,035 g/cm3, which
-  //   does not match the two SDS component densities; the SDS component
-  //   densities are used.
   const componentDensities = {
     en009: { A: 1.07,  B: 1.05165 },
     en010: { A: 1.07,  B: 1.05165 },
@@ -170,32 +153,13 @@ document.addEventListener("DOMContentLoaded", () => {
   let lastCoverageParts = [];
 
   // ── Area mode: coverage and coats per product ──────────────────────
-  // Source: each Epifanes TDS (Technical Data Sheet, MARCH 2022), page 2:
-  // "Theoretical coverage" and the Step 3 "Numb. of coats" row.
-  // - Coverage is the printed theoretical figure. The TDS "Practicle coverage"
-  //   line prints no number, so no real-world loss is built in here.
-  // - APPROXIMATION: the TDS does not say what the coverage is per (mixed A + B
-  //   before thinning, or after). It is treated as per liter of mixed A + B,
-  //   before thinning.
-  // - EN-009 and EN-110 print coverage per KG ("130ft2 per kg. @ 1 mil dry
-  //   film thickness"); the EN-009 page-1 badge says "130ft2/L" instead.
-  //   APPROXIMATION: per kg is converted to per liter with the mixed density
-  //   (kg per liter = g/cm3) = 3 / (2 / densityA + 1 / densityB), taking the
-  //   SDS densities from componentDensities above.
-  // - EN-012: TDS prints "3-4" coats; the lower number is used (approximation).
-  // - EN-105: TDS prints "At least 3 coats" and "Total of 4 mil dry" (page 2,
-  //   system build-up); the coverage is quoted at 1.5 mil. The coats count is
-  //   not used for the amount: it is scaled from the coverage figure by
-  //   totalMil / mil = 4 / 1.5.
-  // - EN-110: TDS prints "3 coats or more", "Film thickness per coat dry
-  //   1-1.5 mil dft" and "Total film thickness 3.5-4.5 mil dft"; the coverage
-  //   is quoted at 1 mil. The coats count is not used for the amount.
-  //   APPROXIMATION: the lower total, 3.5 mil, is used (consistent with the
-  //   other minimum choices), scaled from the coverage figure by 3.5 / 1.
-  // - EN-105 and EN-110: linear scaling of dry film thickness is the
-  //   approximation (the TDS gives no formula).
-  // - totalMil, where present, is the printed total dry film thickness; the
-  //   other four products have none and use coats x coverage.
+  // perLiter / perKg: theoretical coverage in ft2 per liter or per kg of
+  // mixed A + B before thinning; perKg is converted to per liter with the
+  // mixed density (kg per liter = g/cm3) = 3 / (2 / densityA + 1 / densityB).
+  // coats: number of coats. mil: dry film thickness the coverage is quoted
+  // at. totalMil, where present, is the total dry film thickness; the amount
+  // is then scaled by totalMil / mil instead of using coats. No real-world
+  // loss is built in.
   const coverageData = {
     en009: { perKg: 130,     coats: 3, mil: 1 },
     en010: { perLiter: 150,  coats: 2, mil: 1.5 },
@@ -205,8 +169,7 @@ document.addEventListener("DOMContentLoaded", () => {
     en110: { perKg: 130,     coats: 3, mil: 1,   totalMil: 3.5 }
   };
 
-  // ft2 per m2 -- same value alexsealscript.js and awlgripscript.js use
-  // ("identical to awlgripscript.js"); there is no shared conversion file.
+  // ft2 per m2.
   const areaToFt2 = { ft2: 1, m2: 10.7639 };
   const areaUnitLabels = { ft2: "ft²", m2: "m²" };
 
@@ -226,7 +189,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Standard line supports Brush/Roll and Spray; PU Speedcoat is
-  // spray-only by manufacturer design. Colour products (both lines) get
+  // spray-only. Colour products (both lines) get
   // the "(colour)" result label instead of "(clear)".
   const speedcoatProducts = ['en012', 'en013', 'en110'];
   const colourProducts = ['en105', 'en110'];
@@ -245,7 +208,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const av = (areaInput.value || '').trim();
     const areaText = av ? (av + ' ' + (areaUnitLabels[areaUnitSelect.value] || '')) : '—';
     // Area mode swaps the Amount row for Area + Waste rows and adds the
-    // Total Mixed Volume row and the coverage note; volume mode is unchanged.
+    // Total Mixed Volume row and the coverage note.
     const recap = [
       { label: 'Product', value: selectedOptionText(productSelect) || '—' },
       { label: 'Method', value: selectedOptionText(methodSelect) || '—' }
@@ -339,12 +302,9 @@ document.addEventListener("DOMContentLoaded", () => {
     affiliateLinksContainer.style.display = hasDisplayedLinks ? "block" : "none";
   }
 
-  // ── Application Method toggle shim ──────────────────────────────────
-  // Same pattern as awlgrip.html's methodType toggle (see
-  // awlgripcalc-ui.js), folded directly in here since this page only has
-  // the one toggle to sync -- no separate -ui.js file needed. The hidden
-  // <select id="epifanesMethod"> stays the source of truth; the visible
-  // buttons just mirror it.
+  // ── Application Method toggle ───────────────────────────────────────
+  // The hidden select epifanesMethod is the source of truth; the visible
+  // buttons mirror it.
   function syncMethodButtons() {
     if (!methodButtons.length) return;
     const brushOption = methodSelect.querySelector('option[value="brush"]');
@@ -364,16 +324,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const value = btn.getAttribute('data-method');
       if (btn.disabled || methodSelect.value === value) return;
       methodSelect.value = value;
-      // methodSelect's own "change" listener (registered below) re-runs
-      // calculateEpifanes(), which calls syncMethodButtons() itself.
+      // The change listener below re-runs calculateEpifanes().
       methodSelect.dispatchEvent(new Event('change', { bubbles: true }));
     });
   });
 
   // ── Thinner advisory (product + method aware, NOT computed) ─────────
-  // Deliberately advisory rather than a calculated volume: the real TDS
-  // gives ranges that vary by coat and substrate, not one number per
-  // product, so a single computed figure would be invented precision.
   function thinnerAdvisory(productType, methodType) {
     if (speedcoatProducts.indexOf(productType) !== -1) {
       return "Thin 15-20%. Use Epifanes PU Speedcoat Spraythinner - a different product from the standard line's spray thinner.";
@@ -392,11 +348,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (emailThinnerEl) emailThinnerEl.textContent = label + ": " + text;
   }
 
-  // Label/value split (visual rebuild only): .mp-compare-box splits the
-  // label and value into two separate spans, so both are written here
-  // together, plus the sr-only "Label: value" mirrors for
-  // injectEmailCaptureUI (see build report -- .mp-compare-value alone
-  // can't be read as a full sentence, same fix awlgrip.html needed).
+  // Writes the label and value spans of .mp-compare-box, plus the sr-only
+  // "Label: value" email mirrors.
   // baseNote/hardenerNote (optional) are the " (y mL)" parts: on screen they sit on their own line in a child span (which starts with a
   // space, so the element's textContent -- what the print recap reads -- is the one-line "x (y mL)"); the email mirrors get the same one line.
   function showValue(el, value, note) {
@@ -419,8 +372,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ── Input mode (Total volume / Area to cover) ───────────────────────
-  // Same pattern as the Application Method toggle: the hidden select
-  // #epifanesInputMode is the source of truth, the buttons mirror it.
+  // The hidden select #epifanesInputMode is the source of truth, the buttons mirror it.
   function syncInputModeUI() {
     const isArea = inputModeSelect.value === 'area';
     inputModeButtons.forEach((btn) => {
@@ -442,9 +394,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Area-mode text mirrors (email + coverage note). Cleared with
-  // display:none in volume mode, so email-results.js (which skips hidden
-  // elements) adds nothing and volume-mode output is identical to before.
+  // Area-mode text mirrors (email + coverage note). Hidden with
+  // display:none in volume mode.
   function setAreaMirrors(show, areaText, wasteText, totalText, coverageParts) {
     const set = (el, text) => {
       if (!el) return;
@@ -473,23 +424,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const isSpeedcoat = speedcoatProducts.indexOf(productType) !== -1;
     const isColour = colourProducts.indexOf(productType) !== -1;
 
-    // Speedcoat constraint: force + lock Spray, disable Brush/Roll --
-    // same mechanism awlgripscript.js uses to disable its real
-    // <option value="roll"> for spray-only products.
+    // Speedcoat constraint: force + lock Spray, disable Brush/Roll.
     const brushOption = methodSelect.querySelector('option[value="brush"]');
     if (brushOption) brushOption.disabled = isSpeedcoat;
     if (isSpeedcoat && methodSelect.value === 'brush') {
       methodSelect.value = 'spray';
     }
-    // Re-sync the visible toggle buttons every time, so a Speedcoat
-    // product selection VISIBLY moves the toggle to Spray instead of
-    // leaving Brush/Roll highlighted while spray values are computed.
+    // Re-syncs the visible toggle buttons.
     syncMethodButtons();
 
     const methodType = methodSelect.value;
 
-    // Product/method-driven notes -- same style="display:none;" + JS
-    // pattern as awlgrip.html's productNoteAwlcraftSE/productNoteHDTClear.
+    // Product/method-driven notes, shown or hidden by display style.
     if (noteSpeedcoatEl) noteSpeedcoatEl.style.display = isSpeedcoat ? "block" : "none";
     if (noteSprayGuidanceEl) noteSprayGuidanceEl.style.display = (!isSpeedcoat && methodType === 'spray') ? "block" : "none";
 
@@ -505,8 +451,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const totalVolumeValue = parseFloat(totalVolumeInput.value) || 0;
     const areaValue = parseFloat(areaInput.value) || 0;
     const unit = volumeUnitSelect.value;
-    // Waste allowance is the user's own slider (0 to 25%, starts at 0), not a
-    // number from any Epifanes document.
+    // Waste allowance: the slider value (0 to 25%, starts at 0).
     const wastePercent = parseFloat(wasteSlider.value) || 0;
     wasteValueEl.textContent = wastePercent + "%";
 
@@ -542,8 +487,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Area mode: total mixed liters = area x coats / coverage per liter, plus
-    // the waste allowance. The 2:1 split below then runs exactly as it does
-    // for a typed volume.
+    // the waste allowance.
     let totalVolumeCcs;
     let areaFt2 = 0;
     let coverageInfo = null;
@@ -558,7 +502,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       areaFt2 = areaValue * (areaToFt2[areaUnitSelect.value] || 0);
-      // Film factor: coats, or (EN-105, EN-110) the printed total film
+      // Film factor: coats, or (EN-105, EN-110) the total film
       // thickness relative to the mil the coverage is quoted at.
       const filmFactor = cd.totalMil ? cd.totalMil / cd.mil : cd.coats;
       const litersNeeded = areaFt2 * filmFactor / covPerLiter * (1 + wastePercent / 100);
@@ -629,14 +573,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ── Analytics: log this calculation (fire-and-forget) ──
-    // Guard: function already returns early for <= 0, but be explicit
+    // Guard: only logs when the input is greater than 0
     if (typeof logCalculation === 'function' && (isArea ? areaValue > 0 : totalVolumeValue > 0)) {
       const CC = window.CC_UNITS;
       // toCcs/fromCcs keys ("ounces" etc.) are volumes of mixed paint,
       // not mass -- "ounces" maps to FLOZ, not the mass OZ.
       const unitMap = { ccs: CC.CCS, ounces: CC.FLOZ, liters: CC.L, quarts: CC.QT, gallons: CC.GAL };
-      // Volume mode logs exactly the object it always did; area mode adds
-      // fields only (inputMode, area, wastePercent, coats; results.total).
+      // Area mode adds the fields inputMode, area, wastePercent and coats to
+      // the inputs and total to the results.
       const _ccInputs = {
         productType: productType,
         methodType: methodType
@@ -657,8 +601,7 @@ document.addEventListener("DOMContentLoaded", () => {
         _ccResults.total = { value: totalVolumeOutput, unit: unitMap[unit], base: totalVolumeCcs, baseUnit: CC.CCS };
       }
       logCalculation('epifanes', _ccInputs, _ccResults);
-      // Cached for Print/Email Me to log this settled answer immediately
-      // (see calc-tracker.js's logCalculation immediate=true path).
+      // Cached for Print/Email Me to log this answer immediately.
       window._ccLastCalc = { calculator: 'epifanes', inputs: _ccInputs, results: _ccResults };
     }
 
@@ -670,7 +613,7 @@ document.addEventListener("DOMContentLoaded", () => {
   areaInput.addEventListener("input", calculateEpifanes);
   areaInput.addEventListener("keydown", (e) => { if (e.key === "-") e.preventDefault(); });
   areaUnitSelect.addEventListener("change", calculateEpifanes);
-  // Mirrors the Alexseal slider (alexsealscript.js updateReducerSliderGradient); the shared CSS reads --slider-fill.
+  // Sets --slider-fill on the waste slider, which the shared CSS reads.
   function updateWasteSliderGradient() {
     var min = parseFloat(wasteSlider.min) || 0;
     var max = parseFloat(wasteSlider.max) || 100;
@@ -682,7 +625,7 @@ document.addEventListener("DOMContentLoaded", () => {
   updateWasteSliderGradient();
   wasteSlider.addEventListener("input", updateWasteSliderGradient);
   wasteSlider.addEventListener("input", calculateEpifanes);
-  // A unit picked while in Area mode is the user's own: do not replace it with the earlier weight unit afterwards.
+  // Clears the remembered weight unit when the user picks a unit.
   volumeUnitSelect.addEventListener("change", () => { unitBeforeArea = null; });
   volumeUnitSelect.addEventListener("change", calculateEpifanes);
   productSelect.addEventListener("change", calculateEpifanes);
@@ -690,15 +633,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const printButton = document.getElementById("printButton");
 
-  // #printQrCode is not looked up here: it only exists once
-  // renderPrintLetterhead() has run at least once (it's built fresh
-  // inside #printLetterhead on every calculation, per print-letterhead
-  // .js's render()) -- at this point in setup, calculateEpifanes() below
-  // hasn't run yet, so it wouldn't exist yet either. The click handler
-  // below does its own fresh lookup instead, both to sidestep that
-  // ordering issue and because render()'s innerHTML rebuild would
-  // detach any reference captured here the moment the user changes an
-  // input anyway (same fix as every other calculator's print handler).
+  // #printQrCode is not looked up here; the click handler below looks it up fresh.
   if (printButton) {
     if (typeof QRCode !== "undefined") {
         printButton.addEventListener("click", (event) => {

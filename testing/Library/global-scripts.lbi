@@ -2,7 +2,7 @@
 <script>
 document.addEventListener("DOMContentLoaded", function() {
 
-    // 1. Mark the current page's link in the nav (aria-current; style.css shows it as active)
+    // Marks the current page's link in the nav with aria-current
     // Build the current page path to match root-relative hrefs (e.g. /index.html)
     var currentPath = window.location.pathname;
     // Normalise bare domain root to /index.html
@@ -14,8 +14,7 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     });
 
-    // 2. Mobile menu toggle
-    // data-bound prevents double-binding if a page already has its own toggle handler
+    // Mobile menu toggle, bound once (data-bound)
     var menuToggle = document.getElementById("menuToggle");
     var mainNav = document.getElementById("mainNav");
     if (menuToggle && mainNav && !menuToggle.hasAttribute("data-bound")) {

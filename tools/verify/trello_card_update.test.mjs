@@ -107,7 +107,7 @@ test('"not switched on yet" is only the deployed function\'s unknown action (or 
   for (const [s, m] of [[500, 'Unknown action.'], [400, 'The card to update was not recognized.'], [502, 'Trello could not find that card.'], [409, 'Trello is not connected.'], [undefined, 'Unknown action.']]) assert.equal(off(s, m), false, `${s} ${m}`);
 });
 
-// The card's prices (the DMG Clock app builds bills from this text), the sum check, and who updated the card and when
+// The card's prices, the sum check, and who updated the card and when
 const fromSource = (file, name) => new RegExp('function ' + name + '\\([\\s\\S]*?\\n}\\r?\\n').exec(readFileSync(new URL('../../testing/' + file, import.meta.url), 'utf8'))[0];
 vm.runInContext(fromSource('estimate.js', 'fmtCurrency') + fromSource('auth.js', 'estimateClientName'), ctx);
 

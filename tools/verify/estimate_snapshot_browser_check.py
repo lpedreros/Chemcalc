@@ -1,4 +1,4 @@
-"""Browser checks for the Add to Trello client of Stage 3: the REAL auth.js, estimate.js and trello.js run in headless Chrome/Edge
+"""Browser checks for the Add to Trello client: the REAL auth.js, estimate.js and trello.js run in headless Chrome/Edge
 against a fake Supabase client that records every call. Nothing touches Supabase, Cloudflare or Trello; nobody signs in.
 
     python tools/verify/estimate_snapshot_browser_check.py p1      before/after print, server-side acceptance files, leak text, nothing changed on screen
@@ -6,18 +6,18 @@ against a fake Supabase client that records every call. Nothing touches Supabase
     python tools/verify/estimate_snapshot_browser_check.py s4      the blank-space print rule: nearly full last page, before and after, three views
     python tools/verify/estimate_snapshot_browser_check.py chat    fast: saved chat history never reaches the snapshot (every view), a missing popup cancels
     python tools/verify/estimate_snapshot_browser_check.py shrink    a logo over the server cap is drawn smaller (PNG stays PNG, others become JPEG on white), omitted when it cannot fit; the snapshot passes the real handler
-    python tools/verify/estimate_snapshot_browser_check.py unfixed the same pages built by the Stage 3 trello.js WITHOUT the chat rule (git show 005cc90): the chat leaks (proves the tests bite)
+    python tools/verify/estimate_snapshot_browser_check.py unfixed the same pages built by trello.js WITHOUT the chat rule: the chat leaks
 
 Options (environment):
     ESTIMATE_BOOTSTRAP_CSS  path of bootstrap 5.3.0 bootstrap.min.css (the page's CDN link is served from it; no network needed)
     ESTIMATE_QA_JSON        path of a real QA estimate (collectEstimateData shape); without it a built-in estimate is used
     ESTIMATE_LOGO           path of a JPEG/PNG logo for the Pro fixtures; without it a tiny built-in PNG is used
-    ESTIMATE_TRELLO_JS      path of a trello.js to serve instead of the file in testing/ (the mutation run uses it)
-    ESTIMATE_CHAT_FIRST_ONLY  1 = the chat mode uses only the first fixture (faster, for the mutation run)
-    ESTIMATE_SNAP_OUT       folder where p1 writes the snapshots and the two PDFs of every case (for the server test and for Leo)
+    ESTIMATE_TRELLO_JS      path of a trello.js to serve instead of the file in testing/
+    ESTIMATE_CHAT_FIRST_ONLY  1 = the chat mode uses only the first fixture
+    ESTIMATE_SNAP_OUT       folder where p1 writes the snapshots and the two PDFs of every case
     ESTIMATE_CSS_BEFORE     path of the style.css WITHOUT the blank-space rule (s4); default: git show HEAD:testing/style.css of the file
 
-Stdlib plus pypdf. One DevTools browser at a time (port 9372, shared with save_in_place_check.py). Exit code 0 only if every check passes.
+Stdlib plus pypdf. DevTools port 9372. Exit code 0 only if every check passes.
 """
 import base64, hashlib, http.server, io, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 from pathlib import Path
@@ -42,7 +42,7 @@ def check(label, ok, detail=""):
     print(("PASS  " if ok else "FAIL  ") + label + ((" -- " + str(detail)) if not ok and detail != "" else ""), flush=True)
 
 
-# ---- tiny images (valid files, served as application/octet-stream to prove the client sniffs the bytes) ----------------------
+# ---- tiny images (valid files, served as application/octet-stream) ----------------------
 PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
 JPEG_B64 = "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA="
 GIF_B64 = "R0lGODlhAQABAAAAACw="
@@ -67,7 +67,7 @@ def logo_bytes(kind):
 class Site(http.server.SimpleHTTPRequestHandler):
     snaps = {}          # '/__snap/<n>.html' -> bytes
     css_override = None  # bytes served as /style.css instead of the file (s4)
-    js_override = None   # bytes served as /trello.js instead of the file (mutation run, unfixed mode)
+    js_override = None   # bytes served as /trello.js instead of the file (unfixed mode)
 
     def __init__(self, *a, **k): super().__init__(*a, directory=str(SITE), **k)
     def log_message(self, *a): pass
@@ -204,7 +204,7 @@ class PrintUnavailable(RuntimeError):
 
 class Browser2(base.Browser):
     def print_pdf(self, ws=None):
-        for attempt in range(6):   # headless Edge sometimes answers "Printing is not available" right after a page loads
+        for attempt in range(6):   # retry while headless Edge answers "Printing is not available" right after a page loads
             try:
                 r = (ws or self.ws).call("Page.printToPDF", {"printBackground": False, "preferCSSPageSize": True, "transferMode": "ReturnAsBase64"})
                 return base64.b64decode(r["data"])
@@ -244,7 +244,7 @@ class Env:
         self.br.ev("window.loadBusinessInfo = () => ({ name: 'Business Name test', tagline: 'Test Tagline', phone: '1234567890', email: 'testing@testing.com', website: '', address: '', prefix: 'TST', logoUrl: %s, customTerms: '' }); 1" % json.dumps(logo))
         self.br.ev("loadDraft(%s); 1" % json.dumps(fx["data"])); time.sleep(0.8)
         self.br.ev("_trelloConnected = true; _trelloListId = 'L1'; _trelloListName = 'List'; _trelloBoardName = 'Board'; 1")
-        if chat:   # the real chatbot.js restores the saved messages 1 to 2.5 s after load: wait for it, the test is about a page that HAS the chat
+        if chat:   # wait for the real chatbot.js to restore the saved messages (1 to 2.5 s after load)
             for _ in range(100):
                 if self.br.ev("(document.getElementById('chatbot-messages') || { textContent: '' }).textContent.indexOf('Markup %') !== -1"): break
                 time.sleep(0.1)
@@ -290,7 +290,7 @@ def odd_body_children(kids):
 
 def chat_checks(tag, html, before, after, kids, view="summary"):
     bare = strip_style(html)
-    seeds = [x for x in CHAT_SEEDS if not (view == "internal" and x in ("Markup %", "gross profit"))]   # the Internal Copy itself legitimately shows these two phrases (its Markup % column)
+    seeds = [x for x in CHAT_SEEDS if not (view == "internal" and x in ("Markup %", "gross profit"))]   # seeds, minus the two phrases the Internal Copy shows (its Markup % column)
     found = [x for x in seeds if x in html]
     check("S3a %s: no chat node (id or class) in the snapshot markup and none of the %d seeded chat texts anywhere in it" % (tag, len(seeds)), "chatbot" not in bare.lower() and not found, [found, bare.lower().count("chatbot")])
     odd = odd_body_children(kids)
@@ -316,7 +316,7 @@ def popup_missing(envx):
         busy = br.ev("[window._trelloAddBusy, document.getElementById('addToTrelloBtn').disabled]")
         check("S4 %s with the popup element missing: _pdfAskView resolves null; nothing saved, rendered or created; guard released" % view,
               direct is True and saves == 0 and not pdfs and not fn_calls and busy == [False, False], [direct, saves, len(pdfs), len(fn_calls), busy])
-    envx.page(fx)   # the Summary view needs no choice, so the missing popup changes nothing there
+    envx.page(fx)   # the Summary view needs no choice: a missing popup changes nothing there
     br.ev("window.__mock.keepHtml = true; setFormat('summary'); document.getElementById('trelloPdfChoiceModal').remove(); window.__p = addToTrello(); 1"); br.ev("window.__p", True)
     calls = br.ev("window.__mock.calls")
     check("S4 summary with the popup element missing: still one PDF request and one card", len(br.ev("window.__mock.pdfCalls")) == 1 and len([c for c in calls if c["table"] == "fn:trello" and c["payload"].get("action") == "card"]) == 1)
@@ -375,7 +375,7 @@ STATE_JS = """(() => {
 })()"""
 
 LEAK_RE = re.compile(r'(col-cost|col-markup|col-retail|markup-control|markup-input|cost-input|markup-row-input|internal-summary|internal-label|internalSummary(?!Full)|sumCostMaterials|grossProfit|marginPct|materialsMarkup)')
-def strip_style(h): return re.sub(r'<style>.*?</style>', '', h, flags=re.S)   # the server's leak check reads elements, not stylesheet text
+def strip_style(h): return re.sub(r'<style>.*?</style>', '', h, flags=re.S)
 
 
 FORBIDDEN_TEXT = ["wholesale", "markup", "gross profit", "margin", "your cost"]
@@ -388,7 +388,7 @@ def run_p1():
         for fx in fixtures():
             for T in ("summary", "itemized", "internal"):
                 for F in ([T] if T == "internal" else [T, "internal"]):
-                    for attempt in range(8):   # headless Edge now and then refuses to print for a whole browser session: start a fresh browser and redo this case
+                    for attempt in range(8):   # when headless Edge refuses to print, start a fresh browser and redo this case
                         try:
                             envx.page(fx, chat=True)
                             settle(envx, T)
@@ -397,7 +397,7 @@ def run_p1():
                             # build the snapshot while the page shows F, then print the snapshot in a second tab
                             envx.br.ev("setFormat(%s); 1" % json.dumps(F)); time.sleep(0.3)
                             before = envx.br.ev(STATE_JS)
-                            envx.br.ev("window.scrollTo({ top: 120, behavior: 'instant' }); 1"); time.sleep(0.3); before = envx.br.ev(STATE_JS)   # Bootstrap's smooth scrolling would still be moving
+                            envx.br.ev("window.scrollTo({ top: 120, behavior: 'instant' }); 1"); time.sleep(0.3); before = envx.br.ev(STATE_JS)
                             snap = envx.br.ev("(async () => { const s = await _snapBuild(%s, collectEstimateData()); window.__snap = s; return { bytes: s.bytes, ms: s.ms, logoNote: s.logoNote, counts: s.counts }; })()" % json.dumps(T), True)
                             after = envx.br.ev(STATE_JS)
                             html = envx.br.ev("window.__snap.html")
@@ -434,7 +434,7 @@ def run_p1():
                             envx.restart()
         print("\nP1 table (fixture, view, built from, pages before, pages after, text identical, snapshot bytes, build ms, screen unchanged, logo note)")
         for r in rows: print("  " + " | ".join(str(x) for x in r))
-        # the dirty case: the page as it is, without the client's cleaning, must still be refused (node test P3 does it against the real handler)
+        # the dirty case: the page as it is, without the client's cleaning, is refused
     finally:
         envx.close()
 
@@ -645,7 +645,7 @@ def run_s4():
         envx.close()
 
 
-# ---- T6: a logo over the server's cap is drawn smaller in the browser (the real createImageBitmap, canvas and trello.js) --------------------------
+# ---- a logo over the server's cap is drawn smaller in the browser (the real createImageBitmap, canvas and trello.js) --------------------------
 SHRINK_JS = r"""
 (() => {
   window.__rng = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -742,7 +742,7 @@ def run_shrink():
     try:
         envx.page({"id": "shrink", "data": gen(3, 5, 6), "logo": ""}, True)
         br.ev(SHRINK_JS)
-        br.ws.call("Network.enable"); br.ws.call("Network.setBlockedURLs", {"urls": ["https://*"]})   # every outside address is refused: nothing here needs the network
+        br.ws.call("Network.enable"); br.ws.call("Network.setBlockedURLs", {"urls": ["https://*"]})   # every outside address is refused
         print("=== T6: the logo shrink ===")
         # 1. a wide PNG with gentle noise: over the cap, but its 900-pixel version fits
         fit = br.ev("__fit('png_big', 'image/png', 'png', undefined, 'opaque')", True)
@@ -804,11 +804,11 @@ def run_shrink():
             check("T6 a corrupt file (%s) returns an omit, not an exception" % ("pasted" if flag == "true" else "fetched"), r.get("omit") == "the image is too large", r)
         # 5. the live page is untouched by a build that shrinks, and the snapshot is accepted by the real handler
         if fit:
-            # the header logo loads from a local address made from the picture's own bytes, so no request leaves the page
+            # the header logo loads from a local address made from the picture's own bytes
             br.ev("window.__logoLocal = URL.createObjectURL(new Blob([__stash.png_big], { type: 'image/png' })); 1")
             br.ev("window.loadBusinessInfo = () => ({ name: 'Business Name test', tagline: 'Test Tagline', phone: '1234567890', email: 'testing@testing.com', website: '', address: '', prefix: 'TST', logoUrl: window.__logoLocal, customTerms: '' }); 1")
             br.ev("populatePrintHeader(); 1")
-            br.ev("(async () => { await _snapBuild('summary', collectEstimateData()); return 1; })()", True)   # a first build settles the page (header, mirrors); the second must change nothing
+            br.ev("(async () => { await _snapBuild('summary', collectEstimateData()); return 1; })()", True)   # a first build settles the page (header, mirrors); the second changes nothing
             before = br.ev("document.documentElement.outerHTML.length")
             s = br.ev("(async () => { const s = await _snapBuild('summary', collectEstimateData()); window.__snap = s; return { note: s.logoNote, len: s.html.length }; })()", True)
             after = br.ev("document.documentElement.outerHTML.length")

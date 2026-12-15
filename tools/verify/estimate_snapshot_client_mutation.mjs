@@ -1,4 +1,4 @@
-// Mutation check for the two Stage 3 fix lines in testing/trello.js: the chat rule in _snapCleanTree and the missing-popup return in _pdfAskView.
+// Mutation check for two lines in testing/trello.js: the chat rule in _snapCleanTree and the missing-popup return in _pdfAskView.
 //   node tools/verify/estimate_snapshot_client_mutation.mjs        (needs the same environment as estimate_snapshot_browser_check.py)
 // Each mutant is written to a temporary file, served as /trello.js by the browser harness (ESTIMATE_TRELLO_JS) and the fast `chat` mode must FAIL.
 // The unmutated file must pass first. A mutant the tests do not notice is a SURVIVOR and the script exits 1. One DevTools browser at a time: mutants run in turn.

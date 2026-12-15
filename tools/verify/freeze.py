@@ -3,9 +3,7 @@
     python freeze.py REV DEST
 
 Writes <DEST>/<site folder name>/ (for example DEST/testing) and prints the
-folder to pass to `serve.py --root`. Serving a frozen copy lets you keep
-editing the live tree while a baseline is still being captured, and makes the
-baseline reproducible.
+folder to pass to `serve.py --root`.
 """
 import io
 import shutil

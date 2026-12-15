@@ -66,19 +66,15 @@ function setUserTier(tier) {
   // Populate print header with current data
   populatePrintHeader();
 
-  // Publish the resolved auth state the way every other page does. The nav
-  // pill and the saved tier in global-auth.js listen for chemcalc:authchange,
-  // which global-account-modal.js fires from its own session check; that check
-  // is skipped on this page (auth.js does the session work here), so without
-  // this the pill reads the state once, before it has resolved, and stays on
-  // "Log In / Sign Up" for a signed-in user. auth.js calls this function after
-  // every session change, so this fires on login and logout too.
+  // Publish the resolved auth state as the chemcalc:authchange event, which the nav
+  // pill and the saved tier in global-auth.js listen for. auth.js calls this function
+  // after every session change (login and logout included).
   try {
     window.dispatchEvent(new CustomEvent('chemcalc:authchange', { detail: {
       user: (typeof getUser === 'function') ? getUser() : null,
       profile: (typeof getProfile === 'function') ? getProfile() : null
     } }));
-  } catch (e) { /* never block the page on this */ }
+  } catch (e) { /* ignore */ }
 }
 
 /* -- Print Style Toggle -- */
@@ -114,7 +110,7 @@ function proSetPrintItemized() {
 /* The internal cost block (your cost, gross profit, margin) is for the
    contractor only: it shows for a logged-in user on the Internal Copy format
    and on no other. Applied when the tier is set and again on every format
-   change, so Summary and Itemized never carry it. */
+   change. */
 function updateInternalSummary() {
   var el = document.getElementById('internalSummary');
   if (!el) return;
@@ -189,7 +185,7 @@ async function saveBusinessInfo() {
 
   populatePrintHeader();
 
-  // Save biz info + Trello settings to Supabase so it travels with the user
+  // Save biz info + Trello settings to Supabase
   var user = (typeof getUser === 'function') ? getUser() : null;
   if (!(user && _sb)) {
     // Not logged in - at least update in-memory Trello state
@@ -212,7 +208,7 @@ async function saveBusinessInfo() {
   // Merge Trello settings if available
   if (typeof trelloCollectSettings === 'function') Object.assign(profileUpdate, trelloCollectSettings());
 
-  // Wait for the database and say what happened: a rejected save used to show "Saved!" anyway
+  // Wait for the database and say what happened
   say('pending', 'Saving\u2026');
   if (saveBtn) saveBtn.disabled = true;
   var failure = '';
@@ -230,9 +226,7 @@ async function saveBusinessInfo() {
     return;
   }
 
-  // loadBusinessInfo() and trelloInit() read the profile held in memory, which a save does not refresh: bring it up to date
-  // (Business Info AND Trello columns) so the printed header shows what was just saved and reopening the account modal
-  // does not reset the Trello connection to its old values, which the next save would then write back
+  // Refresh the profile held in memory (Business Info and Trello columns) with the values just saved
   var live = (typeof getProfile === 'function') ? getProfile() : null;
   if (live) { Object.assign(live, profileUpdate); populatePrintHeader(); }
 
@@ -286,8 +280,8 @@ function loadBusinessInfo() {
 }
 
 /* -- The logo copy (Pro): the logo-import function copies the image at the saved Logo URL into ChemCalc's own storage -- */
-var LOGO_COPY_REFRESH_DAYS = 30;   // mirrors REFRESH_DAYS in the function: an older copy is made again
-var LOGO_ADDRESS_MAX_CHARS = 2000; // mirrors MAX_ADDRESS_CHARS: the function refuses anything longer or not https
+var LOGO_COPY_REFRESH_DAYS = 30;   // a copy older than this many days is made again
+var LOGO_ADDRESS_MAX_CHARS = 2000; // the longest address accepted; a longer or non-https address is refused
 var LOGO_IMPORT_FUNCTION = 'logo-import';
 var LOGO_GENERIC_REASON = 'ChemCalc could not copy the logo right now';
 // the error codes the function sends (its own message is shown only for these)
@@ -295,13 +289,13 @@ var LOGO_ERROR_CODES = ['unauthorized', 'pro_required', 'pro_check_failed', 'met
   'not_image', 'too_large', 'too_many_pixels', 'limit', 'limit_day', 'changed', 'storage_failed', 'db_unavailable', 'auth_unavailable', 'config', 'internal'];
 var _logoInflight = null;   // { address, promise }: one request per address at a time
 
-/* true only for an address the function can accept: https, and at most 2000 characters as stored (a refused call still counts toward its limits) */
+/* true only for an address the function can accept: https, and at most 2000 characters as stored */
 function logoAddressUsable(raw) {
   raw = (raw === null || raw === undefined) ? '' : String(raw);
   return raw.length <= LOGO_ADDRESS_MAX_CHARS && /^https:\/\//i.test(raw.trim());
 }
 
-/* 'make', 'clear' or 'none'. Free users are always 'none' (the function would refuse them). The function compares the RAW string. */
+/* 'make', 'clear' or 'none'. Free users are always 'none'. */
 function logoCopyNeeded(profile, nowMs) {
   var pro = (typeof window.isPro === 'function') ? window.isPro() : false;
   if (!pro || !profile) return 'none';
@@ -349,7 +343,7 @@ async function _logoImportRun(timeoutMs) {
   var out = res && res.data;
   if (!out || out.ok !== true || typeof out.status !== 'string') return { ok: false, reason: LOGO_GENERIC_REASON };
 
-  // apply an answer only if it is for the address the user has NOW (the server already refuses a changed address, but a late answer is not trusted)
+  // apply an answer only if it is for the address the user has NOW
   var live = (typeof getProfile === 'function') ? getProfile() : null;
   if (!live) return { ok: false, reason: LOGO_GENERIC_REASON };
   var current = (live.biz_logo_url === null || live.biz_logo_url === undefined) ? '' : String(live.biz_logo_url);
@@ -390,8 +384,7 @@ function logoImportCopy(timeoutMs) {
 window.logoImportCopy = logoImportCopy;
 
 function populateBizInfoModal() {
-  // With no business info there is nothing to fill in, but the Trello state below still has to be restored: a Business
-  // Info save writes the Trello board and list back to the profile, so unrestored they would be saved blank.
+  // With no business info there is nothing to fill in; the Trello state below is still restored.
   var biz = loadBusinessInfo() || {};
   var fields = {
     bizName: biz.name, bizTagline: biz.tagline, bizPhone: biz.phone,
@@ -517,7 +510,7 @@ function showHelp(id, iconEl) {
     el.style.top = (rect.bottom + 8) + 'px';
     el.style.right = (window.innerWidth - rect.right) + 'px';
     el.classList.add('help-popover--open');
-    // Keep it fully on screen (it is position:fixed, so the page cannot scroll it into view): below the icon if it fits,
+    // Keep it fully on screen: below the icon if it fits,
     // else above the icon, else clamped with an 8px margin. Horizontally it stays anchored to the icon's right edge.
     var vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8;
     var pop = el.getBoundingClientRect();
@@ -539,9 +532,8 @@ document.addEventListener('click', function(e) {
 
 /* Summary rail (screen, 1024px and up): always sticky. style.css gives it top: min(6rem, --est-rail-fit). This sets --est-rail-fit
    to (window height - rail height - 8px): when the rail fits that is larger than 6rem and nothing changes; when the rail is
-   taller than the window it is negative, which pins the rail's BOTTOM edge 8px above the window bottom so the Total and the
-   buttons stay on screen while the page scrolls. The custom property does not change the rail's height, so there is no
-   feedback loop. Cleared below 1024px, where the rail has no box. */
+   taller than the window it is negative, which pins the rail's BOTTOM edge 8px above the window bottom.
+   Cleared below 1024px, where the rail has no box. */
 function initRailMode() {
   var rail = document.querySelector('.est-rail');
   if (!rail || !window.matchMedia) return;
@@ -572,7 +564,7 @@ document.addEventListener('DOMContentLoaded', function () {
       sessionStorage.removeItem('chemcalc_duplicate');
       try {
         var parsed = JSON.parse(dupData);
-        // Wait for the account (as ?draft= does) so a Pro user's business prefix is known when the new number is made;
+        // Wait for the account (as ?draft= does);
         // if the account is slow, setUserTier() swaps the EST- prefix when it does arrive.
         whenAuthReady(function () {
           var orig = parsed.estimateNumber;
@@ -637,7 +629,7 @@ function newEstimateNumber() {
   return num;
 }
 
-/* Run fn once the account is loaded (polls up to 4 s, then runs anyway so a guest or a slow account never blocks the page). */
+/* Run fn once the account is loaded (polls up to 4 s, then runs anyway). */
 function whenAuthReady(fn) {
   var tries = 0;
   var t = setInterval(function () {
@@ -786,7 +778,7 @@ function reportBrokenLink(affKey) {
 
 /* -- Drag-and-drop reordering (SortableJS) -- */
 function initSortable() {
-  // SortableJS comes from a CDN that some networks block. Without it only drag-to-reorder is missing.
+  // Without SortableJS only drag-to-reorder is missing.
   if (typeof Sortable === 'undefined') {
     if (!initSortable.warned) { initSortable.warned = true; console.warn('Drag-to-reorder is unavailable: the SortableJS library did not load.'); }
     return;
@@ -1003,7 +995,7 @@ function addTaskRow(id) {
   var tbody = document.querySelector('#taskTable' + id + ' tbody');
   var rate = hourlyRateOrDefault(document.getElementById('hourlyRate').value);
   var tr = document.createElement('tr');
-  // drag-handle column must match thead structure so SortableJS can grab the row
+  // drag-handle column matching the thead structure
   tr.innerHTML =
     '<td class="col-drag d-print-none"><span class="drag-handle">&#9776;</span></td>' +
     '<td><input type="text" value="" oninput="recalcTask(' + id + ')" placeholder="Task name" /></td>' +
@@ -1132,8 +1124,7 @@ function updateSummary() {
 /* -- Scope of Work templates ------------------------------
    The "Insert Scope Template" dropdown at the bottom of the page reads
    TASK_PRESETS (task_presets.js, from Supabase task_presets.scope_steps), the
-   same rows tsApplyPreset() puts in a task's own scope note, so the content
-   exists once and the two lists cannot drift apart. */
+   same rows tsApplyPreset() puts in a task's own scope note. */
 /* A preset's scope steps as one numbered list ("1. ...", "2. ..."), or '' when it has none. The one place that turns
    steps into text, for the Scope of Work box below and for the steps a task offers to "Save as Template". */
 function presetScopeSteps(preset) {
@@ -1144,7 +1135,7 @@ function presetScopeSteps(preset) {
 }
 
 /* Appends a preset's scope ("Name:" then its numbered steps) to the one Scope of Work box.
-   Used by the template dropdown and by Task Starter, so both write exactly the same text. */
+   Used by the template dropdown and by Task Starter. */
 function appendPresetScope(preset) {
   var ta = document.getElementById('scopeNotes');
   var steps = presetScopeSteps(preset);
@@ -1175,8 +1166,7 @@ function populateScopeSnippetOptions(sel, _attempt) {
     if (_attempt < 10) setTimeout(function() { populateScopeSnippetOptions(sel, _attempt + 1); }, 500);
     return;
   }
-  // Keep the placeholder option (the first child), rebuild everything after it. Remove child nodes,
-  // not options: sel.remove(i) takes an <option> out of its <optgroup> and leaves the empty group behind.
+  // Keep the placeholder option (the first child), rebuild everything after it.
   while (sel.children.length > 1) sel.removeChild(sel.lastChild);
   var byCategory = {};
   var order = [];
@@ -1200,21 +1190,19 @@ function populateScopeSnippetOptions(sel, _attempt) {
 }
 
 /* -- Print mirrors of the scope textareas ---------------
-   A <textarea> cannot print all of its text (Chromium sizes it from its rows
-   attribute and treats overflow: visible as auto), so a long note printed as a
-   clipped, scrollable box. The scope textareas therefore print through a plain
+   The scope textareas print through a plain
    .print-mirror element placed right after each one: style.css shows only that
    element in print and only the textarea on screen. Typing keeps it current
    through the input listener below; code that sets a scope textarea's value
-   directly must call syncPrintMirror(textarea) afterwards. The textarea stays
-   the source of truth (collectEstimateData and the Trello PDF read it). */
+   directly calls syncPrintMirror(textarea) afterwards. collectEstimateData and
+   the Trello PDF read the textarea. */
 function syncPrintMirror(ta) {
   var mirror = ta && ta.nextElementSibling;
   if (mirror && mirror.classList.contains('print-mirror')) mirror.textContent = ta.value;
 }
 function syncAllPrintMirrors() {
   document.querySelectorAll('.print-mirror').forEach(function (m) { syncPrintMirror(m.previousElementSibling); });
-  markBlankPrintFields();   // the same moments (print, Save as PDF, the Trello snapshot) need the blank boxes marked
+  markBlankPrintFields();   // marks the blank boxes at the same moments (print, Save as PDF, the Trello snapshot)
 }
 /* Optional client and boat boxes that are empty do not print: their column gets .print-blank (style.css hides it in
    print only), and a row whose boxes are all empty gets it too, so it leaves no gap. */
@@ -1235,7 +1223,7 @@ window.addEventListener('beforeprint', markBlankPrintFields);
 document.addEventListener('input', function (e) {
   if (e.target.matches && e.target.matches('#scopeNotes, .repair-scope-textarea, .item-name-input')) syncPrintMirror(e.target);
 });
-// A reload or back navigation can restore a textarea's text without firing input
+// Sync the mirrors after a reload or back navigation restores a textarea's text
 window.addEventListener('pageshow', syncAllPrintMirrors);
 
 /* -- Deposit Calculator --------------------------------- */
@@ -1301,8 +1289,7 @@ function calcSectionCost(bodyId) {
   return total;
 }
 
-/* -- Auth (real Supabase auth; see auth.js) -- */
-/* doLogin / doLogout / doSignup / doGoogleLogin are defined in auth.js */
+/* -- Auth -- */
 
 /* -- Auth tab switcher -- */
 function switchAuthTab(tab) {
@@ -1388,8 +1375,7 @@ function deleteSavedEstimate(id) {
    history.html use (loadEstimatesFromSupabase, auth.js). Gated the way
    history.html is: signed out -> log in, free -> Pro feature, Pro -> the
    list. The status on each row is the shared status select
-   (estimate-status.js), so changing it here saves exactly as it does on the
-   History page. Rows open in place, like Load Estimate.
+   (estimate-status.js). Rows open in place, like Load Estimate.
    ============================================================ */
 var HISTORY_PREVIEW_COUNT = 5;
 var _histPreviewSeq = 0;     // a newer refresh makes an older, slower one drop its result
@@ -1407,7 +1393,7 @@ function renderHistoryPreview(tier) {
     });
   }
 
-  // Logged out or free: never leave the last user's estimates on screen.
+  // Logged out or free: clear the estimates on screen.
   if (!loggedIn) { _histPreviewRows = []; show('histPrevAuth'); return; }
   if (tier !== 'pro') { _histPreviewRows = []; show('histPrevPro'); return; }
 
@@ -1483,7 +1469,7 @@ function loadDraft(data, estimateId) {
   (data.materials || []).forEach(function (item) {
     addRow('materialsBody', 'materialsMarkup', 'materialsSubtotal', 'sumMaterials', item, true);
   });
-  // With no saved materials nothing above recalculates: without this the previous estimate's Materials amount stays
+  // With no saved materials nothing above recalculates; the Materials amount is recalculated here
   recalcSection('materialsBody', 'materialsMarkup', 'materialsSubtotal', 'sumMaterials');
 
   // Restore tasks
@@ -1503,7 +1489,7 @@ function loadDraft(data, estimateId) {
       }
     }
   });
-  // With no saved jobs addRepairTask never ran: without this the previous estimate's job rows stay in the summary
+  // With no saved jobs addRepairTask never ran; the job rows in the summary are refreshed here
   updateLaborSummary();
 
   checkExpiry();
@@ -1513,7 +1499,7 @@ function loadDraft(data, estimateId) {
 }
 
 /* -- Collect estimate data -- */
-/* A blank estimate number or date must never reach a save, share or Trello card: fill it the way a new estimate would. */
+/* A blank estimate number or date is filled the way a new estimate would fill it. */
 function ensureEstimateHeader() {
   var changed = false;
   var numEl = document.getElementById('estimateNumber');
@@ -1606,7 +1592,7 @@ function exportPDF() {
   document.title = estimateTitle(collectEstimateData()) + modeSuffix;
 
   // The scope notes print exactly as typed (numbered lines stay numbered lines); what prints is the
-  // mirror, so make sure it matches the textareas right now.
+  // mirror, which is synced with the textareas here.
   syncAllPrintMirrors();
 
   function afterPrint() {
@@ -1778,7 +1764,7 @@ function tsApplyPreset(idx) {
   if (!preset) return;
   closeModal('taskStarterModal');
   addRepairTask(preset.name, preset.taskRows);
-  // Remember which steps this task came from. addRepairTask already incremented taskCounter, so it is the new card's id.
+  // Remember which steps this task came from (taskCounter is the new card's id).
   // "Save as Template" falls back to these when the user has not written a note of their own on the task.
   var presetSteps = presetScopeSteps(preset);
   var presetCard = document.getElementById('repairCard' + taskCounter);
@@ -1912,8 +1898,7 @@ async function saveTaskAsTemplate(cardId) {
     rows.push({ name: n ? n.value : '', hours: parseFloat(h ? h.value : 0) || 0 });
   });
 
-  // Collect scope text: the user's own note on this task wins. A task that came from a preset has no note of its own (its steps
-  // went into the Scope of Work box), so with no note the template carries that preset's steps instead of saving blank scope.
+  // Collect scope text: the user's own note on this task wins; with no note the template carries the steps of the preset the task came from.
   var scopeEl = document.getElementById('repairScope' + cardId);
   var scopeText = scopeEl ? scopeEl.value.trim() : '';
   if (!scopeText) scopeText = card.dataset.presetScope || '';

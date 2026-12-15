@@ -1,15 +1,11 @@
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-<!-- Donate — top of the bottom-right floating-action cluster (with the
-     BoatMD chat toggle from chatbot_styles.css and the page Help button
-     from Library/HelpButton.lbi below it; see --chrome-fab-right and
-     .fab-donate in style.css). Trigger + modal chrome restyled to tokens
-     only — the PayPal form fields below are unchanged. -->
+<!-- Donate button: the top button of the floating buttons at the bottom right -->
 <button id="donateButton" class="fab-donate d-print-none" data-toggle="modal" data-target="#donationModal">
   <svg width="16" height="16" aria-hidden="true"><use href="#icon-heart-handshake"/></svg>
   <span class="fab-donate-label">Donate</span>
 </button>
 
-<!-- Donation Modal (PayPal snippet unchanged) -->
+<!-- Donation modal with the PayPal form -->
 <div class="modal fade" id="donationModal" tabindex="-1" role="dialog" aria-labelledby="donationModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered" role="document">
     <div class="modal-content fab-donate-modal">

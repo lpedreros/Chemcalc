@@ -2,14 +2,13 @@
 
     1  testing/vendor/ holds exactly the recorded files, with no version-named supabase-js@ folder
     2  testing/vendor/supabase-js/supabase.js and LICENSE are the files of the npm package for the version in package.json
-       (so a Dependabot pull request, which changes only package.json, fails here until the new files are copied in)
     3  no page, library item or script under testing/ loads supabase-js or qrcodejs from another site, every Supabase
        script tag names /vendor/supabase-js/supabase.js, and every /vendor/ address they use points at a file that exists
     4  .github/dependabot.yml still watches package.json and opens its pull requests against clear-testing
 
     python tools/verify/vendor_check.py          exit code 0 only if every check passes
 
-CHEMCALC_ROOT points it at another copy of the repository (used to show that a check fails). Stdlib only, no network.
+CHEMCALC_ROOT points it at another copy of the repository. Stdlib only, no network.
 """
 import hashlib, json, os, re, sys
 from pathlib import Path
@@ -18,14 +17,12 @@ ROOT = Path(os.environ.get("CHEMCALC_ROOT") or Path(__file__).resolve().parents[
 SITE = ROOT / "testing"
 VENDOR = SITE / "vendor"
 
-# npm @supabase/supabase-js, dist/umd/supabase.js and LICENSE as published, by version. Taking a Dependabot update adds
-# the new version's two hashes here (see README.md, "How to take a Dependabot update").
+# npm @supabase/supabase-js, dist/umd/supabase.js and LICENSE as published, by version.
 SUPABASE = {
     "2.120.0": {"supabase.js": "41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474",
                 "LICENSE": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"},
 }
 SUPABASE_SRC = "/vendor/supabase-js/supabase.js"
-# github.com/davidshimjs/qrcodejs at commit 06c7a5e134f116402699f03cda5819e10a0e5787
 QRCODE = {
     "qrcodejs@06c7a5e/qrcode.min.js": "c541ef06327885a8415bca8df6071e14189b4855336def4f36db54bde8484f36",
     "qrcodejs@06c7a5e/LICENSE": "aaa1f349028a59432eb00222b8ddfe4d2ccebdce04cf8348dcb8d41b7068107b",
@@ -55,7 +52,7 @@ def main():
     for rel, want in sorted(expected.items()):
         path = VENDOR / rel
         data = path.read_bytes() if path.is_file() else b""
-        # A licence text has no line-ending rule in .gitattributes, so a Windows checkout may give it CRLF; scripts must be exact.
+        # a licence text is compared with LF line endings
         if rel.endswith("/LICENSE"):
             data = data.replace(b"\r\n", b"\n")
         got = hashlib.sha256(data).hexdigest()

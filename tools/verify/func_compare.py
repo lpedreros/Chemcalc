@@ -5,8 +5,8 @@
 func.html drives each calculator with the same scripted inputs (two scenarios
 per page) and records the visible text, the ids of visible elements, and the
 slider positions. Run it once against a baseline tree and once against the
-changed tree (different labels), then compare. Identical output means the
-refactor did not change what a user sees after entering the same numbers.
+changed tree (different labels), then compare. Identical output means what a user
+sees after entering the same numbers is unchanged.
 """
 import json
 import sys

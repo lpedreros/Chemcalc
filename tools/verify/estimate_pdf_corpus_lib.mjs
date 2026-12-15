@@ -1,14 +1,14 @@
-// Shared by estimate_pdf_corpus_check.mjs and estimate_pdf_handler.test.mjs (T68).
-// Holds (1) loadCorpus: reads the real request bodies the spike runner sent to Cloudflare, and (2) applyContract: a small
-// stand-in for what the Stage 3 client must do to a snapshot so that it passes the server's checks (SNAPSHOT_CONTRACT.md).
-// The stand-in works on the serialized text with a tolerant mini parser, because Node has no DOM here; the real client
+// Shared by estimate_pdf_corpus_check.mjs and estimate_pdf_handler.test.mjs.
+// Holds (1) loadCorpus: reads the real request bodies sent to Cloudflare, and (2) applyContract: a small
+// stand-in for what the client does to a snapshot so that it passes the server's checks.
+// The stand-in works on the serialized text with a tolerant mini parser; the real client
 // does the same rules on the live DOM and the CSSOM. It never loosens a server rule: it only deletes or rewrites.
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /* ---------- the corpus ---------- */
 
-// folder: jobs_*.json files written by the spike runner ({ label, out, body: { html, pdfOptions } }), or *.html files named <view>_*.html
+// folder: jobs_*.json files ({ label, out, body: { html, pdfOptions } }), or *.html files named <view>_*.html
 export function loadCorpus(dir) {
   const items = [];
   for (const f of readdirSync(dir).sort()) {
@@ -152,10 +152,10 @@ export function cleanCss(css, stats = {}) {
 
 /* ---------- the contract ---------- */
 
-// Stand-in for the Stage 3 client. Returns the cleaned html. `stats` (optional) counts every deletion for SNAPSHOT_CONTRACT.md.
+// Stand-in for the client. Returns the cleaned html. `stats` (optional) counts every deletion.
 const ZERO_CELL = ['display:table-cell', 'width:0', 'min-width:0', 'max-width:0', 'padding:0', 'border:0', 'font-size:0', 'line-height:0', 'overflow:hidden'].map((d) => d + ' !important').join(';');
 
-export function applyContract(html, view, stats = {}, skip = new Set()) {   // `skip` names a step to leave out (only used to find which step changes a render)
+export function applyContract(html, view, stats = {}, skip = new Set()) {   // `skip` names a step to leave out
   const bump = (k, by = 1) => { stats[k] = (stats[k] || 0) + by; };
   const doc = parse(html);
   const removeTags = new Set(['script', 'noscript', 'link', 'base', 'template', 'iframe', 'object', 'embed', 'form', 'button']);
@@ -167,10 +167,10 @@ export function applyContract(html, view, stats = {}, skip = new Set()) {   // `
     if (removeTags.has(tag)) { bump('removed <' + tag + '>'); drop(el, parent); return false; }
     if (tag.includes('-') && !SVGNAMES.has(tag)) { bump('removed extension-injected custom element <' + tag + '>'); drop(el, parent); return false; }
     if (tag === 'meta' && !(el.attrs.length === 1 && el.attrs[0].name.toLowerCase() === 'charset')) { bump('removed <meta> (not charset)'); drop(el, parent); return false; }
-    // d-none / d-print-none say what the SCREEN does. A node that style.css forces visible in print with !important is REWRITTEN (the token goes);
-    // a node the print CSS leaves hidden is DELETED. The real client asks the browser (getComputedStyle under print media); this helper knows the two cases in the corpus:
-    //   .print-header-block   (style.css: display:grid !important in @media print, every view)
-    //   #customerSummary      (style.css: body.print-summary #customerSummary { display:flex !important }, Summary view only; hidden in Itemized and Internal)
+    // d-none / d-print-none say what the SCREEN does. A node the print CSS forces visible in print with !important is REWRITTEN (the token goes);
+    // a node the print CSS leaves hidden is DELETED. Two cases are known:
+    //   .print-header-block   (display:grid !important in @media print, every view)
+    //   #customerSummary      (body.print-summary #customerSummary { display:flex !important }, Summary view only; hidden in Itemized and Internal)
     const shownInPrint = classes(el).includes('print-header-block') || (getAttr(el, 'id') === 'customerSummary' && view === 'summary');
     if (shownInPrint && classes(el).includes('d-none')) {
       const ca = el.attrs.find((a) => a.name.toLowerCase() === 'class');
@@ -178,9 +178,8 @@ export function applyContract(html, view, stats = {}, skip = new Set()) {   // `
       bump('rewrote a node the print CSS forces visible (.print-header-block, #customerSummary in Summary): removed the d-none token');
     }
     if (classes(el).some((c) => nonPrint.has(c)) || el.attrs.some((a) => a.name.toLowerCase() === 'hidden')) { bump('removed non-print node'); drop(el, parent); return false; }
-    // the customer views carry no cost columns at all. The cells are EMPTIED, not deleted and not display:none: style.css keeps the three columns in the table grid at ZERO WIDTH
-    // (display:table-cell, width 0) so that the five-column subtotal row still ends in the Line Total column (style.css, "Itemized: the three contractor-only columns").
-    // Deleting them moved the grid (measured in Edge: the QA Itemized page went from 4 to 5 pages). Class and children go; the zero-width box is written inline.
+    // the customer views carry no cost columns at all. The cells are EMPTIED, not deleted and not display:none: the three columns stay in the table grid at ZERO WIDTH
+    // (display:table-cell, width 0). Class and children go; the zero-width box is written inline.
     if (!skip.has('costcells') && view !== 'internal' && (tag === 'td' || tag === 'th') && classes(el).some((c) => ['col-cost', 'col-markup', 'col-retail'].includes(c))) {
       bump('emptied a cost/markup/retail table cell (customer views): stays in the grid at zero width, written inline');
       el.children = [];
@@ -201,7 +200,7 @@ export function applyContract(html, view, stats = {}, skip = new Set()) {   // `
     for (const a of el.attrs) if (a.name.toLowerCase() === 'style' && a.value) { const st = {}; a.value = cleanCss(a.value.replace(/&quot;/g, '"').replace(/&amp;/g, '&'), st).replace(/&/g, '&amp;').replace(/"/g, '&quot;'); for (const [k, v] of Object.entries(st)) bump('css (style attribute): ' + k, v); }
     return true;
   });
-  // attributes outside the server's allowlist are dropped (the list lives in handler.ts; keep this in step with it)
+  // attributes outside the server's allowlist are dropped
   const GLOBAL = new Set(['class', 'id', 'style', 'lang', 'dir', 'role', 'title', 'aria-hidden', 'aria-label']);
   const PER = { meta: ['charset'], a: ['href'], img: ['src', 'alt', 'width', 'height'], input: ['type', 'value', 'placeholder', 'checked', 'disabled', 'readonly', 'size'], td: ['colspan', 'rowspan', 'scope'], th: ['colspan', 'rowspan', 'scope'], col: ['span'], colgroup: ['span'], textarea: ['rows', 'cols', 'placeholder', 'readonly', 'disabled'], option: ['value', 'selected'] };
   const SVGA = ['viewbox', 'width', 'height', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'd', 'points', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'transform'];

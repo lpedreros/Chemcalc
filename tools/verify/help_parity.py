@@ -4,9 +4,6 @@ help_parity.py -- prove each calculator page's visible "How it works" card (#how
 page's Help (?) dialog says (#helpContentGuest): same title, intro, steps and key facts, word for word;
 and that the byline (author and "Last reviewed" date) matches the page's JSON-LD.
 
-The card exists so the explanation is readable on the page, and by crawlers that do not run JavaScript, instead of only
-inside a hidden dialog. Two copies of text drift, so this fails loudly when they differ.
-
     python tools/verify/help_parity.py                 check the five calculator pages
     python tools/verify/help_parity.py --pages mekpcalc,awlgrip
 
@@ -58,7 +55,7 @@ def card_copy(s):
 
 
 def byline_problem(s):
-    """The visible "Last reviewed" date and author must match the page's own JSON-LD (dateModified, author)."""
+    """The visible "Last reviewed" date and author, compared with the page's own JSON-LD (dateModified, author)."""
     import json
     card = s[s.index('id="how-it-works"'):]
     card = card[:card.index('</section>')]

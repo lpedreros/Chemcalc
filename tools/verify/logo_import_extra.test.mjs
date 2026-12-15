@@ -1,4 +1,4 @@
-// S1 (second file): the image header table, the pixel boundary, the one-minute boundary, and the cases where a refusal is the only thing standing between a bad response and a good-looking body.
+// The image header table, the pixel boundary, the one-minute boundary, and the cases where a refusal is the only thing standing between a bad response and a good-looking body.
 //   node --test tools/verify/logo_import_extra.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -95,7 +95,7 @@ test('the one-minute window is exact: a row 500 ms inside it counts, one 500 ms 
   assert.equal((await run(60500)).status, 200, 'the row at 60.5 s is outside the minute');
 });
 
-/* ---- refusals that a good-looking body must not get around ---- */
+/* ---- refusals that a good-looking body does not get around ---- */
 test('a 304 is not a redirect: even with a Location pointing at a good image it is site_refused', async () => {
   const w = world(); w.site(ADDR, { status: 304, headers: { Location: 'https://other.example.org/b.png' }, body: new Uint8Array(0) });
   w.site('https://other.example.org/b.png', { status: 200, headers: {}, body: png() }); w.host('other.example.org', ['93.184.216.35']);
@@ -121,7 +121,7 @@ test('a text body with a WebP-looking chunk is not an image through the whole ha
   const r = await call(w); assert.equal(r.status, 422); assert.equal((await body(r)).error, 'not_image'); assert.deepEqual(w.objectsOf(), []);
 });
 
-/* ---- two header cases found by Sentinel's review of the mutation list ---- */
+/* ---- two header cases ---- */
 test('a lossless WebP that declares 1 x 16384 pixels is refused too_many_pixels', () => {
   const b = webpLossless(1, 16384, 40);
   assert.equal(b[20], 0x2f);

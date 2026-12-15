@@ -1,7 +1,7 @@
-// Unit tests of the Add to Trello snapshot helpers in testing/trello.js (Stage 3).   node --test tools/verify/estimate_snapshot_client.test.mjs
-// The helper section of trello.js (from "var _PDF_FUNCTION" to the "Blob to base64" banner) runs in a vm context, the same way
-// trello_print_capture.test.mjs runs the old code. No browser, no network.
-// ESTIMATE_BOOTSTRAP_CSS=<path of bootstrap 5.3.0 bootstrap.min.css> adds the Bootstrap pass of P7 (prints SKIPPED when unset).
+// Unit tests of the Add to Trello snapshot helpers in testing/trello.js.   node --test tools/verify/estimate_snapshot_client.test.mjs
+// The helper section of trello.js (from "var _PDF_FUNCTION" to the "Blob to base64" banner) runs in a vm context.
+// No browser, no network.
+// ESTIMATE_BOOTSTRAP_CSS=<path of bootstrap 5.3.0 bootstrap.min.css> adds the Bootstrap pass (prints SKIPPED when unset).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';

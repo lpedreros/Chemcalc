@@ -1,9 +1,9 @@
 // Tests for supabase/functions/estimate-pdf/handler.ts.   node --test tools/verify/estimate_pdf_handler.test.mjs   (Node 22.18+/24: runs the .ts directly)
-// Sentinel's list T1 to T70, condensed; the ids are kept so the review can trace them. Every attack case also asserts that the
+// Every attack case also asserts that the
 // Cloudflare mock was NOT reached and no log row was written (refuseClean).
 // ESTIMATE_PDF_HANDLER=<path to a copy of handler.ts> runs the same tests against that copy (the mutation script does this).
-// ESTIMATE_PDF_FIXTURES=<folder with real Cloudflare CF_*.pdf files> enables T56's real-PDF check (prints SKIPPED when unset).
-// ESTIMATE_PDF_CORPUS=<folder with the real snapshot bodies> enables T68 (prints SKIPPED when unset).
+// ESTIMATE_PDF_FIXTURES=<folder with real Cloudflare CF_*.pdf files> enables the real-PDF check (prints SKIPPED when unset).
+// ESTIMATE_PDF_CORPUS=<folder with the real snapshot bodies> enables the golden corpus check (prints SKIPPED when unset).
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
@@ -138,7 +138,7 @@ test('T6 a declared Content-Length of 2,500,001 is refused (413) before the body
   const stream = new ReadableStream({ pull(c) { pulled++; c.enqueue(new TextEncoder().encode('{}')); c.close(); } }, { highWaterMark: 0 });
   const req = new Request(URL_FN, { method: 'POST', headers: { Authorization: 'Bearer tokA', 'Content-Length': '2500001' }, body: stream, duplex: 'half' });
   if (req.headers.get('content-length') !== '2500001') return;   // this runtime drops the header: nothing to test here
-  const before = pulled;   // a ReadableStream is pulled once when it is built; what matters is that the handler pulls no more
+  const before = pulled;   // a ReadableStream is pulled once when it is built
   const r = await handle(req, deps());
   assert.equal(r.status, 413);
   assert.equal(pulled, before, 'the body must not be read');
@@ -592,7 +592,7 @@ test('T56 page counter: a 20-page PDF passes, a 21-page PDF is 502; object strea
 test('T56b the counter agrees with the real Cloudflare PDFs (ESTIMATE_PDF_FIXTURES)', async (t) => {
   const dir = process.env.ESTIMATE_PDF_FIXTURES;
   if (!dir || !existsSync(dir)) { t.skip('SKIPPED: ESTIMATE_PDF_FIXTURES is not set'); console.error('SKIPPED T56b: ESTIMATE_PDF_FIXTURES is not set'); return; }
-  // expected counts belong to the Stage 1b fixture folder (spike2/stage1b): the QA Summary is 2 pages since Stage 1b
+  // expected page counts of the fixture folder: the QA Summary is 2 pages
   const expected = { 'CF_1_Summary_QA.pdf': 2, 'CF_2_Itemized_QA.pdf': 4, 'CF_3_Internal_Copy_QA.pdf': 4, 'CF_4_Itemized_LONGNAMES.pdf': 4, 'CF_5_Internal_Copy_LONGNAMES.pdf': 4 };
   const files = readdirSync(dir).filter((f) => /^CF_.*\.pdf$/.test(f));
   assert.ok(files.length >= 3, 'at least 3 real Cloudflare PDFs');
@@ -768,9 +768,9 @@ test('T72 the logged outcome of a limited request keeps no render for it, and a 
   assert.equal(w.rows[0].ms, 700);
 });
 
-/* ====================== EACH RULE ON ITS OWN (the mutation check needs every rule to be observable) ====================== */
-// A refusal carries the name of the rule that fired as its `reason` (it reaches the log line, never the reply). Asserting the
-// reason pins each rule down separately even where a later rule would have refused the same input anyway.
+/* ====================== EACH RULE ON ITS OWN ====================== */
+// A refusal carries the name of the rule that fired as its `reason` (it reaches the log line, never the reply).
+// Each test asserts the reason, so each rule is pinned down separately.
 const wrapDoc = (inner, head = '') => `<!DOCTYPE html>\n<html lang="en"><head><meta charset="UTF-8">${head}</head><body class="print-summary">${inner}</body></html>`;
 const reasonOf = (html, view = 'summary') => { try { H.checkSnapshot(view, html); return 'ok'; } catch (e) { return `${e.code}/${e.reason}`; } };
 test('T73 each sanitizer rule fires for its own reason', () => {
@@ -798,7 +798,7 @@ test('T74 every tag outside the allowlist is refused, bare and with attributes (
     assert.equal(reasonOf(wrapDoc(`<${t}></${t}>`)), 'unsafe_html/tag_not_allowed', t);
     assert.equal(reasonOf(wrapDoc(`<${t} class="x">y</${t}>`)), 'unsafe_html/tag_not_allowed', t + ' with attributes');
   }
-  // <link> has its own, earlier rule (an external stylesheet is the commonest mistake, so it gets the external_resource answer)
+  // <link> has its own, earlier rule: it gets the external_resource answer
   assert.equal(reasonOf(wrapDoc('<link rel="stylesheet" href="x">')), 'external_resource/link_tag');
 });
 test('T75 shape limits: nesting of 64 passes and 65 is refused; 20,000 elements pass and 20,001 are refused', () => {
@@ -966,7 +966,7 @@ test('T87 a comment opener inside an unquoted url( ... ) hides a live external u
   assert.equal(reasonOf(html), 'unsafe_html/css_url_comment');
 });
 
-/* ====================== GOLDEN CORPUS (T68) ====================== */
+/* ====================== GOLDEN CORPUS ====================== */
 test('T68 the real snapshot bodies of the QA estimate (three views, Free, Pro no-logo) pass once the contract is applied; a snapshot with its scripts, links and onerror attributes left in is refused', async (t) => {
   const dir = process.env.ESTIMATE_PDF_CORPUS;
   if (!dir || !existsSync(dir)) { t.skip('SKIPPED: ESTIMATE_PDF_CORPUS is not set'); console.error('SKIPPED T68: ESTIMATE_PDF_CORPUS is not set'); return; }
@@ -975,7 +975,7 @@ test('T68 the real snapshot bodies of the QA estimate (three views, Free, Pro no
   assert.ok(items.length >= 3, 'at least the three QA bodies');
   for (const it of items) {
     const cleaned = lib.applyContract(it.html, it.view);
-    H.checkSnapshot(it.view, cleaned);                              // must not throw
+    H.checkSnapshot(it.view, cleaned);                              // does not throw
     w = createWorld();
     const r = await send(it.view, cleaned);
     assert.equal(r.status, 200, `${it.name}: ${await r.clone().text()}`);

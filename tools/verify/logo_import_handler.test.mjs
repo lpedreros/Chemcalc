@@ -1,4 +1,4 @@
-// S1: the logo-import handler, one test per rule, against fakes (Supabase Auth, PostgREST, Storage, the open web, DNS, the clock). No real network.
+// The logo-import handler, one test per rule, against fakes (Supabase Auth, PostgREST, Storage, the open web, DNS, the clock). No real network.
 //   node --test tools/verify/logo_import_handler.test.mjs
 // ALL console output of the whole run is captured; the last test proves no address, token, host, user id or object path reached it.
 import test from 'node:test';
@@ -13,7 +13,7 @@ const captured = [];
 for (const ch of ['log', 'info', 'warn', 'error', 'debug']) console[ch] = (...a) => { captured.push(a.map((x) => (typeof x === 'string' ? x : x?.stack || JSON.stringify(x))).join(' ')); };
 const worlds = [];
 
-// ---- distinctive strings that must never leave the function through any output ----
+// ---- distinctive strings looked for in every output ----
 const SECRET_HOST = 'secret-logos.example.org';
 const RLKEY = 'RLKEYtokenQ7x9ZpL2';
 const RESKEY = '0-RESKEYtokenM4n8Vb6';
@@ -431,7 +431,7 @@ test('changed while running: the conditional write matches zero rows, the object
   const w3 = world(); w3.setAddress(ADDR); site(w3, ADDR, png(30, 30, 300));
   w3.beforePatch = () => { w3.profile().biz_logo_url = 'https://logos.example.org/elsewhere.png'; const key = [...w3.objects.keys()][0]; w3.profile().biz_logo_copy_url = `${SUPA}/storage/v1/object/public/business-logos/${key}`; w3.profile().biz_logo_copy_source = 'https://logos.example.org/elsewhere.png'; w3.profile().biz_logo_copied_at = new Date(w3.clockMs).toISOString(); w3.beforePatch = null; };
   assert.equal((await call(w3)).status, 409); assert.equal(w3.objectsOf().length, 1, 'the object the profile points to is kept');
-  // A2: a failed re-read deletes NOTHING
+  // a failed re-read deletes NOTHING
   const w4 = world(); w4.setAddress(ADDR); site(w4, ADDR, png(30, 30, 300));
   w4.beforePatch = () => { w4.profile().biz_logo_url = 'https://logos.example.org/new.png'; w4.failNext.profilesRead = 1; w4.beforePatch = null; };
   assert.equal((await call(w4)).status, 409); assert.equal(w4.objectsOf().length, 1, 'a failed re-read: delete nothing');
@@ -501,7 +501,7 @@ test('every error answer has the shape { error, message } with the fixed sentenc
   const r = await call(w); const b = await body(r); assert.deepEqual(Object.keys(b).sort(), ['error', 'message']); assert.ok(!JSON.stringify(b).includes(SECRET_HOST));
 });
 
-/* ---- A4: every fake network and storage REJECTION carries the address, the host and distinctive token strings ---- */
+/* ---- every fake network and storage REJECTION carries the address, the host and distinctive token strings ---- */
 test('network-level rejections from storage, the database and the profile read (each carrying the address, host and tokens) give the fixed answers and leak nothing', async () => {
   const dirty = (what) => Object.assign(new Error(`${what} failed for https://${SECRET_HOST}/logo.png?rlkey=${RLKEY}&resourcekey=${RESKEY} user ${UID_A} path ${UID_A}/logo-0123456789abcdef.png Bearer eyJserviceRoleKeyForTests`), { name: 'TypeError' });
   const cases = [
@@ -530,7 +530,7 @@ test('network-level rejections from storage, the database and the profile read (
   assert.equal((await call(w3)).status, 502);
 });
 
-/* ====================== 14. nothing sensitive reaches any output (keep LAST) ====================== */
+/* ====================== 14. nothing sensitive reaches any output (runs last) ====================== */
 test('ZZ every fixed reason in every log row is on the list; ALL console output of the whole run holds no address, token, host, user id, object path or key', async () => {
   const reasons = new Set(H.REASONS);
   for (const w of worlds) for (const r of w.log) if (r.reason) assert.ok(reasons.has(r.reason), 'reason ' + r.reason);

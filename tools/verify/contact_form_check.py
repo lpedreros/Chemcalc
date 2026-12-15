@@ -1,10 +1,10 @@
 """Contact form checks: the real testing/contact.html runs in headless Chrome/Edge. Nothing is ever sent to formspree.io: the
 browser blocks that host, every submit is cancelled in the page, and the check reads new FormData(form) instead.
 
-    python tools/verify/contact_form_check.py             C1-C9 (service picker, required rules, payload, Broken Link Report, mobile)
+    python tools/verify/contact_form_check.py             all cases (service picker, required rules, payload, Broken Link Report, mobile)
 
-Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Serves the site folder itself; DevTools port 9372,
-so run one browser test at a time. Exit code 0 only if every case passes.
+Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Serves the site folder itself; DevTools port 9372.
+Exit code 0 only if every case passes.
 """
 import http.server, json, re, sys, threading, time
 from urllib.parse import quote

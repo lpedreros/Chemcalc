@@ -1,4 +1,4 @@
-// `node tools/build_compare.mjs --check` must ignore line endings (a Windows checkout has CRLF) and nothing else.
+// Tests that `node tools/build_compare.mjs --check` ignores line endings and nothing else.
 //   node --test tools/verify/build_compare.test.mjs      BUILD_COMPARE_JS points it at another copy of the script.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ function run(html, args = ['--check']) {
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 const crlf = (s) => s.replace(/\n/g, '\r\n');
-// a change inside the pre-rendered region, which is what --check exists to notice
+// a change inside the pre-rendered region
 const stale = (s) => { const i = s.indexOf('<!-- cmp-prerender:sections -->'); const j = s.indexOf('<h2', i); assert.ok(i > 0 && j > i); const k = s.indexOf('>', j) + 1; return s.slice(0, k) + 'Changed ' + s.slice(k); };
 
 test('up to date with LF line endings', () => assert.equal(run(HTML).status, 0));

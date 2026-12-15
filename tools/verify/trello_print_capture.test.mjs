@@ -61,7 +61,7 @@ test('a list of queries is rewritten one by one', () => {
 });
 test('the real style.css: no print or screen query is left, and only query headers change', () => {
   const out = _printCssAsScreen(styleCss);
-  const code = out.replace(/\/\*[\s\S]*?\*\//g, '');   // comments may still name the queries
+  const code = out.replace(/\/\*[\s\S]*?\*\//g, '');   // comments removed
   assert.ok(!/@media\s+(only\s+)?print\b/i.test(code), 'a print query is left');
   assert.ok(!/@media\s+(only\s+)?screen\b/i.test(code), 'a screen query is left');
   const stripComments = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -167,9 +167,9 @@ test('title: anything other than itemized is the Summary title (never "(Internal
   assert.equal(_printPdfTitle(data, 'internal'), ctx.estimateTitle(data));
   assert.equal(_printPdfTitle(data, undefined), ctx.estimateTitle(data));
 });
-// Stage 3: addToTrello no longer uses the old html2canvas/jsPDF capture (those helpers and the tests above stay, unused). It guards against a
+// addToTrello guards against a
 // double press, asks which version (Itemized and Internal only), saves, builds a clean snapshot of the view, asks the estimate-pdf function for
-// the PDF, asks the user if that fails, creates the card, and only then attaches. The behaviour itself runs in estimate_snapshot_browser_check.py (flow).
+// the PDF, asks the user if that fails, creates the card, and only then attaches.
 test('capture: addToTrello (Stage 3 flow) guards, asks, saves, snapshots, requests the PDF, creates the card, then attaches the chosen view', () => {
   const wrapper = extractFunction(trelloSrc, 'addToTrello');
   assert.ok(wrapper.includes('_trelloAddBusy') && wrapper.includes('_addToTrelloRun()') && wrapper.includes('finally'));

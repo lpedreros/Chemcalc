@@ -1,34 +1,18 @@
 // alexsealscript.js
-// Alexseal Yacht Coatings Calculator -- Premium Topcoat 501, Finish Primer
-// 442, Protective Primer 161 (Round 1 -- see build dispatch; HS Base Coat,
-// fairing compounds and the interior line are explicitly out of scope).
+// Alexseal Yacht Coatings Calculator -- Premium Topcoat 501, Finish Primer 442, Protective Primer 161.
 //
-// Structure follows awlgripscript.js directly: same unitsFor/labels/cv
-// conversion tables, the same area/volume-vs-length-width dual input
-// engine, and the same ratios()-driven base/converter/reducer split. Unlike
-// awlgripscript.js, every product here uses an ADJUSTABLE reducer slider
-// (not just one product), so the reducer fraction is read live from the
-// slider on every calc() rather than being a fixed per-product constant.
+// Area, volume or length x width input; the base, converter and reducer split comes from a per-product
+// base:converter ratio and an adjustable reducer slider read live on every calc().
 //
-// Toggle-button-syncs-to-hidden-select shims (Measurement System, Coating
-// Amount input method, Application Method) are folded directly into this
-// file's own DOMContentLoaded handler -- same "no separate -ui.js file
-// needed" approach epifanesScript.js already uses for its one toggle, just
-// covering three toggles instead of one. The print letterhead itself is
-// rendered by the shared print-letterhead.js (ChemCalcPrintLetterhead
-// .render(), called from calc()/reset() below) -- the same component
-// every other calculator now uses, not a page-specific file.
+// The Measurement System, Coating Amount input method and Application Method toggles set hidden selects
+// in this file's DOMContentLoaded handler. The print letterhead is rendered by ChemCalcPrintLetterhead.render(),
+// called from calc() and reset().
 //
-// COATS COUNT -- deliberately different from awlgripscript.js's cov{}:
-// Alexseal's Coverage-table ft²/gal figures are used directly with NO
-// per-coat multiplier (totalGallonsMixed = areaFt2 / c). Scout's TDS
-// research found the coverage figures relate inconsistently to the stated
-// per-coat/total buildup across these three products -- multiplying by a
-// coat count risks a 2-3x sizing error either way. "Recommended coats" is
-// shown as informational text only, never fed into the volume math.
+// Coverage: the coverage-table ft²/gal figures are used directly with no per-coat multiplier
+// (total gallons mixed = area ft² / c). "Recommended coats" is shown as informational text only.
 
 document.addEventListener("DOMContentLoaded", function() {
-  // ── Unit sets (identical to awlgripscript.js) ──────────────────────
+  // ── Unit sets ──────────────────────────────────────────────────────
   var unitsFor = {
     imperial: { area: "squareFootage", volume: ["gallons", "quarts", "ounces"], dimension: "feet" },
     metric: { area: "squareMeters", volume: ["liters", "ccs"], dimension: "meters" }
@@ -48,26 +32,22 @@ document.addEventListener("DOMContentLoaded", function() {
     cm: "Centimeters (cm)"
   };
 
-  // ── Coverage ft²/gal -- NO "k" (coats) factor, see file header ──────
+  // ── Coverage ft²/gal -- no coats factor ──────────────────────────────
   var cov = {
     "501": { spray: { c: 146 }, brush: { c: 244 } },
     "442": { spray: { c: 120 }, brush: { c: 225 } },
     "161": { spray: { c: 100 }, brush: { c: 142 } }
   };
 
-  // Recommended-coats copy, shown next to Coverage -- informational text
-  // only, exact TDS wording (161's "1 cross coat or 2 coats" is real, not
-  // a paraphrase -- see dispatch). Never multiplied into the volume math.
+  // Recommended-coats copy, shown next to Coverage; informational text only.
   var recommendedText = {
     "501": "Recommended coats: 2-3.",
     "442": "Recommended coats: 2-3.",
     "161": "Recommended application: 1 cross coat or 2 coats."
   };
 
-  // ── Reducer slider range per product+method (TDS-sourced) ───────────
-  // Every product here gets an adjustable slider (unlike awlgripscript.js,
-  // where only Awlcraft 2000/3000 has one) -- range and default change
-  // per product, and for 501 specifically, per method too.
+  // ── Reducer slider range per product+method ─────────────────────────
+  // Range and default change per product, and for 501 per method too.
   var reducerConfig = {
     "501|spray": { min: 30, max: 37.5, step: 0.5, def: 37.5 },
     "501|brush": { min: 16, max: 33, step: 0.5, def: 33 },
@@ -89,9 +69,7 @@ document.addEventListener("DOMContentLoaded", function() {
     return "Typical range 5–10% by volume. Up to 25% is supported for special application, per Alexseal’s TDS.";
   }
 
-  // Base:converter ratio (relative to base = 1), independent of the
-  // reducer slider. 501's brush ratio (2:1) mirrors awlgripscript.js's own
-  // Awlgrip Topcoat brush case (conv: 0.5) -- same structural pattern.
+  // Base:converter ratio (relative to base = 1), independent of the reducer slider.
   function converterRatio(product, method) {
     if (product === "501") return method === "spray" ? 1 : 0.5;
     if (product === "442") return 1;
@@ -183,15 +161,12 @@ document.addEventListener("DOMContentLoaded", function() {
     return;
   }
 
-  // affiliate_links.js's Supabase fetch is async and can resolve after this
-  // page's own init has already called displayAffiliateLinks() against a
-  // still-empty affiliateLinksData -- re-render once the fetch actually
-  // completes (same pattern as awlgripscript.js/epifanesScript.js).
+  // Re-renders the related product links once the affiliate links have loaded.
   window.addEventListener('affiliateLinksReady', function() {
     displayAffiliateLinks(product.value, method.value);
   }, { once: true });
 
-  // ── Conversions (identical to awlgripscript.js) ─────────────────────
+  // ── Conversions ─────────────────────────────────────────────────────
   var cv = {
     squareFootage: { squareMeters: 0.092903 },
     squareMeters: { squareFootage: 10.7639 },
@@ -214,21 +189,15 @@ document.addEventListener("DOMContentLoaded", function() {
     return r ? n * r : null;
   }
 
-  // ── Small-quantity dual display (Leo's decision) ────────────────────
-  // Ports clothcalc.js's formatDisplayVolume() pattern -- same constants
-  // (MIN_DISPLAY_ML, FL_OZ_DUAL_THRESHOLD, LITER_DUAL_THRESHOLD_ML) and
-  // the same three-tier behavior (floor notation / dual display / plain
-  // display) -- but reimplemented here rather than shared, since
-  // Alexseal's unit set (gallons/quarts/ounces/liters/ccs) and canonical
-  // unit (mL/ccs, via this file's own cv table) differ from ClothCalc's
-  // (gal/qt/floz/l/ml, canonical Liters). Applied independently to each
+  // ── Small-quantity dual display ─────────────────────────────────────
+  // Three tiers (floor notation / dual display / plain display), applied independently to each
   // of Base/Converter/Reducer's displayed value.
   var MIN_DISPLAY_ML = 0.01;
   var FL_OZ_DUAL_THRESHOLD = 0.5;
   var LITER_DUAL_THRESHOLD_ML = 0.01;
 
-  // The primary text plus the optional mL part (secondary), kept apart so the screen can put the mL on its own line.
-  // Imperial volumes always carry their mL amount (secondary); metric is unchanged.
+  // The primary text plus the optional mL part (secondary).
+  // Imperial volumes always carry their mL amount (secondary).
   function volumeParts(valueCC, displayUnit, system) {
     var primary = "", secondary = "";
     var mlToFlOz = cv.ccs.ounces; // 0.033814
@@ -294,8 +263,8 @@ document.addEventListener("DOMContentLoaded", function() {
     return (parts.primary + " " + parts.secondary).trim();
   }
 
-  // On screen: imperial puts the mL on its own line, in a child span that starts with a space so the element's textContent still
-  // reads the one-line text. Metric and everything without an mL part is written as plain text exactly as before.
+  // On screen: imperial puts the mL on its own line, in a child span that starts with a space;
+  // everything without an mL part is written as plain text.
   function setVolume(el, valueCC, displayUnit, system) {
     var text = formatDisplayVolume(valueCC, displayUnit, system);
     var parts = (system === "imperial" && text !== "Err") ? volumeParts(valueCC, displayUnit, system) : null;
@@ -353,9 +322,7 @@ document.addEventListener("DOMContentLoaded", function() {
     }
   }
 
-  // ── Reducer slider range/default -- re-applied only when the
-  // product|method combo actually changes, so an in-progress manual
-  // adjustment isn't clobbered by an unrelated recalculation. ──────────
+  // ── Reducer slider range/default -- re-applied only when the product|method combo changes. ──
   var lastReducerKey = null;
   function updateReducerRange(productType, methodType) {
     var key = productType + "|" + methodType;
@@ -385,14 +352,8 @@ document.addEventListener("DOMContentLoaded", function() {
     reducerSlider.style.setProperty("--slider-fill", pct + "%");
   }
 
-  // ── Affiliate links -- structure copied directly from
-  // awlgripscript.js's displayAffiliateLinks(), per dispatch. TIER 1
-  // (Alexseal-branded consumables) keys don't exist in affiliate_materials
-  // yet (confirmed 2026-09-27) -- they degrade gracefully (console.warn +
-  // skip), same as any other missing key; no placeholder URLs inserted.
-  // TIER 2 (generic tools/materials) keys are the exact same real,
-  // confirmed-live set awlgripscript.js used for Awlgrip Topcoat before it
-  // moved to material-selection.js's tag-driven selection. */
+  // ── Affiliate links ──
+  // Alexseal-branded consumable keys missing from affiliate_materials log a console warning and are skipped.
   function displayAffiliateLinks(productType, methodType) {
     if (!affiliateLinksList || !affiliateLinksContainer || typeof affiliateLinksData === "undefined") {
       console.error("Affiliate links container or data not found.");
@@ -403,7 +364,7 @@ document.addEventListener("DOMContentLoaded", function() {
     affiliateLinksList.innerHTML = "";
     var linksToShowKeys = [];
 
-    // TIER 1 -- Alexseal-branded consumables (unlinked for now, see comment above this function)
+    // Alexseal-branded consumables
     var baseKey = null, converterKey = null, reducerKey = null, acceleratorKey = null;
     if (productType === "501") {
       baseKey = "alexseal_501_base";
@@ -430,9 +391,7 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     });
 
-    // TIER 2 -- generic tools/materials, real live keys (same set
-    // awlgripscript.js used for Awlgrip Topcoat before its tag-driven
-    // selection -- two-part polyurethane, spray + brush/roll, same job type).
+    // Generic tools/materials
     linksToShowKeys.push("latex_gloves");
     linksToShowKeys.push("mixing_sticks_reusable");
     linksToShowKeys.push("disposable_paper_cups_125pack");
@@ -465,7 +424,7 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     });
 
-    // The whole Related Products block shows only when at least one real link renders (and returns when the data arrives later).
+    // The whole Related Products block shows only when at least one real link renders.
     if (!hasDisplayedLinks) affiliateLinksList.innerHTML = "";
     affiliateLinksContainer.style.display = hasDisplayedLinks ? "block" : "none";
   }
@@ -486,9 +445,8 @@ document.addEventListener("DOMContentLoaded", function() {
     if (!accelApplicable && acceleratorCheckbox) acceleratorCheckbox.checked = false;
     if (acceleratorCheckboxLabel) acceleratorCheckboxLabel.textContent = "Add " + acceleratorProductLabel(productType);
 
-    // 442-only: A4429 replaces 12.5% of the reducer, not all of it (442 TDS, section 8: "A4429 also replaces that
-    // amount of the reducer"; 25% overall reduction = 12.5% A4429 + 12.5% R4042). The reducer row therefore stays
-    // visible; the reducer amount is computed below as (slider - 12.5%) when the accelerator is checked.
+    // 442-only: A4429 replaces 12.5% of the reducer, not all of it (25% overall reduction = 12.5% A4429 + 12.5% R4042).
+    // The reducer amount is computed below as (slider - 12.5%) when the accelerator is checked.
     var accelChecked = !!(accelApplicable && acceleratorCheckbox && acceleratorCheckbox.checked);
 
     if (note442) note442.style.display = (productType === "442") ? "block" : "none";
@@ -533,7 +491,7 @@ document.addEventListener("DOMContentLoaded", function() {
     if (resultsCard) resultsCard.style.display = "block";
 
     var conv = converterRatio(productType, methodType);
-    // The slider percent is of base + converter (Alexseal TDS); red is held as a fraction of base, so scale it by (1 + conv).
+    // The slider percent is of base + converter; red is held as a fraction of base, scaled by (1 + conv).
     var sliderFrac = (parseFloat(reducerSlider.value) || 0) / 100;
     // 442 with A4429 checked: the accelerator supplies 12.5% of the reduction, the reducer covers the rest.
     if (productType === "442" && accelChecked) sliderFrac = Math.max(0, sliderFrac - 0.125);
@@ -554,14 +512,11 @@ document.addEventListener("DOMContentLoaded", function() {
         return;
       }
 
-      // COATS COUNT: no "k" multiplier here, unlike awlgripscript.js's
-      // cov{} -- see file header comment.
+      // No coats multiplier; the coverage figure is used directly.
       var totalGallonsMixed = areaFt2 / coverageInfo.c;
       var totalCCMixed = convert(totalGallonsMixed, "gallons", "ccs");
 
-      // Alexseal TDS section 4 (501, 442, 161; Rev 2023): "Coverage rates are figured for base and converter.
-      // Reducer is added as percent of total quantity of base & converter." So the coverage-derived total is base +
-      // converter only, and the reducer is added on top (red, a fraction of base, is not part of this divisor).
+      // The coverage-derived total is base + converter only; the reducer is added on top (red, a fraction of base, is not part of this divisor).
       var totalParts = 1 + conv;
       baseCC = totalCCMixed / totalParts;
     } else {
@@ -576,14 +531,10 @@ document.addEventListener("DOMContentLoaded", function() {
     var convCC = baseCC * conv;
     var redCC = baseCC * red;
 
-    // Accelerator volume -- two entirely different bases/dosages per
-    // product, both TDS-sourced (see file header / build report):
-    //   501 (A5035): ratio of accelerator to MIXED-AND-REDUCED topcoat
-    //     (base+converter+reducer) -- 10 mL per 2 quarts (1892.706 mL).
-    //   442 (A4429): 12.5% of the CATALYZED primer only (base+converter,
-    //     NOT reducer) -- matches the TDS worked example's 2qt:2qt:1pt
-    //     (1:1:0.25) ratio exactly, and replaces 12.5% of the reducer
-    //     (red is already reduced by that 12.5% above when this is checked).
+    // Accelerator volume, per product:
+    //   501 (A5035): 10 mL per 2 quarts (1892.706 mL) of mixed-and-reduced topcoat (base+converter+reducer).
+    //   442 (A4429): 12.5% of the catalyzed primer only (base+converter, not reducer); red is already
+    //     reduced by that 12.5% above when this is checked.
     var acceleratorCC = 0;
     if (accelChecked) {
       if (productType === "501") {
@@ -601,10 +552,7 @@ document.addEventListener("DOMContentLoaded", function() {
     var cVol = convert(convCC, "ccs", outUnit);
     var rVol = convert(redCC, "ccs", outUnit);
 
-    // Dual-display formatted strings (small-quantity fallback baked in) --
-    // already include the unit, unlike the old plain toFixed()+labels[]
-    // pattern, since the dual-display fallback needs the raw mL value to
-    // decide whether to show a secondary unit at all.
+    // Dual-display formatted strings (small-quantity fallback included); they already include the unit.
     var pVolStr = formatDisplayVolume(baseCC, outUnit, sysType);
     var cVolStr = formatDisplayVolume(convCC, outUnit, sysType);
     var rVolStr = formatDisplayVolume(redCC, outUnit, sysType);
@@ -626,7 +574,7 @@ document.addEventListener("DOMContentLoaded", function() {
     emailR.textContent = rLabel + ": " + rVolStr;
 
     if (accelChecked) {
-      var aVol = convert(acceleratorCC, "ccs", "ccs"); // stays mL for display, same as Awlgrip's accelerator
+      var aVol = convert(acceleratorCC, "ccs", "ccs"); // stays mL for display
       var aVolStr = aVol !== null ? aVol.toFixed(2) : "Err";
       var aLabel = acceleratorProductLabel(productType);
       outALabel.textContent = aLabel;
@@ -646,7 +594,7 @@ document.addEventListener("DOMContentLoaded", function() {
       var covFt2 = d.c;
       var covM2 = (covFt2 * 0.092903 / 3.78541).toFixed(1);
       var covStr = sysType === "imperial" ? covFt2.toFixed(0) + " ft²/gal" : covM2 + " m²/L";
-      // 501 brush/roll: Alexseal prints only a theoretical figure for it (the sheet's practical figures cover the other products and 501 spray).
+      // 501 brush/roll uses a theoretical coverage label.
       var covLabel = (productType === "501" && methodType === "brush")
         ? "Factory Product Coverage Rate (theoretical; Alexseal prints no practical brush/roll figure): "
         : "Factory Product Coverage Rate: ";
@@ -672,7 +620,7 @@ document.addEventListener("DOMContentLoaded", function() {
           ? { value: inVal, unit: inputValueUnit, base: areaFt2, baseUnit: CC.FT2 }
           : { value: inVal, unit: inputValueUnit, base: baseCC, baseUnit: CC.CCS },
         unitSystem: sysType,
-        // Reducer as % of base + converter (TDS basis); for 442 with A4429 checked this is the slider minus 12.5%.
+        // Reducer as % of base + converter; for 442 with A4429 checked this is the slider minus 12.5%.
         reducerPercent: sliderFrac * 100,
         acceleratorEnabled: accelChecked
       };
@@ -757,8 +705,7 @@ document.addEventListener("DOMContentLoaded", function() {
     }
   }
 
-  // ── Toggle-button-syncs-to-hidden-select shims (folded in directly,
-  // no separate -ui.js file -- see file header) ───────────────────────
+  // ── Toggle-button-syncs-to-hidden-select shims ──────────────────────
   function syncSystemButtons() {
     sysButtons.forEach(function(btn) {
       btn.setAttribute("aria-pressed", btn.getAttribute("data-system") === sys.value ? "true" : "false");
@@ -831,14 +778,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
   var printButton = document.getElementById("printButton");
 
-  // #printQrCode is not looked up here: it only exists once calc() has
-  // run at least once (it's built fresh inside #printLetterhead on
-  // every calculation, per print-letterhead.js's render()), and calc()
-  // hasn't run yet at this point in setup -- see epifanesScript.js's
-  // identical fix. The click handler below does its own fresh lookup
-  // instead, both to sidestep that ordering issue and because render()'s
-  // innerHTML rebuild would detach any reference captured here the
-  // moment the user changes an input anyway.
+  // The click handler looks up the QR code container when it runs.
   if (printButton && typeof QRCode !== "undefined") {
     printButton.addEventListener("click", function(event) {
       event.preventDefault();

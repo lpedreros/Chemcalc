@@ -9,7 +9,7 @@ Compares every heading (h1-h6), paragraph, list item, and link in the page body
 between two revisions (default: --base HEAD against --head WORKTREE, the
 working copy). Library blocks (nav, footer, scripts, head content managed by
 sync_library.py) are removed first and checked separately by `sync_library.py
---check`. Whitespace is collapsed and nothing else is normalized, so a changed
+--check`. Whitespace is collapsed and nothing else is normalized: a changed
 character (a non-breaking hyphen, a curly apostrophe, a typo) is caught.
 
   --pages          page names without .html, comma separated

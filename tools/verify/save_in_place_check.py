@@ -1,7 +1,7 @@
 """Save-in-place checks for the estimate page: the REAL testing/auth.js, estimate.js and trello.js run in headless Chrome/Edge
 against a fake Supabase client that records every call. Nothing touches a live database; nobody signs in.
 
-    python tools/verify/save_in_place_check.py            T1-T12 (save in place) plus six smoke checks on estimate.html
+    python tools/verify/save_in_place_check.py            the save-in-place cases plus six smoke checks on estimate.html
 
 Stdlib only. Needs Chrome or Edge (set CHEMCALC_BROWSER to the executable if it is not in a default location).
 Serves the site folder itself on a free local port. Exit code 0 only if every check passes.
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from common import SITE
 
-PORT = 9372  # DevTools port; one run at a time
+PORT = 9372  # DevTools port
 BROWSERS = [os.environ.get("CHEMCALC_BROWSER", ""),
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
@@ -81,7 +81,7 @@ class Browser:
         if not exe: raise SystemExit("no Chrome/Edge found; set CHEMCALC_BROWSER")
         self.prof = tempfile.mkdtemp(prefix="savecheck-")
         self.proc = subprocess.Popen([exe, "--headless=" + os.environ.get("CHEMCALC_HEADLESS", "new"), "--disable-gpu", "--disable-extensions",
-                                      # Edge 159 signs a fresh profile in with the Windows account and opens a sync dialog, which blocks printing
+                                      # keeps the fresh profile from signing in and opening a sync dialog
                                       "--no-first-run", "--disable-sync", "--disable-features=msImplicitSignin", "--remote-debugging-port=%d" % PORT, "--remote-allow-origins=*",
                                       "--user-data-dir=" + self.prof, "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         page = None
@@ -260,7 +260,7 @@ def main():
         print("=== T9: Add to Trello on a loaded estimate ===")
         page(); br.ev("openLoadDraftModal(); 1"); time.sleep(0.8); br.ev("document.querySelector('#savedEstimatesList .saved-item').click(); 1"); time.sleep(1.0)
         br.ev("_trelloConnected = true; _trelloListId = 'L1'; _trelloListName = 'List'; _trelloBoardName = 'Board'; 1"); clear()
-        br.ev("setFormat('summary'); addToTrello(); 1"); time.sleep(3.0)   # Stage 3: the Summary view has no popup; the PDF is made by the estimate-pdf function (faked above), then the card, then the attach
+        br.ev("setFormat('summary'); addToTrello(); 1"); time.sleep(3.0)   # the Summary view has no popup; the PDF is made by the estimate-pdf function (faked above), then the card, then the attach
         ups = calls(op="update"); fn = [c for c in calls("fn:trello") if c["payload"] and c["payload"].get("action") == "card"]
         link_ok = bool(fn) and fn[0]["payload"]["desc"].rstrip().endswith("[View Estimate on ChemCalc](https://chemcalc.co/estimate.html?draft=E1)")
         tr = [c for c in ups if c["payload"].get("trello_card_id")]

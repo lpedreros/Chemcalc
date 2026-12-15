@@ -1,7 +1,7 @@
 // Two proofs with the REAL fetch (nothing leaves this PC: both servers listen on 127.0.0.1):
-//  A1  a manual redirect works with the real fetch: a test-only wrapper (defined HERE, not in the handler) rewrites a public-looking fake host to a local http server.
+//  REDIRECT a manual redirect works with the real fetch: a test-only wrapper (defined HERE, not in the handler) rewrites a public-looking fake host to a local http server.
 //  CERT a self-signed https server is refused by the platform default (Node's): certificate checking is never turned off. The certificate is made at test time with openssl
-//       into a temp folder; no certificate file is committed. This proves NODE's default only; Deno's was proved by Sentinel and the hosted runtime stays unproven until a live test.
+//       into a temp folder. This covers NODE's default only.
 //   node --test tools/verify/logo_import_real_fetch.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,5 +1,5 @@
 // The REAL supabase/functions/trello/handler.ts behind a local HTTP server, with the fake Auth / PostgREST / Trello world behind it.
-// For the browser harness (forge-harness/cdp_trello_server.py): the page calls this like it would call the deployed function, so
+// For the browser harness: the page calls this like it would call the deployed function;
 // preflight and CORS are exercised for real.
 //   node tools/verify/trello_fn_server.mjs PORT ALLOWED_ORIGIN [ALLOWED_ORIGIN ...]
 // Control endpoints (test only): POST /__world/reset {connected, boardId, listId}   POST /__world/account {key, token}   GET /__world
@@ -10,7 +10,7 @@ import { createWorld, ENV } from './trello_fakes.mjs';
 const [port, ...origins] = process.argv.slice(2);
 if (!port || !origins.length) { console.error('usage: node trello_fn_server.mjs PORT ALLOWED_ORIGIN...'); process.exit(2); }
 
-// the browser harness's fake session: access_token "test" for this user (see forge-harness/mock_supabase.py)
+// the browser harness's fake session: access_token "test" for this user
 export const MOCK_UID = '11111111-1111-1111-1111-111111111111';
 export const SRV_KEY = 'SRVKEYSRVKEY11112222333344445555';
 export const SRV_TOKEN = 'ATTAsrvtoken1111222233334444555566667777888899990000aaaabbbbccccdddd';

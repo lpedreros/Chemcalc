@@ -1,39 +1,37 @@
-"""The 2026-12-12 batch (B1 to B12), checked on the real testing/ pages in headless Chrome/Edge through their visible controls.
+"""Checks on the real testing/ pages in headless Chrome/Edge through their visible controls.
 
-    B1  cloth calculator opens in Imperial with 68 F, and Metric and back still convert
-    B2  "Last reviewed" text, <time datetime> and JSON-LD dateModified agree on the five calculator pages
-    B3  Alexseal reducer slider start values (six) and the reducer amounts they give
-    B4  MEKP: the drops note, and the guidance note under Key facts in all three copies
-    B5  cloth: the estimates note under the results
-    B6  Alexseal 501 brush/roll coverage is marked theoretical; 501 spray and the other products keep today's text
-    B7  Awlgrip Topcoat shows the Pro-Cure accelerator (X-98 spray only, X-138 spray or brush); Awlcraft 2000/3000 unchanged;
+    cloth calculator opens in Imperial with 68 F, and Metric and back still convert
+    "Last reviewed" text, <time datetime> and JSON-LD dateModified agree on the five calculator pages
+    Alexseal reducer slider start values (six) and the reducer amounts they give
+    MEKP: the drops note, and the guidance note under Key facts in all three copies
+    cloth: the estimates note under the results
+    Alexseal 501 brush/roll coverage is marked theoretical; 501 spray and the other products keep their text
+    Awlgrip Topcoat shows the Pro-Cure accelerator (X-98 spray only, X-138 spray or brush); Awlcraft 2000/3000 unchanged;
         545, Awlcraft SE and HDT Clear never show one
-    B8  Related Products: no block when no links load; the block and the same links when data is present
-    B9  Awlgrip safety page has the main menu
-    B10 How We Compare names all six Awlgrip products
-    B11 About page says "safety references," and no longer says "tutorials"
-    B12 MEKP volume field has min="0" and step="any"
-    F1  llms.txt names Awlgrip Topcoat for the Pro-Cure accelerator (follow-up)
-    F2  alexseal.html markup starts the reducer slider at 37.5 (follow-up)
+    Related Products: no block when no links load; the block and the same links when data is present
+    Awlgrip safety page has the main menu
+    How We Compare names all six Awlgrip products
+    About page says "safety references," and not "tutorials"
+    MEKP volume field has min="0" and step="any"
+    llms.txt names Awlgrip Topcoat for the Pro-Cure accelerator
+    alexseal.html markup starts the reducer slider at 37.5
 
     python tools/verify/batch_1212_check.py                 every section (exit code 0 only if every check passes)
-    python tools/verify/batch_1212_check.py --only B3,B7    only those sections
+    python tools/verify/batch_1212_check.py --only NAMES    only those sections (comma separated section names, as printed in the results)
     python tools/verify/batch_1212_check.py --dump          also print what the pages showed (JSON) after the results
 
-Serves the site folder itself (CHEMCALC_SITE overrides it, for example a scratch copy used to prove a check fails when a change is
-reverted). Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Stdlib only. DevTools port 9374 (the other scripts use 9372
-and 9373); run one browser test at a time. Analytics hosts and Supabase are blocked and logCalculation is stubbed, so nothing is
-logged or sent. B8 supplies its own affiliate data through the page's own affiliateLinksData / affiliateLinksReady hooks.
+Serves the site folder itself (CHEMCALC_SITE overrides it). Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path).
+Stdlib only. DevTools port 9374. Analytics hosts and Supabase are blocked and logCalculation is stubbed; nothing is
+logged or sent. The Related Products check supplies its own affiliate data through the page's own affiliateLinksData / affiliateLinksReady hooks.
 """
 import http.server, json, re, sys, threading, time
 
 import save_in_place_check as sip
 from save_in_place_check import Browser, Site
 
-sip.PORT = 9374   # Browser reads this module global when it starts, so this script never shares 9372 or 9373
+sip.PORT = 9374
 
-# Runs in every page before its own scripts: records page errors. The analytics logger is stubbed after load (Page.go), because
-# calc-tracker.js declares a global logCalculation that would replace an earlier stub.
+# Runs in every page before its own scripts: records page errors. The analytics logger is stubbed after load.
 HOOK = r"""
 (() => {
   window.__errs = [];
@@ -85,7 +83,6 @@ class Page:
     def errs(self): return self.ev("window.__errs.slice()")
 
 
-# ---------------------------------------------------------------- B1
 CLOTH_FIRST = {"sys": "imperial", "units": "in", "unitsVis": ["in", "ft"], "costVis": ["gal", "lb"], "cost": "gal", "temp": "68", "tlabel": "°F",
                "tcheck": True, "resultUnits": ["gal", "qt", "floz"], "mat": "csm_0.75"}
 
@@ -113,7 +110,7 @@ def b1(p):
                    drops: t('mekp-drops'), advisory: t('cloth-temp-advisory'), unit: document.getElementById('result-volume-unit').value }; })()""")
     p.setv("length", "100"); p.setv("width", "50"); time.sleep(0.3)
     r = res(); DUMP["B1 first result 100 x 50 in"] = r
-    # Identical to what today's page gives after clicking Imperial (same inputs); the 20 C = 68 F advice band and catalyst figures.
+    # The values the page gives after clicking Imperial (same inputs); the 20 C = 68 F advice band and catalyst figures.
     check("B1 first result, 100 x 50 in: 0.532 gal, 4.883 lbs, 2.0% MEKP, ~30 minutes",
           r["vol"] == "0.532 gal (2013.45 mL)" and r["weight"] == "4.883 lbs" and r["mekp"] == "2.0%" and r["work"] == "~30 minutes", r)
     check("B1 first result: the 65-75 F advice band shows", r["advisory"].startswith("65–75°F"), r["advisory"])
@@ -129,7 +126,6 @@ def b1(p):
     check("B1 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- B2
 DATES = {"awlgrip": ("2026-12-15", "December 15, 2026"), "alexseal": ("2026-12-12", "December 12, 2026"), "clothcalc": ("2026-12-12", "December 12, 2026"),
          "mekpcalc": ("2026-12-12", "December 12, 2026"), "epifanespoly": ("2026-12-13", "December 13, 2026")}
 
@@ -146,7 +142,6 @@ def b2(p):
         check("B2 %s.html: every JSON-LD block still parses" % page, d["parses"] is True)
 
 
-# ---------------------------------------------------------------- B3
 # (product, method): (start value, base 1 gal -> reducer gallons, reducer mL at 1 gal). 501/442: conv = 1 (spray) / 0.5 (501 brush); 161: 1/6.
 B3_ROWS = [("501", "spray", 37.5, 0.750, 2839.06), ("501", "brush", 33.0, 0.495, 1873.78), ("442", "spray", 25.0, 0.500, 1892.71),
            ("442", "brush", 25.0, 0.500, 1892.71), ("161", "spray", 7.0, 0.08167, 309.14), ("161", "brush", 7.0, 0.08167, 309.14)]
@@ -194,7 +189,6 @@ def b3(p):
     check("B3 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- B4
 DROPS_NOTE = "Drops assume about 0.05 mL per drop. Droppers vary, so measure in cc when you can."
 GUIDANCE_NOTE = ("These temperature percentages are ChemCalc guidance from common shop practice, not a resin maker's figure. "
                  "Follow your resin's data sheet and never exceed 3%.")
@@ -225,7 +219,6 @@ def b4(p):
     check("B4 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- B5
 CLOTH_NOTE = ("Cloth-to-resin ratios, resin weight and working time are typical shop figures and ChemCalc estimates, not a maker's numbers. "
               "Check your resin's data sheet for its own ratios and pot life.")
 
@@ -241,7 +234,7 @@ def b5(p):
     check("B5 screen: the note is there with the exact words, inside the results, and visible",
           s_ is not None and s_["text"] == CLOTH_NOTE and s_["inResults"] and s_["display"] != "none" and s_["visibility"] == "visible" and s_["height"] > 0, s_)
     check("B5 screen: it sits below the ratio and working-time figures", s_ is not None and s_["top"] > max(s_["anchorsTop"]), s_)
-    # On paper the cloth page prints its letterhead (print-letterhead.js), not the on-screen panel: the note has to be on that sheet.
+    # On paper the cloth page prints its letterhead (print-letterhead.js), not the on-screen panel: the note is checked on that sheet.
     p.br.ws.call("Emulation.setEmulatedMedia", {"media": "print"}); time.sleep(0.4)
     pr = p.ev("""(() => { const l = document.getElementById('printLetterhead'); const r = l ? l.getBoundingClientRect() : null;
       return { present: !!l, height: r ? Math.round(r.height) : 0, text: l ? l.innerText.replace(/\\s+/g, ' ') : '' }; })()""")
@@ -253,7 +246,6 @@ def b5(p):
     check("B5 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- B6
 B6_THEORETICAL = "Factory Product Coverage Rate (theoretical; Alexseal prints no practical brush/roll figure): "
 B6_TODAY = {("501", "spray"): "Factory Product Coverage Rate: 146 ft\u00b2/gal \u2022 Recommended coats: 2-3.",
             ("442", "spray"): "Factory Product Coverage Rate: 120 ft\u00b2/gal \u2022 Recommended coats: 2-3.",
@@ -278,7 +270,6 @@ def b6(p):
     check("B6 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- B7
 # Pro-Cure dose = (base + converter) x 0.001953125 (X-98) or 0.00390625 (X-138), shown in mL with 2 decimals. 1 gal base:
 # Topcoat spray (base + converter = 2 gal) and roll/brush (1.5 gal); Awlcraft 2000/3000 at slider 25 (conv 0.5, so 1.5 gal).
 B7_EXPECT = {("awlgrip", "spray", "x98"): "14.79 mL", ("awlgrip", "spray", "x138"): "29.57 mL", ("awlgrip", "roll", "x138"): "22.18 mL",
@@ -342,7 +333,7 @@ def b7(p):
         lg = p.ev("(() => { const l = window.__logged[window.__logged.length - 1]; return l ? { acc: l.results.accelerator } : null; })()")
         check("B7 %s: no accelerator row, no result box, no email line, analytics accelerator null" % paint,
               not r["row"] and not r["box"] and r["email"] is None and lg is not None and lg["acc"] is None, (r, lg))
-    # Copy: JSON-LD parses; the Awlcraft-only wording is gone from the page
+    # Copy: JSON-LD parses; the page has no Awlcraft-only wording
     c = p.ev("""(() => { let ok = true; document.querySelectorAll('script[type="application/ld+json"]').forEach(s => { try { JSON.parse(s.textContent); } catch (e) { ok = false; } });
       const html = document.documentElement.outerHTML; return { parses: ok, only: /Accelerator, Awlcraft 2000\\/3000 only/.test(html), named: (html.match(/Awlgrip Topcoat adds the accelerator choice too/g) || []).length,
         ld: /Awlgrip Topcoat adds the accelerator choice too/.test([...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent).join(' ')) }; })()""")
@@ -351,7 +342,6 @@ def b7(p):
     check("B7 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- B8
 # Product links the pages ask for (a mix of keys that are Your Materials / bucket / fallback on at least one page); the tags make the sections differ.
 B8_DATA = {
     "mekp_catalyst_8oz_236cc": ["mekp"], "latex_gloves": ["ppe", "universal"], "mixing_sticks_reusable": ["mixing", "universal"],
@@ -397,7 +387,6 @@ def b8(p):
     check("B8 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- B9
 B9_NAV = r"""(() => { const h = document.querySelector('header.site-header-dark'); const nav = document.getElementById('mainNav');
   return { header: !!h, headerHeight: h ? Math.round(h.getBoundingClientRect().height) : 0, nav: !!nav, brand: h ? !!h.querySelector('a.site-brand[href="/index.html"]') : false,
            links: nav ? [...nav.querySelectorAll('a')].map(a => a.getAttribute('href')) : [], current: nav ? [...nav.querySelectorAll('a[aria-current]')].map(a => a.getAttribute('href')) : [],
@@ -420,7 +409,6 @@ def b9(p):
     check("B9 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- B10
 B10_NEW = "6 Awlgrip products \u2014 Topcoat, Awlcraft 2000, Awlcraft 3000, 545 Epoxy Primer, Awlcraft SE, HDT Clear"
 B10_OLD = "Topcoat, Awlcraft 2000/3000, 545 Epoxy Primer"
 
@@ -438,7 +426,6 @@ def b10(p):
     check("B10 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- B11 and B12
 @section("B11")
 def b11(p):
     p.go("/about.html")
@@ -459,7 +446,7 @@ def b12(p):
     DUMP["B12"] = d
     check('B12 the resin volume field has min="0" and step="any"', d["min"] == "0" and d["step"] == "any", d)
     check("B12 the temperature field is unchanged (no min)", d["tempMin"] in (None, "none"), d)
-    # the page still shows no result for 0, and the field now refuses a negative from the stepper / validity check
+    # the page still shows no result for 0, and the field refuses a negative from the stepper / validity check
     p.setv("resinVolume", "-5"); time.sleep(0.3)
     v = p.ev("(() => { const e = document.getElementById('resinVolume'); return { valid: e.validity.valid, underflow: e.validity.rangeUnderflow, hero: document.getElementById('mekpHeroValue').textContent.trim() }; })()")
     check("B12 a negative volume is flagged invalid by the field and gives no result", v["valid"] is False and v["underflow"] is True and v["hero"] == "\u2014", v)
@@ -469,7 +456,6 @@ def b12(p):
     check("B12 no page errors", p.errs() == [], p.errs())
 
 
-# ---------------------------------------------------------------- F1 and F2 (follow-ups)
 @section("F1")
 def f1(p):
     p.go("/index.html")

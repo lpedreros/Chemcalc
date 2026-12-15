@@ -1,6 +1,6 @@
-// S2: the pure address pieces of the logo-import function: directAddress (Drive and Dropbox share links), checkAddress (parser spellings, name rules)
+// The pure address pieces of the logo-import function: directAddress (Drive and Dropbox share links), checkAddress (parser spellings, name rules)
 // and isPublicAddress (IPv4 refuse list, IPv6 allowlist). node --test tools/verify/logo_import_address.test.mjs
-// NOTE: the Drive and Dropbox forms are INFERRED from public documentation; these tests prove only OUR conversion, not what Google or Dropbox do.
+// These tests cover only the conversion of the Drive and Dropbox forms, not what Google or Dropbox serve.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

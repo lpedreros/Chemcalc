@@ -2,9 +2,8 @@
 
     python group_diffs.py A B page-width[,page-width...] [--skip-rect]
 
-Shows each distinct change once with a count and one example, which is how you
-tell a handful of intended changes from noise. --skip-rect hides pure layout
-knock-on (rectangles) so the property changes stand out.
+Shows each distinct change once with a count and one example. --skip-rect hides pure layout
+knock-on (rectangles).
 """
 import collections
 import sys

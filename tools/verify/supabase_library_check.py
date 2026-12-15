@@ -4,7 +4,7 @@
     python tools/verify/supabase_library_check.py --json FILE  also write every request the site made, to compare two trees
 
 Runs the pages in headless Chrome/Edge (extensions off) with the library the site ships. `fetch` is replaced before any
-script runs: every request to the Supabase project is answered here and recorded, so nothing is sent anywhere. Covers the
+script runs: every request to the Supabase project is answered here and recorded; nothing is sent anywhere. Covers the
 version that runs, sign-in state on every page that loads the library, Related Products, the History list, save in place,
 the Trello call, Email Me with its analytics rows, sign in, and sign out with and without a reachable server.
 CHEMCALC_SITE points it at another tree (CHEMCALC_LIBRARY_VERSION sets the version expected there). DevTools port 9378.

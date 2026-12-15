@@ -1,7 +1,6 @@
 """Shared paths and helpers for the verification tools.
 
-Everything is resolved relative to this file, so the tools work from any
-checkout. Set CHEMCALC_SITE to point at a different site folder (default:
+Paths are resolved relative to this file. CHEMCALC_SITE points at a different site folder (default:
 <repo>/testing).
 """
 import os

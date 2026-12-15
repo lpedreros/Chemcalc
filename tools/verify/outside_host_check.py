@@ -7,10 +7,10 @@ Loads all pages in headless Chrome/Edge (Supabase and analytics hosts always blo
 blocking cdn.jsdelivr.net, code.jquery.com, stackpath.bootstrapcdn.com or cdnjs.cloudflare.com. It fails if a script of
 ours throws, or if something that is not the blocked library's own job stops working: the Supabase client, the Help and
 Log In dialogs, calculator results, Related Products, the QR code on print, the estimator's startup, Add Task and draft
-links, and the History list. Not probed, because they are the libraries' own jobs: styling (Bootstrap CSS), the Donate
+links, and the History list. Not probed (the libraries' own jobs): styling (Bootstrap CSS), the Donate
 dialog (Bootstrap and jQuery), drag-to-reorder (SortableJS) and PDF drawing (jsPDF, html2canvas). Errors thrown inside
 a library because the library it needs is blocked are listed, not failed. CHEMCALC_SITE points it at another tree.
-The browser runs with its extensions off (save_in_place_check.Browser), so only the site's scripts can throw.
+The browser runs with its extensions off.
 DevTools port 9376.
 """
 import http.server, json, sys, threading, time
@@ -83,7 +83,7 @@ def main():
                     del thrown[:]
                     br.ws.call("Page.navigate", {"url": "%s/%s.html" % (base, page)}); br.ws.wait_event("Page.loadEventFired"); time.sleep(1.6)
                     ok = probes(br, page)
-                    time.sleep(0.2); br.ev("1")   # let queued exception events arrive
+                    time.sleep(0.2); br.ev("1")   # wait for queued exception events to arrive
                     result[mode, page] = {"probes": ok, "errors": list(thrown)}
                 # the signed-in paths, against the fake Supabase client
                 for label, path, probe in (("draft link", "/estimate.html?draft=E1", "document.querySelectorAll('.repair-card').length === 3 && document.getElementById('clientFirst').value === 'Ada'"),

@@ -2,12 +2,12 @@
 Imperial/Metric and F/C buttons. Covers the resin-volume conversion on a measurement-system switch, the Key facts list,
 and the Celsius temperature hint.
 
-    python tools/verify/mekp_system_switch_check.py            T1-T11 (exit code 0 only if every case passes)
+    python tools/verify/mekp_system_switch_check.py            all cases (exit code 0 only if every case passes)
     python tools/verify/mekp_system_switch_check.py --inputs   prints cc and drops for six fixed inputs entered directly
                                                                (no switching), to compare two trees with CHEMCALC_SITE
 
 Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Serves the site folder itself (CHEMCALC_SITE
-overrides it); DevTools port 9372, so run one browser test at a time. Analytics calls are counted in the page, never sent.
+overrides it); DevTools port 9372. Analytics calls are counted in the page, never sent.
 """
 import http.server, json, sys, threading, time
 
@@ -27,7 +27,7 @@ KEY_FACTS = ["Hot weather (85°F and above): Use 1% to extend pot life.",
              "Mild weather (65–75°F): Use 2%.",
              "Cold weather (<65°F): Use 2.5% from 60–65°F and 3% below 60°F to ensure full cure.",
              "Never exceed 3% — excess MEKP weakens the final laminate."]
-# The Fahrenheit hint for 72 F, character for character as f9ba3ee shows it.
+# The Fahrenheit hint for 72 F, character for character.
 HINT_72F = "65–75°F — the resin behaves exactly as promised, which is rarer than you'd think."
 HINT_22C = "18.3–23.9°C (65–75°F) — the resin behaves exactly as promised, which is rarer than you'd think."
 

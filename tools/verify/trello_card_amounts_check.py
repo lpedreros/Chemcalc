@@ -1,5 +1,5 @@
-"""Add to Trello puts each repair's price, the labor rate and the materials total on the card (the DMG Clock app builds bills
-from the card text), stops before anything is asked, saved or sent when they do not add up to the estimate total, keeps the
+"""Add to Trello puts each repair's price, the labor rate and the materials total on the card,
+stops before anything is asked, saved or sent when they do not add up to the estimate total, keeps the
 user's own notes on an update, never renames the card, and the update comment says when and by whom.
 
 On the real estimate page in headless Chrome/Edge: the estimate is loaded with loadDraft(), the amounts are the ones the page
@@ -7,8 +7,7 @@ works out and shows, and Trello, Supabase and the PDF service are faked (nothing
 
     python tools/verify/trello_card_amounts_check.py
 
-CHEMCALC_SITE points it at another tree. DevTools port 9381. The browser's clock and time zone are fixed (14 December 2026,
-2:41 PM in New York), so the check gives the same result on any day and in any time zone.
+CHEMCALC_SITE points it at another tree. DevTools port 9381. The browser's clock and time zone are fixed (New York time).
 """
 import http.server, json, re, sys, threading, time
 
@@ -27,7 +26,7 @@ ESTIMATE = {
     "tasks": [{"name": "Keel repair", "rows": [{"name": "Grind", "hours": 1.3}]}, {"name": "Gel coat", "rows": [{"name": "Spray", "hours": 2.75}]}],
 }
 
-# What testing/trello.js at 07eea64 wrote for ESTIMATE (captured by running that code): the card as it was before this change.
+# The card name and description for ESTIMATE without amounts.
 OLD_NAME = "Ada Lovelace - Spyder - Robalo - HIN123 - EST-20261214-0001"
 OLD_DESC = "**Estimate:** EST-20261214-0001\n**Date:** 12/14/2026\n**Valid Until:** 12/24/2026\n\n**Client:** Ada Lovelace\n**Phone:** 555-0100\n**Email:** ada@example.test\n\n**Vessel:** 2004 Robalo R240\n**Boat Name:** Spyder\n**HIN:** HIN123\n\n**Total:** $536.12\n\n**Scope of Work:**\nRepair the keel.\n- Keel repair (1.3 hrs)\n- Gel coat (2.8 hrs)\n\n[View Estimate on ChemCalc](https://chemcalc.co/estimate.html?draft=00000000-0000-4000-8000-000000000001)"
 

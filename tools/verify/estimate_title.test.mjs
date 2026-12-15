@@ -1,5 +1,5 @@
 // node --test tools/verify/estimate_title.test.mjs
-// Loads the real helpers from testing/auth.js by name (no copy of the logic here).
+// Loads the real helpers from testing/auth.js by name.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -106,7 +106,7 @@ test('file name: 300-character title still matches with the suffix', () => {
 });
 test('file name: a title that sanitises to nothing', () => assert.equal(call('estimateFileName', { clientCompany: '###' }), 'Estimate.pdf'));
 
-// The file name before the estimate number was kept (a plain cut at 100 characters): every title of 100 characters or fewer must still give exactly this.
+// The file name as a plain cut at 100 characters.
 const oldFileName = (d, suffix) => {
   let base = call('estimateTitle', d).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ._()&,'+-]/g, ' ').replace(/ {2,}/g, ' ')
     .replace(/^[ .]+|[ .]+$/g, '').slice(0, 100).replace(/^[ .]+|[ .]+$/g, '');

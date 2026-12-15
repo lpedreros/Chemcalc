@@ -1,18 +1,9 @@
 """CRLF-aware helpers for scripted site edits.
 
-The site files use CRLF line endings, so a plain str.replace with LF text
-silently matches nothing. These helpers convert both sides to CRLF and stop
-unless a pattern matches exactly once, so a typo can never skip an edit or
-apply it twice. Used for the shared-component refactor: write a small script
-that calls these, run it, then check the result with the other tools here.
+The site files use CRLF line endings. These helpers convert both sides to CRLF and stop
+unless a pattern matches exactly once.
 
-    from patchlib import (read, write, replace_once, insert_before,
-                          replace_region, retag_classes, add_class_by_id)
-
-    css = read("style.css")
-    css = replace_once(css, ".old{color:red;}", ".new{color:red;}", "rename")
-    write("style.css", css)
-    html, counts = retag_classes(read("index.html"), {"home-btn": ["mp-btn"]})
+Functions: read, write, replace_once, insert_before, replace_region, retag_classes, add_class_by_id.
 """
 import os
 import re

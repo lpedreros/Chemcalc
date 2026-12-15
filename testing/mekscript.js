@@ -1,7 +1,7 @@
-// mekscript.js - v8 (Corrects affiliate link keys based on console feedback)
+// mekscript.js - MEKP catalyst calculator
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Get elements using correct IDs from mekpcalc.html
+  // Page elements
   const unitSystemSelect = document.getElementById("unitSystem");
   const resinVolumeInput = document.getElementById("resinVolume");
   const volumeUnitSelect = document.getElementById("volumeUnit");
@@ -25,12 +25,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // The Related Products block stays hidden until at least one real link renders.
   if (affiliateLinksContainer) affiliateLinksContainer.style.display = "none";
 
-  // affiliate_links.js's Supabase fetch is async and can resolve after this
-  // DOMContentLoaded handler's own displayAffiliateLinks() call has already
-  // run against a still-empty affiliateLinksData -- re-render once the
-  // fetch actually completes. displayAffiliateLinks() takes no args and is
-  // pure render (innerHTML rebuild only, no analytics), so it's safe to
-  // call directly here.
+  // Re-renders the affiliate links once affiliate_links.js has finished loading its data (render only, no analytics).
   window.addEventListener('affiliateLinksReady', () => {
     displayAffiliateLinks();
   }, { once: true });
@@ -78,8 +73,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     if (!unitFound) {
-        // The system changed: convert the amount to the matching unit of the new system (through mL, with the
-        // constants above) so the batch, and so the catalyst result, stays the same. A blank or zero amount stays as it is.
+        // The system changed: convert the amount to the matching unit of the new system, through mL. A blank or zero amount stays as it is.
         const mapped = { oz: "ml", quart: "ml", gallon: "liter", ml: "oz", liter: "gallon" }[currentVolumeUnitValue];
         const mlPer = { oz: mlPerOz, quart: mlPerQuart, gallon: mlPerGallon, ml: 1, liter: mlPerLiter };
         const decimals = { ml: 2, liter: 3, oz: 2, gallon: 3 };
@@ -140,10 +134,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (resinMl > 0) {
         let recommendedPct = "N/A";
-        // Hoisted out of the block below (rather than left as a `const`
-        // scoped to the `if (!isNaN(tempC))` branch) so the analytics
-        // block further down can read the actual number instead of
-        // re-parsing it back out of mekpRecommendedP's formatted text.
+        // The recommended percent as a number (null when the temperature is invalid).
         let recommendedNum = null;
         if (!isNaN(tempC)) {
             recommendedNum = getRecommendedMekpPercent(tempC);
@@ -167,15 +158,10 @@ document.addEventListener("DOMContentLoaded", () => {
         displayAffiliateLinks();
 
         // ── Analytics: log this calculation (fire-and-forget) ──
-        // Guard: only log when the user has entered a real resin amount.
-        // Temperature is deliberately NOT required: the slider/Duratec path
-        // produces a complete, correct answer without one, and those
-        // calculations were previously invisible to analytics entirely.
+        // Only logs when the user has entered a real resin amount; temperature is not required.
         if (typeof logCalculation === 'function' && resinAmount > 0) {
           const CC = window.CC_UNITS;
-          // Volume-unit select values ("oz" etc.) -> shared vocabulary.
-          // "oz" here is Fluid Ounces (see updateVolumeUnits()'s option
-          // list above), so it maps to FLOZ, not the mass OZ.
+          // Volume-unit select values ("oz" etc.) -> shared vocabulary; "oz" is fluid ounces (FLOZ).
           const volumeUnitMap = { oz: CC.FLOZ, quart: CC.QT, gallon: CC.GAL, ml: CC.ML, liter: CC.L };
           const _ccInputs = {
             resinAmount:      { value: resinAmount, unit: volumeUnitMap[selectedVolumeUnit], base: resinMl, baseUnit: CC.ML },
@@ -189,14 +175,11 @@ document.addEventListener("DOMContentLoaded", () => {
           const _ccResults = {
             mekpVolume:  { value: mekpMl, unit: CC.ML },
             mekpDrops:   { value: mekpDrops, unit: CC.DROPS },
-            // recommendedNum is the number getRecommendedMekpPercent()
-            // returned (or null if temp was invalid) -- not a re-parse of
-            // mekpRecommendedP's formatted text.
+            // The number getRecommendedMekpPercent() returned, or null if temp was invalid.
             recommended: (recommendedNum === null) ? null : { value: recommendedNum, unit: CC.PCT }
           };
           logCalculation('mekp', _ccInputs, _ccResults);
-          // Cached for Print/Email Me to log this settled answer immediately
-          // (see calc-tracker.js's logCalculation immediate=true path).
+          // Cached for Print/Email Me.
           window._ccLastCalc = { calculator: 'mekp', inputs: _ccInputs, results: _ccResults };
         }
 
@@ -250,11 +233,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // role:'base' -- the one item this calculator's math actually computes
-  // (the MEKP catalyst volume/drops). The resin-kit links in job.keys
-  // below are generic "where to buy resin" suggestions -- calculateMEKP()
-  // takes resin volume as a user-entered input, it never computes which
-  // specific resin product to buy -- so those stay role:'suggestion'.
+  // Base item: the MEKP catalyst volume/drops this calculator computes; the resin-kit links in job.keys are generic suggestions.
   var MEKP_BASE_KEYS = ['mekp_catalyst_8oz_236cc'];
   var MEKP_ALLOWED_BUCKETS = ['PPE', 'Prep & Masking', 'Filling & Fairing', 'Mixing', 'Application', 'Finishing'];
 
@@ -265,14 +244,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     affiliateLinksList.innerHTML = "";
-    // Curated selection (material-selection.js): job.keys is the explicit
-    // list this calculator actually needs -- no more identityTags/
-    // isResinJob tag-sweep (that matched too broadly, including spray
-    // hardware and other unrelated items sharing a resin-identity tag).
-    // identityTags:[] and isResinJob:false mean selectMaterialKeys' tag
-    // sweep now only ever contributes universal-tagged rows, same as
-    // Awlgrip. cleanupKeys are the chemistry-specific post-work solvents;
-    // universal-tagged rows already cover general pre-work cleanup.
+    // Curated selection: job.keys is the explicit list this calculator needs; cleanupKeys are the chemistry-specific post-work solvents.
     const job = {
       isResinJob: false,
       identityTags: [],
@@ -333,13 +305,7 @@ document.addEventListener("DOMContentLoaded", () => {
         logCalculation(window._ccLastCalc.calculator, window._ccLastCalc.inputs, window._ccLastCalc.results, true);
       }
       const pageUrl = window.location.href;
-      // Fresh lookup, not the qrCodeContainer captured at page-load: the
-      // print letterhead's render() (print-letterhead.js) rebuilds
-      // #printLetterhead's whole innerHTML -- including a brand new
-      // #printQrCode div -- on every calculation, so the page-load
-      // reference goes stale (detached from the DOM) the moment the user
-      // changes any input. Generating into the stale node would produce
-      // a QR code nobody can see.
+      // Looks up #printQrCode fresh at click time.
       const freshQrContainer = document.getElementById("printQrCode") || qrCodeContainer;
       freshQrContainer.innerHTML = "";
       new QRCode(freshQrContainer, {

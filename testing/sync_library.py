@@ -1,68 +1,20 @@
 #!/usr/bin/env python3
 """
-sync_library.py -- keep every Dreamweaver library item in sync across
-every real ChemCalc page, without Dreamweaver.
+sync_library.py -- compares every Dreamweaver library item block on the
+ChemCalc pages against its source .lbi file and syncs the drifted ones.
 
-WHY THIS EXISTS: seven shared components (nav, icons, global-scripts,
-Chatbot, Footer, HelpButton, head-common) are updated sitewide today by
-Dreamweaver's Library feature. When the Creative Cloud subscription that
-Dreamweaver comes with lapses, the alternative is a hand edit of every
-page that uses each one, with nothing checking that none were missed.
-This script replaces that update path.
+Scans every testing/*.html page for #BeginLibraryItem ... #EndLibraryItem
+marker pairs and compares each block against the Library/X.lbi file the
+opening marker names. The page list and the library-item list are
+discovered from the markers. A leading Content-Type meta line and
+trailing whitespace are ignored in the comparison, and write mode keeps
+whichever Content-Type convention a block already has. Blocks that look
+like UTF-8 read as Windows-1252 (mojibake) are reported separately and
+are not written.
 
-What it does: scans every testing/*.html page for Dreamweaver's own
-markers:
-    <!-- #BeginLibraryItem "/Library/X.lbi" --> ... <!-- #EndLibraryItem -->
-and, for each pair found, compares the block against Library/X.lbi. The
-opening marker names its own source file, so both the page list and the
-library-item list are DISCOVERED from the markers -- there is no
-hand-maintained list to fall out of date. Nothing about the markers
-changes, so Dreamweaver keeps working alongside this script --
-deliberately: the tool can be proven while Dreamweaver is still
-available as a fallback.
-
-head-common.lbi (the shared <head> block: manifest, favicon, fonts,
-style.css, analytics, Supabase) is just another library item here -- it
-used to be driven by a separate, hand-maintained PAGES list and its own
-HEAD-COMMON:START/END markers, a mechanism inherited unchanged from this
-script's predecessor, sync_head.py, which predated marker adoption. That
-was retired in favor of ordinary #BeginLibraryItem markers, so it now
-discovers its pages the same way every other library item does.
-
-Known drift, and how this script treats it (read why before changing any
-of this -- each rule exists because of one specific, verified cause):
-
-  - A leading `<meta http-equiv="Content-Type" ...>` line in a .lbi is a
-    Dreamweaver artifact it inserts inconsistently: present in some
-    pages' copies of a given item, absent in others, with no reliable
-    rule for which (Chatbot.lbi's 17 blocks never have it; Footer.lbi's
-    16 always do). Comparison treats "matches the .lbi exactly" and
-    "matches the .lbi minus one leading Content-Type line" as equally in
-    sync. In write mode this script PRESERVES whichever convention that
-    specific block already used -- it never adds or removes that line.
-  - A trailing-whitespace-only difference counts as in sync, not drift.
-  - Suspected mojibake -- UTF-8 bytes that were at some point read back
-    as Windows-1252, producing sequences like "\xc3\xa2\xe2\x82\xac\xe2\x80\x9d"
-    for what should be a single em dash -- is reported as its own
-    category, SUSPECTED_MOJIBAKE, never folded into ordinary drift.
-    Detected by testing whether the block's text round-trips cleanly
-    through cp1252-encode / utf-8-decode (the exact inverse of the
-    mistake that produces it) into something different from itself.
-    Fixing it automatically would mean guessing at the encoding history
-    of one specific block; that is a decision for a human with the
-    report in hand, not a heuristic run at sync time -- so write mode
-    refuses to touch a block flagged this way (see --check output).
-
-Usage (from \\testing\\):
+Usage (from testing/):
     python sync_library.py --check     # report what would change, write nothing
     python sync_library.py             # write mode: sync every drifted block
-
-To change a library item sitewide: edit the .lbi in Library/ only, then
-re-run this script. Never hand-edit the marked region on an individual
-page -- the next run overwrites it. Adding a new library item, or a new
-page for an existing one, needs no change here at all: wrap the content
-in #BeginLibraryItem/#EndLibraryItem markers naming its .lbi and this
-script finds it on the next run.
 """
 
 import argparse
@@ -77,11 +29,7 @@ LIBRARY_DIR = ROOT / "Library"
 ENCODING = "utf-8"
 
 # ── Dreamweaver library markers ─────────────────────────────────────────
-# Parsed by content, not by line: these frequently sit on the same line
-# as real content and as each other, e.g.
-#   <!-- #EndLibraryItem --><!-- #BeginLibraryItem "/Library/nav.lbi" --><header ...>
-# A line-based parser breaks on that. finditer() over the whole file text
-# does not care where a newline falls.
+# Matched over the whole file text, so markers may share a line with content or with each other.
 MARKER_RE = re.compile(
     r'<!--\s*#BeginLibraryItem\s+"([^"]*)"\s*-->'
     r'|<!--\s*#EndLibraryItem\s*-->'
@@ -91,14 +39,12 @@ CONTENT_TYPE_LINE = '<meta http-equiv="Content-Type" content="text/html; charset
 
 
 def read_text(path: Path) -> str:
-    """Explicit UTF-8 read. Never let the platform default decide --
-    that is exactly how mekpcalc.html's HelpButton block got mojibake
-    into it in the first place (see the module docstring)."""
+    """Reads a file as UTF-8."""
     return path.read_text(encoding=ENCODING)
 
 
 def write_text(path: Path, content: str) -> None:
-    """Explicit UTF-8 write. See read_text()."""
+    """Writes a file as UTF-8."""
     path.write_text(content, encoding=ENCODING)
 
 
@@ -117,13 +63,9 @@ def find_library_blocks(text: str, page_name: str) -> tuple[list[Block], list[st
     """Scan `text` for Dreamweaver #BeginLibraryItem/#EndLibraryItem
     pairs, in document order, by content position.
 
-    Returns (blocks, errors). On any structural problem -- a nested
-    pair, an End with no matching Begin, or a Begin left open at
-    end-of-file -- this ERRORS (appends a message to `errors`) rather
-    than guessing at a recovery, matching sync_head.py's stance of
-    erroring rather than silently skipping. When a page has a structural
-    error, no blocks are returned for it at all: a block extracted from
-    a broken pairing would be misleading, not merely incomplete.
+    Returns (blocks, errors). A nested pair, an End with no matching
+    Begin, or a Begin left open at end-of-file appends a message to
+    `errors`; a page with a structural error returns no blocks.
     """
     stack: list[tuple[str, int, int]] = []  # (lbi_name, begin_start, content_start)
     blocks: list[Block] = []
@@ -173,14 +115,9 @@ def find_library_blocks(text: str, page_name: str) -> tuple[list[Block], list[st
 
 
 def looks_like_mojibake(text: str) -> bool:
-    """True if `text` decodes cleanly as UTF-8 bytes that were misread
-    as Windows-1252 -- the exact failure mode described in the module
-    docstring. Encoding `text` back to cp1252 recovers the original
-    bytes (cp1252 has a defined mapping for every character mojibake of
-    this kind produces); decoding those bytes as UTF-8 then either fails
-    (ordinary text, not mojibake -- cp1252 bytes are not valid UTF-8
-    continuation sequences) or succeeds and returns the real intended
-    text, which is different from what was passed in.
+    """True if `text` is UTF-8 bytes that were read as Windows-1252:
+    encoding it back to cp1252 and decoding the bytes as UTF-8 succeeds
+    and gives different text.
     """
     try:
         roundtripped = text.encode("cp1252").decode(ENCODING)
@@ -191,21 +128,7 @@ def looks_like_mojibake(text: str) -> bool:
 
 def strip_leading_content_type(s: str) -> str:
     """Remove exactly the leading Content-Type meta line, if present,
-    and nothing else. Used only for COMPARISON and for preserving a
-    page's existing convention in write mode -- never applied
-    unconditionally (see the module docstring: there is no single
-    correct rule for whether this line belongs).
-
-    Deliberately does NOT also strip any newline/blank line that
-    follows: Chatbot.lbi's real content is
-        <meta .../>\\n\\n<!-- BoatMD Chatbot ... -->\\n...
-    and the pages' own (meta-free) copies are exactly
-        \\n\\n<!-- BoatMD Chatbot ... -->\\n...
-    -- i.e. that blank line belongs to the shared body, not to the meta
-    line, on BOTH sides. An earlier version of this function also
-    lstrip()'d newlines on both the meta-line-present and meta-line-
-    absent paths, which stripped that blank line on one side but not
-    the other and made every Chatbot.lbi block compare as false drift.
+    and nothing else; a newline or blank line that follows is kept.
     """
     if s.startswith(CONTENT_TYPE_LINE):
         return s[len(CONTENT_TYPE_LINE):]
@@ -223,11 +146,10 @@ class Comparison(NamedTuple):
 
 
 def compare_block(block_content: str, lbi_content: str) -> Comparison:
-    """Compare one page's block against its .lbi source, applying the
-    two normalisations that are known-benign (trailing whitespace, the
-    Content-Type meta line) before concluding there is real drift, and
-    checking for suspected mojibake before falling through to ordinary
-    drift so it is never silently lumped in with it."""
+    """Compare one page's block against its .lbi source. Equal content,
+    equal content ignoring trailing whitespace, and equal content
+    ignoring the leading Content-Type meta line count as in sync;
+    otherwise the result is suspected mojibake or ordinary drift."""
     block_chars = len(block_content)
     lbi_chars = len(lbi_content)
 
@@ -249,12 +171,9 @@ def compare_block(block_content: str, lbi_content: str) -> Comparison:
 
 
 def build_replacement(existing_block_content: str, lbi_content: str) -> str:
-    """What to write into a page's block in write mode, given its
-    existing content and the current .lbi source: the .lbi's content,
-    but with the Content-Type-meta-line convention adjusted to match
-    whichever one this specific block already used (see the module
-    docstring -- there is no single correct rule, so this preserves
-    the page's own prior choice rather than imposing one)."""
+    """What to write into a page's block in write mode: the .lbi's
+    content, with the leading Content-Type meta line added or removed to
+    match the block's existing content."""
     existing_has_meta = has_leading_content_type(existing_block_content)
     lbi_has_meta = has_leading_content_type(lbi_content)
 
@@ -269,10 +188,9 @@ def sync_dreamweaver_items(check_only: bool) -> dict:
     """Discover every Dreamweaver library block across testing/*.html,
     compare each to its .lbi source, and -- unless check_only -- write
     back every block found to be ordinary drift. Blocks flagged as
-    suspected mojibake are NEVER written in either mode; that is a human
-    decision (see the module docstring).
+    suspected mojibake are not written in either mode.
 
-    Returns a report dict; see main() for what it contains.
+    Returns a report dict.
     """
     html_pages = sorted(p for p in ROOT.glob("*.html"))
 
@@ -288,9 +206,7 @@ def sync_dreamweaver_items(check_only: bool) -> dict:
         for b in blocks:
             referenced_lbi_names.add(b.lbi_name)
 
-    # Missing-source errors: a marker names a .lbi that does not exist
-    # on disk. Checked before comparison, since there is nothing to
-    # compare against.
+    # Missing-source errors: a marker names a .lbi that does not exist on disk.
     missing_source_errors: list[str] = []
     lbi_cache: dict[str, Optional[str]] = {}
     for name in sorted(referenced_lbi_names):
@@ -309,8 +225,7 @@ def sync_dreamweaver_items(check_only: bool) -> dict:
     skipped_missing_source: list[Block] = []
     written: list[Block] = []
 
-    # Group by (page) so a page with a structural error can still be
-    # told apart from a page that parsed fine, in the report.
+    # Names of the pages with a structural error.
     pages_with_errors = {e.split(":", 1)[0] for e in page_errors}
 
     for block in all_blocks:
@@ -327,10 +242,7 @@ def sync_dreamweaver_items(check_only: bool) -> dict:
         else:
             drifted.append((block, cmp))
 
-    # Write mode: apply every ordinary-drift block. Re-read/re-splice
-    # per page so multiple blocks on the same page (trello-setup.html
-    # has two separate nav.lbi blocks) are applied together correctly,
-    # right-to-left by offset so earlier offsets stay valid.
+    # Write mode: apply every ordinary-drift block, page by page, right-to-left by offset.
     if not check_only and drifted:
         by_page: dict[str, list[tuple[Block, Comparison]]] = {}
         for block, cmp in drifted:
@@ -339,8 +251,6 @@ def sync_dreamweaver_items(check_only: bool) -> dict:
         for page_name, page_drifts in by_page.items():
             page_path = ROOT / page_name
             text = read_text(page_path)
-            # Right-to-left so we never invalidate an earlier offset by
-            # changing the length of a later block first.
             for block, _cmp in sorted(page_drifts, key=lambda bc: bc[0].content_start, reverse=True):
                 lbi_content = lbi_cache[block.lbi_name]
                 replacement = build_replacement(block.content, lbi_content)

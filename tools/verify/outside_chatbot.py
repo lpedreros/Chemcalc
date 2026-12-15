@@ -2,10 +2,8 @@
 
     python outside_chatbot.py A B
 
-The BoatMD chatbot panel remembers whether it was left open, per browser
-origin, so two servers (two ports) can capture it open vs closed. That is not a
-page difference. This reports only the changes OUTSIDE the panel's element
-subtree, and counts the ignored ones.
+The chatbot panel remembers whether it was left open, per browser origin. This reports only the
+changes OUTSIDE the panel's element subtree, and counts the ignored ones.
 """
 import sys
 

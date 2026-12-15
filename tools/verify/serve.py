@@ -6,11 +6,7 @@
   GET  /__func.html             calculator behavior page (func.html here)
   POST /__snap/<label>/<name>   saved to snaps/<label>/<name>.json
   anything else                 served from --root (default: the site folder),
-                                with Cache-Control: no-store so CSS is never stale
-
-Use a different PORT for each tree you serve (live tree, frozen baseline):
-snapshots record absolute URLs and Chrome caches per origin. compare_snaps.py
-strips the port, so captures from different ports still compare.
+                                with Cache-Control: no-store
 """
 import argparse
 import http.server

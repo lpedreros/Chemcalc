@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { handle, sanitizeResultsHtml, safeSourceUrl, validate, hasLinkLikeText, ALLOWED_ORIGINS, CALCULATOR_IDS, CALCULATOR_NAMES, LIMITS, MAX_RESULTS_HTML, BREVO_LIST_ID } from '../../supabase/functions/send-results/handler.ts';
 import { createWorld, ENV, NOW, HOUR, RESEND_KEY, BREVO_KEY, SERVICE_KEY, sha256Hex, resendCalls, brevoCalls, logWrites, ownDeletes, tokenFor, confirmedUser } from './send_results_fakes.mjs';
 
-const REAL = JSON.parse(readFileSync(new URL('./send_results_real_payloads.json', import.meta.url), 'utf8'));   // 7 bodies captured from the live calculators
+const REAL = JSON.parse(readFileSync(new URL('./send_results_real_payloads.json', import.meta.url), 'utf8'));
 const URL_FN = 'https://proj.supabase.co/functions/v1/send-results';
 const EMAIL = 'Tester@Example.com';
 const IP = '203.0.113.7';
@@ -28,7 +28,7 @@ const goodBody = (over = {}) => ({
   marketingOptIn: false,
   ...over,
 });
-// Signed in as the address the test posts as "email" (so older tests, written when the body chose the recipient, still read naturally):
+// Signed in as the address the test posts as "email":
 // auth: false sends no Authorization header; auth: '<token>' sends that token; the default is a confirmed session for body.email (or EMAIL).
 const call = (body, { origin = 'https://chemcalc.co', ip = IP, method = 'POST', raw, env = ENV, headers = {}, auth } = {}) =>
   handle(new Request(URL_FN, {
@@ -93,7 +93,7 @@ test('real calculator ids are all allowed', () => {
   for (const s of REAL) assert.ok(CALCULATOR_IDS.includes(s.body.calculatorId), s.label);
 });
 
-/* ---------- R1 validation ---------- */
+/* ---------- validation ---------- */
 test('validation: "email" in the body is ignored whatever it holds (the recipient comes from the sign-in)', async () => {
   const odd = ['', 'plain', 'a@b.com,c@d.com', 'Name <a@example.com>', 'a@example.com\r\nBcc: x@y.com', null, 5, true, ['a@example.com'], { a: 1 }, undefined];
   for (const email of odd) {
@@ -144,7 +144,7 @@ test('methods: GET gets 405 and calls nothing', async () => {
   assert.equal(w.calls.length, 0);
 });
 
-/* ---------- R2 sanitizer ---------- */
+/* ---------- sanitizer ---------- */
 const clean = (h) => sanitizeResultsHtml(h);
 test('sanitizer: dangerous elements go, with their content', () => {
   for (const tag of ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'template']) {
@@ -223,7 +223,7 @@ test('calculatorName: the posted value is only shape-checked; heading and subjec
   assert.ok(!s.html.includes('A&amp;B') && !s.subject.includes('A&B'));
 });
 
-/* ---------- R3 sourceUrl ---------- */
+/* ---------- sourceUrl ---------- */
 test('sourceUrl: only ChemCalc https addresses are used; anything else falls back to https://chemcalc.co', async () => {
   for (const u of ['https://chemcalc.co/awlgrip.html', 'https://www.chemcalc.co/awlgrip.html?x=1#r', 'https://testing.chemcalc.co/awlgrip.html']) assert.equal(safeSourceUrl(u), u, u);
   for (const u of ['https://chemcalc.co', 'https://testing.chemcalc.co']) assert.equal(safeSourceUrl(u), u + '/', u);   // a bare origin is normalised with a slash
@@ -241,7 +241,7 @@ test('sourceUrl: a quote in the address cannot break out of the href attribute',
   assert.ok(!h.includes('"><'));
 });
 
-/* ---------- R4 limits ---------- */
+/* ---------- limits ---------- */
 test('limits: the 4th email to one recipient inside 24 h gets 429 and nothing is sent for it', async () => {
   for (let i = 0; i < LIMITS.recipient; i++) assert.equal((await call(goodBody(), { ip: `192.0.2.${i}` })).status, 200);
   const r = await call(goodBody(), { ip: '192.0.2.99' });
@@ -347,7 +347,7 @@ test('cleanup: a failed cleanup never changes the response', async () => {
   assert.equal(r.status, 200);
 });
 
-/* ---------- R5 CORS ---------- */
+/* ---------- CORS ---------- */
 test('CORS: the three ChemCalc origins are echoed, never a wildcard', async () => {
   assert.deepEqual(ALLOWED_ORIGINS, ['https://chemcalc.co', 'https://www.chemcalc.co', 'https://testing.chemcalc.co']);
   for (const origin of ALLOWED_ORIGINS) {
@@ -381,7 +381,7 @@ test('CORS: error responses carry the CORS headers too, so the page can read the
   assert.equal(r.headers.get('access-control-allow-origin'), 'https://chemcalc.co');
 });
 
-/* ---------- R6 errors and logs ---------- */
+/* ---------- errors and logs ---------- */
 test('errors: Resend failing is a generic 502 that does not reveal the upstream message or key', async () => {
   for (const k of ['resendStatus', 'resendThrows']) {
     w = createWorld(); w.fail[k] = k === 'resendStatus' ? 422 : true;
@@ -418,7 +418,7 @@ test('logs: nothing logged contains the address, the IP, the results HTML or any
   assert.ok(!all.includes(await sha256Hex('tester@example.com')), 'only the first 8 characters');
 });
 
-/* ---------- R7 Brevo ---------- */
+/* ---------- Brevo ---------- */
 test('Brevo: marketingOptIn true with a template set starts a double opt-in and never POSTs /v3/contacts', async () => {
   const r = await call(goodBody({ marketingOptIn: true }));
   assert.equal(r.status, 200);
@@ -463,7 +463,7 @@ test('Brevo: a failure (error status or network) only warns; the response is sti
   }
 });
 
-/* ---------- bursts: parallel requests must not get past the daily limits ---------- */
+/* ---------- bursts: parallel requests do not get past the daily limits ---------- */
 // The fake yields 1-5 ms (with jitter) on every request, so the parallel requests really interleave.
 const burst = (n, make) => Promise.all(Array.from({ length: n }, (_, i) => call(...make(i))));
 const summary = (rs) => `${resendCalls(w).length} emails sent, ${rs.filter((r) => r.status === 200).length} x 200, ${rs.filter((r) => r.status === 429).length} x 429, ${w.rows.length} log rows left`;
@@ -561,7 +561,7 @@ test('ip: the raw IP is never logged', async () => {
   assert.ok(!/203\.0\.113\.99|6\.6\.6\.6/.test(logs.join(' ')));
 });
 
-/* ---------- F1: no client IP header ---------- */
+/* ---------- no client IP header ---------- */
 const FRESH = new URL('../../supabase/functions/send-results/handler.ts?isolate=' + Date.now(), import.meta.url).href;   // a new module copy = a new isolate (the warn flag starts false)
 const ipQueries = (w) => w.calls.filter((c) => c.method === 'GET' && c.url.includes('ip_hash='));
 test('no IP headers: the per-IP count is never queried, 25 pass (the overall cap, not 10), and the skip is warned once without any address', async () => {
@@ -591,7 +591,7 @@ test('no IP headers: the recipient cap still applies', async () => {
   assert.equal((await call(goodBody(), { ip: null })).status, 429);
 });
 
-/* ---------- F2a: fixed display names ---------- */
+/* ---------- fixed display names ---------- */
 test('names: a hostile calculatorName never reaches the subject, heading or Brevo; each id has its fixed name; no id gives "Calculator"', async () => {
   const hostile = 'FREE GIFT at evil.example/win or write evil@x.example';
   await call(goodBody({ calculatorName: hostile, marketingOptIn: true }));
@@ -626,7 +626,7 @@ test('names: the seven real payloads give the same names as before (their posted
   for (const x of REAL) assert.equal(CALCULATOR_NAMES[x.body.calculatorId], x.body.calculatorName, x.label);
 });
 
-/* ---------- F2b: links and addresses in results text ---------- */
+/* ---------- links and addresses in results text ---------- */
 test('links: every link becomes plain text, even to chemcalc.co; the text stays', async () => {
   const r = await call(goodBody({ resultsHtml: '<p>See <a href="https://chemcalc.co/kits.html">our kits</a> and <a href="https://www.chemcalc.co/">home</a></p>' }));
   assert.equal(r.status, 200);
@@ -672,7 +672,7 @@ test('links: the seven real payloads are accepted and reach the email byte for b
   }
 });
 
-/* ---------- F5: an unknown Resend outcome keeps the slot ---------- */
+/* ---------- an unknown Resend outcome keeps the slot ---------- */
 test('slot: Resend answering 500 is a 502 and the row is removed; a timeout or network error is a 502 and the row is KEPT', async () => {
   w.fail.resendStatus = 500;
   assert.equal((await call(goodBody())).status, 502);
@@ -693,7 +693,7 @@ test('slot: Resend answering 500 is a 502 and the row is removed; a timeout or n
   }
 });
 
-/* ---------- F8: the tip is escaped ---------- */
+/* ---------- the tip is escaped ---------- */
 test('tip: markup and ampersands in the tip are escaped in the email', async () => {
   w.tip = 'Use <b>care</b> & "patience" <img src=x onerror=a()>';
   await call(goodBody());
@@ -702,13 +702,13 @@ test('tip: markup and ampersands in the tip are escaped in the email', async () 
   assert.ok(!h.includes('<b>care') && !h.includes('<img'));
 });
 
-/* ---------- F11: CORS ---------- */
+/* ---------- preflight headers ---------- */
 test('CORS: the preflight allows the four optional supabase-js headers, exactly as listed', async () => {
   const r = await call(null, { method: 'OPTIONS' });
   assert.equal(r.headers.get('access-control-allow-headers'), 'authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage');
 });
 
-/* ---------- R10: account-only recipient ---------- */
+/* ---------- account-only recipient ---------- */
 const OWNER = 'owner@example.com';
 const VICTIM = 'victim@example.com';
 const fixtureToken = (name, entry) => { const t = ('fixture.' + name).padEnd(24, 'x'); w.tokens[t] = entry; return t; };

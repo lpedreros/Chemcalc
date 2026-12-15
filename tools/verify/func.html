@@ -4,8 +4,7 @@
 <body style="font:14px monospace">
 <div id="log">starting…</div>
 <script>
-// Drives each calculator with the same scripted inputs and records what it displays,
-// so the original tree and the refactored tree can be compared for identical behavior.
+// Drives each calculator with the same scripted inputs and records what it displays.
 const params = new URLSearchParams(location.search);
 const LABEL = params.get('label') || 'func';
 const PAGES = (params.get('pages') || 'clothcalc,mekpcalc,awlgrip,epifanespoly,alexseal').split(',');

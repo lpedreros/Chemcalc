@@ -1,7 +1,6 @@
 /* ============================================================
    supabase-client.js
    Shared Supabase client instance for all ChemCalc pages.
-   Must be loaded AFTER the Supabase CDN script.
    ============================================================ */
 
 const SUPABASE_URL  = 'https://rnrzjlfpwxzomupnxikt.supabase.co';

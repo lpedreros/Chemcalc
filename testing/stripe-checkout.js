@@ -11,7 +11,7 @@ const STRIPE_CONFIG = {
     monthly: 'price_1U1b72FiIkcVqHXIn9kpkCPQ',
     annual:  'price_1U1b8jFiIkcVqHXINIsKENRB'
   },
-  // Supabase Edge Function URL — update after deploying
+  // Supabase Edge Function URL
   checkoutFunctionUrl: 'https://rnrzjlfpwxzomupnxikt.supabase.co/functions/v1/create-checkout',
   successUrl: 'https://chemcalc.co/estimate.html?upgrade=success',
   cancelUrl:  'https://chemcalc.co/estimate.html?upgrade=cancelled'
@@ -91,7 +91,7 @@ function handleStripeReturn() {
   window.history.replaceState({}, '', cleanUrl);
 
   if (status === 'success') {
-    // Profile will be updated by webhook — reload to pick up new tier
+    // Reload the profile to pick up the new tier
     setTimeout(async () => {
       if (typeof loadProfile === 'function') await loadProfile();
       if (typeof applyAuthUI === 'function') applyAuthUI();

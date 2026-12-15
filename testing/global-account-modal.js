@@ -1,18 +1,12 @@
 // global-account-modal.js
 // Injects the Login modal and the tabbed Account modal on every page.
-// SELF-CONTAINED: defines its own doLogin, doSignup, doGoogleLogin, doLogout,
-// getUser, getProfile, isPro so it works WITHOUT auth.js on non-estimator pages.
-// On estimate.html, auth.js loads first and defines these — this script will
-// NOT overwrite them (uses "if not already defined" guards).
+// Defines doLogin, doSignup, doGoogleLogin, doLogout, getUser, getProfile and isPro
+// when they are not already defined.
 //
 // Depends on: supabase-client.js (_sb)
-// On estimate.html, additional tabs (Biz Info, Trello, Materials Library) are shown
-// because estimate.js, trello.js and materials_library.js provide the required functions.
+// On estimate.html, additional tabs (Biz Info, Trello, Materials Library) are shown.
 //
-// Usage: <script src="/global-account-modal.js"></script>
-//        Tolerates loading either before or after supabase-client.js --
-//        resolveSession() polls for _sb to appear (bounded wait, ~10s)
-//        instead of assuming it is already there.
+// resolveSession() polls for _sb to appear (bounded wait, ~10s).
 (function () {
   'use strict';
 
@@ -23,8 +17,7 @@
 
   // ══════════════════════════════════════════════════════════════════════════
   // SELF-CONTAINED AUTH FUNCTIONS
-  // These only define themselves if not already present (auth.js on estimate.html
-  // defines them first, so they won't be overwritten there).
+  // These only define themselves if not already present.
   // ══════════════════════════════════════════════════════════════════════════
 
   // Internal user/profile cache (filled by resolveSession(), which runs on every
@@ -46,17 +39,7 @@
       return (p && p.tier === 'pro') || (p && p.subscription_status === 'active');
     };
   }
-  // Shared synchronous auth-state getter (2026-10-02 consolidation) -- for
-  // any script that runs after resolution has already happened and needs
-  // the current value without waiting for a chemcalc:authchange event.
-  // Reads through getUser()/getProfile() rather than closing over
-  // _cachedUser/_cachedProfile directly: on estimate.html, resolveSession()
-  // below never runs (auth.js handles session resolution there instead,
-  // see isEstimatorPage), so _cachedUser/_cachedProfile would always be
-  // null there -- but getUser()/getProfile() already resolve correctly on
-  // every page regardless, via the same "if not already defined" guard
-  // that lets auth.js's own versions win on estimate.html. Without this,
-  // global-auth.js's nav pill would always show logged-out on estimate.html.
+  // Shared synchronous auth-state getter: returns the current user and profile through getUser()/getProfile().
   if (typeof window.getAuthState !== 'function') {
     window.getAuthState = function () { return { user: getUser(), profile: getProfile() }; };
   }
@@ -128,7 +111,7 @@
   // ── doLogout ─────────────────────────────────────────────────────────────
   if (typeof window.doLogout !== 'function') {
     window.doLogout = async function () {
-      // Same rule as doLogout in auth.js: if the server does not confirm, still sign this device out.
+      // If the server does not confirm, still sign this device out.
       var out = await _sb.auth.signOut();
       if (out && out.error) await _sb.auth.signOut({ scope: 'local' });
       _cachedUser = null;
@@ -139,21 +122,13 @@
   }
 
   // ── Internal: resolve session and cache user/profile ─────────────────────
-  // This runs IMMEDIATELY at script parse time (in <head>) so the profile
-  // fetch starts as early as possible. _sessionReady resolves when done.
-  // On estimate.html, auth.js handles this via authInit() and this never runs;
-  // on every other page it does run (history.html also loads auth.js, but
-  // still runs this).
+  // This runs at script parse time (in <head>) and starts the profile fetch.
+  // _sessionReady resolves when done. It never runs on estimate.html; it runs on every other page.
   function resolveSession() {
     _sessionReady = _doResolveSession();
   }
   async function _doResolveSession() {
-    // _sb is a top-level `const` in supabase-client.js -- a lexical
-    // binding, never a window property, so `window._sb` is always
-    // undefined. On 15 of 20 pages this script loads in <head> BEFORE
-    // supabase-client.js, so _sb genuinely does not exist yet here.
-    // Poll for it instead of giving up immediately; bounded so a page
-    // that never loads supabase-client.js still gives up cleanly.
+    // Polls for _sb until supabase-client.js has defined it; the wait is bounded.
     var waitedMs = 0;
     var pollMs = 50;
     var maxWaitMs = 10000;
@@ -175,15 +150,7 @@
       }
     } catch (e) { /* fail silently */ }
 
-    // Broadcast the initial resolution before registering the live
-    // listener below, so any script that needs auth state (global-auth.js's
-    // nav pill, main.js's favorites Pro-gate) can read it via a
-    // chemcalc:authchange listener instead of each running its own
-    // independent getSession()/profile fetch -- that duplication (four
-    // separate places doing this) is what the login-indicator bug
-    // (diagnosed via commit 4b6f080's temporary logging) and the
-    // favorites race (fixed in commit 421da99, but only by working around
-    // the duplication rather than removing it) both trace back to.
+    // Broadcast the initial resolution before registering the live listener below.
     window.dispatchEvent(new CustomEvent('chemcalc:authchange', { detail: { user: _cachedUser, profile: _cachedProfile } }));
 
     // Listen for auth changes (login/logout from this page)
@@ -205,8 +172,6 @@
 
   // ══════════════════════════════════════════════════════════════════════════
   // SELF-CONTAINED STRIPE CHECKOUT FUNCTIONS
-  // On estimate.html, stripe-checkout.js loads after this script and redefines
-  // these, so its versions win there.
   // ══════════════════════════════════════════════════════════════════════════
 
   var _selectedPlan = 'monthly';
@@ -278,7 +243,7 @@
   // MODAL INFRASTRUCTURE
   // ══════════════════════════════════════════════════════════════════════════
 
-  // ── Modal open/close (global; on estimate.html, estimate.js loads after this and redefines them) ─────────────
+  // ── Modal open/close (global) ─────────────
   window.openModal = function (id) {
     var el = document.getElementById(id);
     if (el) el.style.display = 'flex';
@@ -531,7 +496,7 @@
   };
 
   // ── Open account modal (called by global-auth.js) ────────────────────────
-  // Awaits _sessionReady so profile is guaranteed loaded before showing tier.
+  // Awaits _sessionReady before showing the tier.
   window.openAccountModal = async function () {
     if (_sessionReady) await _sessionReady;
     populateAccountModal();
@@ -570,7 +535,7 @@
     }
 
     // Subscription tab
-    // Use sessionStorage (set by global-auth.js) as reliable fallback
+    // Use sessionStorage as a fallback
     var storedTier = sessionStorage.getItem('chemcalc_user_tier');
     var proActive = (storedTier === 'pro') || ((typeof isPro === 'function') ? isPro() : false);
     var hasStripeCustomer = !!(profile && profile.stripe_customer_id);
@@ -583,8 +548,7 @@
     if (manageBlock) manageBlock.style.display = (proActive && hasStripeCustomer) ? '' : 'none';
     if (compedBlock) compedBlock.style.display = (proActive && !hasStripeCustomer) ? '' : 'none';
 
-    // Biz Info tab (only on estimator — populateBizInfoModal() in estimate.js fills
-    // the fields; loadBusinessInfo() just returns the saved values)
+    // Biz Info tab (only on estimator); loadBusinessInfo() returns the saved values
     if (isEstimatorPage && typeof loadBusinessInfo === 'function') {
       loadBusinessInfo();
     }
@@ -636,8 +600,8 @@
 
     window.setSaveStatus(statusEl, 'ok', '\u2713 Saved', 5000);
 
-    // A new name: update the cached profile and publish the shared auth-change event, so the nav greeting
-    // (global-auth.js) re-renders with it. A password-only save changes no name and publishes nothing.
+    // A new name: update the cached profile and publish the shared auth-change event.
+    // A password-only save changes no name and publishes nothing.
     if (newName) {
       var cachedProfile = (typeof window.getProfile === 'function') ? window.getProfile() : null;
       if (cachedProfile && typeof cachedProfile === 'object') cachedProfile.full_name = newName;
@@ -676,14 +640,8 @@
   }
 
   // ── Init ─────────────────────────────────────────────────────────────────
-  // IMPORTANT: resolveSession() starts IMMEDIATELY at script parse time.
-  // It does NOT assume _sb has already loaded -- _doResolveSession() polls
-  // for it (bounded wait, ~10s; see line 14 and _doResolveSession() below),
-  // since global-account-modal.js can execute before supabase-client.js
-  // finishes loading.
-  // This gives the async profile fetch maximum time to complete before
-  // the user can interact with the page.
-  // inject() still waits for DOMContentLoaded because it needs the DOM.
+  // resolveSession() starts at script parse time; _doResolveSession() polls for _sb (bounded wait, ~10s).
+  // inject() waits for DOMContentLoaded.
   if (!isEstimatorPage) {
     resolveSession();
   }
@@ -703,21 +661,17 @@
 // ── Global Help Modal Opener ─────────────────────────────────────────────────
 // Used by HelpButton.lbi on every page that has a #helpModal.
 // Shows the correct Guest, Free or Pro content section based on the user's tier.
-// NOTE: estimate.js also defines this function, but its version only has the
-// free/pro states (no guest case); on estimate.html it loads after this file, so
-// it wins there.
 // ── openHelpModal (three-state: guest / free / pro) ────────────────────────
 // Shows different help content based on auth state:
 //   - Not logged in → helpContentGuest (Sign Up / Log In)
 //   - Logged in, Free tier → helpContentFree (Upgrade to Pro)
 //   - Logged in, Pro tier → helpContentPro (full reference)
-// RELIABILITY: Uses sessionStorage.chemcalc_user_tier (set by global-auth.js)
-// as primary source. Falls back to getUser()/isPro() from resolveSession().
-// This avoids the race condition where resolveSession() hasn't finished yet.
+// Uses sessionStorage.chemcalc_user_tier as the primary source;
+// falls back to getUser()/isPro().
 function openHelpModal() {
-  // Primary: sessionStorage (set by global-auth.js from the auth state this file resolves)
+  // Primary: sessionStorage
   var storedTier = sessionStorage.getItem('chemcalc_user_tier');
-  // Secondary: internal cache (set by resolveSession in this file)
+  // Secondary: internal cache
   var user = (typeof window.getUser === 'function') ? window.getUser() : null;
   var proUser = (typeof window.isPro === 'function') ? window.isPro() : false;
 

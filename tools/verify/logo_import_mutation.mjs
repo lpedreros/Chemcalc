@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const HANDLER = new URL('../../supabase/functions/logo-import/handler.ts', import.meta.url);
 const TESTS = ['./logo_import_handler.test.mjs', './logo_import_address.test.mjs', './logo_import_real_fetch.test.mjs', './logo_import_extra.test.mjs'].map((f) => fileURLToPath(new URL(f, import.meta.url)));
-const src = readFileSync(HANDLER, 'utf8').split(String.fromCharCode(13)).join('');   // a Windows checkout may hold CRLF; the anchors below use LF
+const src = readFileSync(HANDLER, 'utf8').split(String.fromCharCode(13)).join('');
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const jobs = args.includes('--jobs') ? Number(args[args.indexOf('--jobs') + 1]) : 4;
@@ -94,7 +94,7 @@ const hand = {
 };
 for (const m of mutants) { const n = m.name.slice(5).replace(/#\d+$/, ''); if (hand[n]) m.apply = hand[n]; }
 mutants.push({ name: 'rule:changed_deletes_when_the_reread_fails', apply: (s) => replaceOnce(s, 'if (current !== null && current !== copyUrl) await deleteObject', 'if (current !== copyUrl) await deleteObject') });
-// the log row must exist before the first outbound call: rule:insert_first (a fake id) and the tests that read the call order catch an insert placed after the download
+// the log row exists before the first outbound call
 mutants.push({ name: 'order:limit_checks_use_stale_now', apply: (s) => replaceOnce(s, 'created_at=gte.${encodeURIComponent(new Date(now - DAY_MS).toISOString())}', 'created_at=gte.${encodeURIComponent(new Date(now - 2 * DAY_MS).toISOString())}') });
 mutants.push({ name: 'order:read_without_status_filter', apply: (s) => replaceOnce(s, '&status=in.(started,ok,failed)&select=id,status,created_at', '&select=id,status,created_at') });
 
@@ -105,7 +105,7 @@ for (const [k, by] of Object.entries(bumps)) {
     mutants.push({ name: `const:${k}${sign}${by}`, apply: (s) => s.replace(new RegExp(`(export const ${k} = )(\\d+)`), (_, a, n) => a + (Number(n) + (sign === '+' ? by : -by))) });
   }
 }
-mutants.push({ name: 'const:head_timeout-1000', apply: (s) => replaceOnce(s, 'AbortSignal.timeout(8000)', 'AbortSignal.timeout(7000)') });   // the HEAD to our own storage; a changed value is only seen if a test pins it, see below
+mutants.push({ name: 'const:head_timeout-1000', apply: (s) => replaceOnce(s, 'AbortSignal.timeout(8000)', 'AbortSignal.timeout(7000)') });   // the HEAD to our own storage
 
 /* ---- 4. IPv4 ranges, IPv6 edges, suffixes, redirect statuses ---- */
 const v4 = [...src.matchAll(/\['(\d+\.\d+\.\d+\.\d+)', (\d+)\]/g)].map((x) => ({ base: x[1], bits: Number(x[2]), text: x[0] }));
@@ -133,7 +133,7 @@ const from = lineNo('function jpegSize'); const to = lineNo('storage and the pro
 for (let idx = from; idx < to; idx++) {
   const line = lines[idx];
   if (/^\s*(\/\/|\/\*)/.test(line) || /R:max_|R:min_|R:size_|R:sniff/.test(line)) continue;
-  if (/^const (u16|u24|u32|ascii)/.test(line)) continue;   // helper definitions: shifts and widths are checked by the images that use them
+  if (/^const (u16|u24|u32|ascii)/.test(line)) continue;   // helper definitions
   const code = line.replace(/\/\/.*$/, '');
   for (const m of code.matchAll(/(?<![\w.'"])(0x[0-9A-Fa-f]+|\d+)(?![\w'"])/g)) {
     const text = m[0]; const at = m.index; const val = Number(text);
@@ -157,7 +157,7 @@ const run = (m, n) => new Promise((resolve) => {
   const p = spawn(process.execPath, ['--test', ...TESTS], { env: { ...process.env, LOGO_IMPORT_HANDLER: file, NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --test-reporter=spec`.trim() }, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
-  let timedOut = false;   // a flag, not a word in the output: failure traces quote source lines that contain FETCH_TIMEOUT_MS
+  let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; p.kill(); }, 90000);
   p.on('close', (code, signal) => {
     clearTimeout(timer);

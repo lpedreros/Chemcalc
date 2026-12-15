@@ -29,7 +29,7 @@ function setUserTier(tier) {
 
   if (!window.isLoggedIn || !window.isLoggedIn()) {
     authGate.classList.remove('d-none');
-    // Logged out: never leave the last user's estimates on screen.
+    // Logged out: clear the estimates on screen.
     proGate.classList.add('d-none');
     content.classList.add('d-none');
     _applyPlanUI('out');
@@ -80,16 +80,15 @@ async function loadHistory() {
   _allEstimates = estimates;
   document.getElementById('histLoading').classList.add('d-none');
 
-  // Wire up search and filter (once — loadHistory runs again on every auth refresh)
+  // Wire up search and filter (once)
   _wireHistoryControls();
   applyFilters();
 }
 
 /* ── Which estimates already have a Trello card? ────────────
-   loadEstimatesFromSupabase() (auth.js) does not select trello_card_id, and auth.js is not
-   ours to change here, so ask for just that one column. Read-only, own rows only (RLS), and
-   skipped entirely if auth.js ever starts returning the column itself. The marker is cosmetic:
-   any failure here must never block the list. */
+   Asks for just the trello_card_id column. Read-only, own rows only (RLS), and
+   skipped if the loaded list already includes the column. A failure here does
+   not block the list. */
 async function _addTrelloFlags(rows) {
   if (!rows || !rows.length) return;
   if (Object.prototype.hasOwnProperty.call(rows[0], 'trello_card_id')) return;
@@ -274,7 +273,7 @@ function applyFilters() {
 async function updateStatus(id, selectEl) {
   // Recolors both copies of the select (desktop table + mobile list) and saves it.
   var newStatus = await saveEstimateStatus(id, selectEl);
-  if (newStatus === null) {  // not saved: the selects are back on the old status, so leave the cache and stats alone
+  if (newStatus === null) {  // not saved: the selects are back on the old status
     showEstimateStatusError(document.querySelector('.history-toolbar'), 'afterend');
     return;
   }

@@ -1,14 +1,11 @@
-// Pre-renders testing/compare.html from testing/compare.js, so crawlers that do not run JavaScript
-// (GPTBot, ClaudeBot, PerplexityBot...) read the full comparison page.
+// Pre-renders testing/compare.html from testing/compare.js.
 //
 //   node tools/build_compare.mjs            write the result into testing/compare.html
 //   node tools/build_compare.mjs --check    exit 1 if compare.html is out of date (changes nothing)
 //
-// HOW: it runs the REAL compare.js in a sandbox with a very small DOM stand-in, so the page is drawn by exactly the
-// code the browser would run (one renderer, no second copy of the markup). The result is written between
-//   <!-- cmp-prerender:jump --> ... <!-- /cmp-prerender:jump -->      (and :sections, :trust)
-// and into the four hero figures (data-cmp-count / -total / -rest / -checked). Edit the copy in compare.js, then run this.
-// In the browser compare.js leaves an already-filled container alone.
+// It runs compare.js in a sandbox with a small DOM stand-in. The result is written between the
+// cmp-prerender:jump start and end markers (and :sections, :trust)
+// and into the four hero figures (data-cmp-count / -total / -rest / -checked).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
@@ -83,7 +80,7 @@ for (const [attr, sel] of [['data-cmp-count', '[data-cmp-count]'], ['data-cmp-to
   page = page.replace(re, (m, a, b) => `${a}${escText(stat[sel].textContent)}${b}`);
 }
 
-// Line endings are not content: a Windows checkout has CRLF where this script writes LF. Everything else must match.
+// The comparison ignores line endings; the output keeps the file's existing line endings.
 const lf = (s) => s.replace(/\r\n/g, '\n');
 const stale = lf(page) !== lf(original);
 const output = original.includes('\r\n') ? lf(page).replace(/\n/g, '\r\n') : page;

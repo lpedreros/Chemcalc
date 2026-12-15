@@ -1,4 +1,4 @@
-"""Text contrast on the calculator result panels, and on the text the 2026-12-13 batch added elsewhere.
+"""Text contrast on the calculator result panels, and on selected text elsewhere on the pages.
 
     python tools/verify/contrast_check.py              check (exit 1 if anything is under its threshold)
     python tools/verify/contrast_check.py --values     also print every measured element with its ratio
@@ -24,7 +24,7 @@ sip.PORT = 9375
 CALCS = ("awlgrip", "alexseal", "clothcalc", "epifanespoly", "mekpcalc")
 PAGES = sorted(p.stem for p in SITE.glob("*.html") if '<meta' in p.read_text(encoding="utf-8", errors="replace")[:600])
 WIDTHS = (1280, 375)
-# Text the batch since 3943fdc added or changed outside the result panels: found by a phrase it contains.
+# Text outside the result panels, found by a phrase it contains.
 BATCH_TEXT = {"awlgrip": ["Picking a reducer:", "Roll/brush 2:1 base", "Last reviewed", "Temperature (", "It sets the reducer suggestion"], "clothcalc": [],
               "epifanespoly": ["by volume or by weight", "Enter the total amount needed", "volume or weight", "Last reviewed", "shows the scale weights"],
               "trello-setup": ["each task's hours and price", "Changed the estimate later?", "Your own notes stay"]}
@@ -147,7 +147,7 @@ def main():
                             if page == "awlgrip":
                                 keep(seen, page, width, state, br.ev(MEASURE + "('#awlgripTemp', [], false)"))
                         if BATCH_TEXT.get(page):
-                            # the How to Use card, the byline, the Help dialog and the Pro quick reference carry this batch's words
+                            # measured: the How to Use card, the byline, the Help dialog and the Pro quick reference
                             br.ev("(() => { const h = document.getElementById('helpModal'); if (h) { h.style.display = 'flex'; h.querySelectorAll('.help-modal-section').forEach(s => s.style.display = 'block'); } return 1; })()")
                             keep(seen, page, width, state, br.ev(MEASURE + "(null, %s, false)" % json.dumps(BATCH_TEXT[page])))
                             br.ev("(() => { const h = document.getElementById('helpModal'); if (h) h.style.display = 'none'; return 1; })()")

@@ -1,4 +1,4 @@
-"""S1 text checks on the real pages in headless Chrome/Edge: the cloth calculator's temperature hint (Celsius first when
+"""Text checks on the real pages in headless Chrome/Edge: the cloth calculator's temperature hint (Celsius first when
 Celsius is selected; Fahrenheit text unchanged), the cloth estimated cost (a dash until a resin cost is entered), the MEKP
 Pro Quick Reference list, the estimate scope hint ("Pro users"), the Awlgrip card text and JSON-LD on calculators.html, and
 the Awlgrip product lists on index.html (the blurb) and awlgrip.html (meta, og and twitter descriptions, JSON-LD), with
@@ -7,8 +7,8 @@ every JSON-LD block on those two pages parsing.
     python tools/verify/s1_text_check.py          all cases (exit code 0 only if every case passes)
 
 Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Serves the site folder itself (CHEMCALC_SITE
-overrides it, for example a freeze.py copy); DevTools port 9372, so run one browser test at a time. Analytics hosts and
-Supabase are blocked, so nothing is logged or sent.
+overrides it); DevTools port 9372. Analytics hosts and
+Supabase are blocked; nothing is logged or sent.
 """
 import http.server, json, sys, threading, time
 
@@ -23,7 +23,7 @@ HOOK = r"""
 """
 BLOCK = ["*supabase.co*", "*google-analytics*", "*analytics.google*", "*googletagmanager*", "*doubleclick*", "*facebook*", "*paypal*"]
 
-# The sentence after the dash: Editor-approved copy, unchanged by this batch.
+# The sentence after the dash.
 POLY = ["the cure doesn't slow, it stops; warm the shop or walk away.",
         "the resin's in no rush, and it shows; expect a longer, unhurried cure.",
         "the resin behaves exactly as promised, which is rarer than you'd think.",
@@ -36,7 +36,7 @@ EPOXY = ["this epoxy isn't curing, it's hibernating, and it won't wake without a
          "the reaction quickens, and so should you; pot life is shorter than it looks.",
          "pot life is vanishing fast, and a rushed cure turns brittle; keep batches small.",
          "enough curing resin in one pot can run away with its own heat; don't mix a batch here."]
-# (resin, unit, temperatures one per band, range texts one per band). The Fahrenheit ranges are the f9ba3ee text.
+# (resin, unit, temperatures one per band, range texts one per band).
 CASES = [
     ("polyester", "fahrenheit", [50, 62, 70, 80, 90, 100], ["Below 60°F", "60–65°F", "65–75°F", "75–85°F", "85–95°F", "95°F and above"], POLY),
     ("polyester", "celsius", [10, 17, 20, 26, 32, 40], ["Below 15.6°C (60°F)", "15.6–18.3°C (60–65°F)", "18.3–23.9°C (65–75°F)", "23.9–29.4°C (75–85°F)",

@@ -1,4 +1,4 @@
-// The privacy and terms pages after Logo Import Part B: the approved wording is present exactly once, the effective dates are byte-identical to the
+// The privacy and terms pages: the approved wording is present exactly once, the effective dates are byte-identical to the
 // commit before the wording was added, and nothing else on either page changed.   node --test tools/verify/legal_pages_logo.test.mjs
 // The base is the PARENT of the commit that introduced the wording (found with git log -S); before that commit exists it is HEAD.
 import { test } from 'node:test';
@@ -46,13 +46,13 @@ test('terms.html: the new section exists exactly once, right before Limitation o
 });
 test('the effective dates are byte-identical to the base', () => {
   for (const [f, marker] of [['privacy.html', 'Business Logo (Pro, optional)'], ['terms.html', 'Logos and Business Content (Pro)']]) {
-    const now = effective(page(f)), was = effective(base(f, marker)).map((l) => f === 'privacy.html' ? l.split('September 29, 2026').join('December 6, 2026') : l);   // the privacy date was set to the day of upload
+    const now = effective(page(f)), was = effective(base(f, marker)).map((l) => f === 'privacy.html' ? l.split('September 29, 2026').join('December 6, 2026') : l);
     assert.equal(now.length, 1); assert.deepEqual(now, was, f);
     assert.ok(now[0].includes('<p class="mp-hero-tagline">Effective date:'));
   }
 });
-// The shared head block's Supabase library tag is not part of the legal wording: it moved from jsdelivr to /vendor/ on 2026-12-13
-// and its version changes with library updates, so both sides of the comparison read it as the same line.
+// The shared head block's Supabase library tag is not part of the legal wording;
+// both sides of the comparison read it as the same line.
 const libraryTag = (s) => s.replace(/<script src="(?:https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+|\/vendor\/supabase-js(?:@[\d.]+)?\/supabase\.js)"><\/script>/g, '<script src="SUPABASE-LIBRARY"></script>');
 
 test('privacy.html differs from the base only by the two list items and the one Supabase phrase', () => {

@@ -1,5 +1,5 @@
 // node --test tools/verify/client_name.test.mjs
-// Loads the real estimateClientName from testing/auth.js (by name, no copy of the logic here).
+// Loads the real estimateClientName from testing/auth.js by name.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

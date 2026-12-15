@@ -1,8 +1,8 @@
-// Mutation check for the browser side of the logo copy (Part B): ONE rule is changed at a time in a copy of estimate.js, trello.js or auth.js and a test must fail.
+// Mutation check for the browser side of the logo copy: ONE rule is changed at a time in a copy of estimate.js, trello.js or auth.js and a test must fail.
 //   node tools/verify/estimate_logo_mutation.mjs [--only <substring>] [--jobs 4]
 // Mutants in the logic (estimate.js, the catch-up in trello.js, auth.js) run estimate_logo_client.test.mjs (node, vm; fast, in parallel).
 // Mutants in the shrink (trello.js _snapShrink / _snapLogo) run `estimate_snapshot_browser_check.py shrink` in a real headless browser, ONE AT A TIME
-// (the DevTools port is shared); that run is slow, so pass --skip-browser to leave it out (the report must then say so).
+// pass --skip-browser to leave them out.
 // A mutant no test notices is a SURVIVOR; a mutant that could not be built or whose run failed to load is an ERROR; either one exits 1.
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

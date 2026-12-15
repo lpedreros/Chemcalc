@@ -1,6 +1,6 @@
-// Runs the real snapshot bodies of the PDF spike through the estimate-pdf sanitizer and leak check, before and after the snapshot contract.
+// Runs the real snapshot bodies through the estimate-pdf sanitizer and leak check, before and after the snapshot contract.
 //   ESTIMATE_PDF_CORPUS=<folder with jobs_*.json>  node tools/verify/estimate_pdf_corpus_check.mjs
-// The bodies stay in scratch (they hold real estimate pages); nothing here writes them anywhere.
+// Nothing here writes the bodies anywhere.
 // Prints one row per body: the raw verdict, the verdict after applyContract, depth and element count of the cleaned page,
 // then the total deletions the contract makes. Exit 1 if any cleaned body is still refused.
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -14,7 +14,7 @@ if (!dir) { console.error('Set ESTIMATE_PDF_CORPUS to the folder with the spike 
 
 const handlerPath = new URL('../../supabase/functions/estimate-pdf/handler.ts', import.meta.url);
 const H = await import(handlerPath.href);
-// a copy with the two shape caps lifted, only to MEASURE the corpus (the real caps are derived from what this prints)
+// a copy with the two shape caps lifted, only to MEASURE the corpus
 const tmp = mkdtempSync(join(tmpdir(), 'epdf-'));
 const lifted = join(tmp, 'handler.ts');
 writeFileSync(lifted, readFileSync(handlerPath, 'utf8').replace(/export const MAX_DEPTH = \d+;/, 'export const MAX_DEPTH = 1e9;').replace(/export const MAX_ELEMENTS = \d+;/, 'export const MAX_ELEMENTS = 1e9;'));

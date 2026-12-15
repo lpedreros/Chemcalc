@@ -1,25 +1,19 @@
 // global-auth.js
 // Adds a site-wide login indicator to the nav on every page.
 // Shows "Hi, [Name]" when logged in, or "Log In / Sign Up" when not.
-// Load this AFTER supabase-client.js on every page.
-// It does not depend on auth.js or estimate.js, but it does read the shared auth
-// state that global-account-modal.js publishes (getAuthState(), chemcalc:authchange).
-//
-// Usage: <script src="/global-auth.js"></script>
-//        (place after supabase-client.js; Library/head-common.lbi loads both in <head>)
+// Reads the shared auth state published by global-account-modal.js.
 
 (function () {
   'use strict';
 
   // ── 1. Inject the nav indicator element ──────────────────────────────────
-  // We insert a small pill into the nav. If the nav doesn't exist yet,
-  // we wait for DOMContentLoaded.
+  // Inserts a small pill into the nav.
 
   function injectIndicator() {
     var nav = document.getElementById('mainNav');
     if (!nav) return; // nav not found on this page — do nothing
 
-    // Avoid double-injection if script runs twice
+    // Skip if the indicator already exists
     if (document.getElementById('navAuthIndicator')) return;
 
     var el = document.createElement('span');
@@ -48,7 +42,7 @@
     }
   }
 
-  // ── 3. Escape helper (no XSS from display names) ─────────────────────────
+  // ── 3. Escape helper ─────────────────────────
   function escHtml(str) {
     return String(str)
       .replace(/&/g, '&amp;')
@@ -58,9 +52,7 @@
   }
 
   // ── 3b. Show the History link to Pro users ───────────────────────────────
-  // Every page's nav carries <a id="navHistoryLink" class="d-none"> (History is a Pro page). Only estimate.js used to
-  // un-hide it, so Pro users saw it on the estimator alone. This file already resolves the Pro state on every page and
-  // on every auth change, so the link is shown or hidden here. Null-safe: awlgrip-safety.html has no nav.
+  // Shows the nav History link for Pro users and hides it otherwise; does nothing when the link is absent.
   function updateHistoryLink(isPro) {
     var link = document.getElementById('navHistoryLink');
     if (link) link.classList.toggle('d-none', !isPro);
@@ -68,11 +60,8 @@
 
   // ── 4. Apply a resolved (user, profile) pair sitewide ────────────────────
   // Shared by the initial getAuthState() read and every later
-  // chemcalc:authchange event, so both paths stay identical. autofillEmailFields
-  // is only called when there's a real user -- the original logged-out
-  // branch never called it either; calling it with a null email would set
-  // matching inputs' .value to the literal string "null" (the DOM coerces
-  // el.value = null via ToString, it doesn't clear the field).
+  // chemcalc:authchange event. autofillEmailFields is only called when there's
+  // a real user.
   function applyAuthState(user, profile) {
     updateIndicator(user, profile);
     var isPro = !!(user && profile && (profile.tier === 'pro' || profile.subscription_status === 'active'));
@@ -86,21 +75,7 @@
   }
 
   // ── 5. Init: read the shared auth state, then listen for changes ─────────
-  // 2026-10-02 consolidation: this file used to run its own independent
-  // getSession() + profile fetch and its own onAuthStateChange listener --
-  // one of four places on the page doing that independently, which is what
-  // the login-indicator bug (no SIGNED_IN event ever reaching this file's
-  // own listener, per commit 4b6f080's diagnostic logging) traced back to.
-  // Now reads from global-account-modal.js's shared getAuthState()/
-  // chemcalc:authchange instead -- that script loads before this one on
-  // 15 of the 20 pages (estimate.html, cookie.html, privacy.html, terms.html
-  // and trello-setup.html load it after), which is fine because init() below
-  // waits for DOMContentLoaded. estimate.html is the exception in a different
-  // way: global-account-modal.js skips its own session check there (auth.js
-  // does the session work, see isEstimatorPage), so nothing from that script
-  // ever fires chemcalc:authchange, and getAuthState() is read here before
-  // auth.js has resolved. estimate.js's setUserTier() therefore publishes the
-  // event itself after every session change; the load order has no effect.
+  // Reads global-account-modal.js's shared getAuthState() and listens for chemcalc:authchange.
   async function init() {
     injectIndicator();
 
@@ -114,17 +89,13 @@
     applyAuthState(initialState.user, initialState.profile);
 
     // Live updates (login/logout without a page nav) arrive via this event
-    // instead of a page-local onAuthStateChange subscription.
     window.addEventListener('chemcalc:authchange', function (e) {
       applyAuthState(e.detail.user, e.detail.profile);
     });
   }
 
   // ── 6. Autofill email fields for logged-in users ─────────────────────────
-  // Fills any input with id="emailInput" (no element has that id now; the "Email Me"
-  // box in email-results.js is id="captureEmailInput"). The estimator's
-  // id="clientEmail" is deliberately not here: that box holds the customer's address,
-  // so it must load blank, not with the contractor's own email.
+  // Fills any input with id="emailInput" with the logged-in user's email.
   function autofillEmailFields(email) {
     var fields = ['emailInput'];
     fields.forEach(function (id) {

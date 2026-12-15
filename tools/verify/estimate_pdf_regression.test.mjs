@@ -1,4 +1,4 @@
-// Regression tests for Sentinel's two blocking findings on c4c1a8e. Save as tools/verify/estimate_pdf_regression.test.mjs.
+// Regression tests for the CSS comment handling of the estimate-pdf snapshot check.
 // Run: node --test tools/verify/estimate_pdf_regression.test.mjs   (ESTIMATE_PDF_HANDLER=<handler.ts> tests a copy instead).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

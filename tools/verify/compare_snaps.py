@@ -2,10 +2,9 @@
 
     python compare_snaps.py A B [--common] [--detail PAGE-WIDTH] [--max N]
 
-Snapshots are written by harness.html (see README). Elements align by DOM path;
-class names are informational only, so a class rename is not a difference but
-any change in computed style, layout rectangle, ::before/::after, slider thumb,
-or forced hover/active/focus/visited state is.
+Snapshots are written by harness.html. Elements align by DOM path; class names are ignored.
+A difference is any change in computed style, layout rectangle, ::before/::after, slider thumb,
+or forced hover/active/focus/visited state.
 
   --common   only compare page/width captures present in both labels
   --detail   print the changed elements of one capture, e.g. about-1440

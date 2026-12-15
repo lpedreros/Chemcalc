@@ -83,10 +83,9 @@ async function snapPage(page, width) {
   }
   // reveal=1: show everything the page hides with an inline display:none until its
   // script reveals it (result panels, product notes, advisories, slider rows...).
-  // The same fixed override is applied to every build, so before/after stay comparable.
   if (REVEAL) {
     doc.querySelectorAll('[style*="display"]').forEach(e => {
-      if (e.closest('.modal-overlay, .modal, [role="dialog"]')) return;   // dialogs animate in; leave them closed
+      if (e.closest('.modal-overlay, .modal, [role="dialog"]')) return;   // dialogs stay closed
       if (e.style.display === 'none') e.style.setProperty('display', 'block', 'important');
     });
     await new Promise(r => setTimeout(r, 300));
@@ -107,10 +106,7 @@ async function snapPage(page, width) {
     return rec;
   });
   const nrew = rewriteStateSelectors(doc);
-  // Transitions would make a freshly forced state read back its *starting* value
-  // (e.g. a hover background mid-fade), hiding real differences. The rest snapshot
-  // above already recorded the declared transition values; from here on, switch
-  // transitions off so each forced state reads its final value.
+  // From here on, transitions and animations are switched off.
   const kill = doc.createElement('style');
   kill.textContent = '*,*::before,*::after{transition:none !important;animation:none !important;}';
   doc.head.appendChild(kill);

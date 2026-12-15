@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FUNCTIONS = join(ROOT, 'supabase', 'functions');
-// live as deployed 2026-12-06; write these as escapes at the next redeploy of this function
 const ALLOWED_NBSP = { 'supabase/functions/estimate-pdf/handler.ts': 2 };
 const INVISIBLE = /[\p{Zs}\p{Zl}\p{Zp}\p{Cf}]/u;
 
@@ -50,7 +49,7 @@ test('the checker itself: a third raw non-breaking space, a zero-width space, a 
 /* ---- every function folder: handler.ts runs under Node and Deno unchanged, never switches certificate checking off, never reaches the network by itself ---- */
 const FOLDERS = readdirSync(FUNCTIONS).filter((n) => statSync(join(FUNCTIONS, n)).isDirectory());
 const read = (n, f) => readFileSync(join(FUNCTIONS, n, f), 'utf8');
-const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');   // code only: comments may name what the code must not do
+const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 const TLS = ['ignoreCertificate', 'rejectUnauthorized', 'NODE_TLS_REJECT_UNAUTHORIZED', 'createHttpClient', 'caCerts', 'unsafely-ignore'];
 
 test('every function folder (logo-import included) has handler.ts and index.ts, and index.ts imports only ./handler.ts', () => {
@@ -84,7 +83,7 @@ test('logo-import: no bypass or test hook in handler.ts or index.ts (no host rew
   assert.match(index, /\n    fetch,\n    resolveHost,\n/, 'the real fetch and the DNS function above, nothing else');
 });
 
-// Function source lives under supabase/functions only. A copy under testing/ or at the repo root is never deployed, only goes stale.
+// Function source lives under supabase/functions only.
 test('no TypeScript file sits at the repo root or under testing/', () => {
   const root = process.env.CHEMCALC_REPO || ROOT;
   const stray = readdirSync(root).filter((n) => n.endsWith('.ts')).concat(walk(join(root, 'testing')).filter((f) => f.endsWith('.ts')).map((f) => relative(root, f).split(sep).join('/')));

@@ -1,6 +1,6 @@
-// Tests of the browser side of the logo copy (Part B): testing/estimate.js, testing/trello.js (catch-up) and testing/auth.js (profile read).   node --test tools/verify/estimate_logo_client.test.mjs
+// Tests of the browser side of the logo copy: testing/estimate.js, testing/trello.js (catch-up) and testing/auth.js (profile read).   node --test tools/verify/estimate_logo_client.test.mjs
 // The REAL source runs in a vm context against fakes (a fake document, a fake Supabase client that records every call). No browser, no network.
-// The shrink (canvas) needs a real browser: estimate_snapshot_browser_check.py `shrink`.
+// The shrink (canvas) needs a real browser and is not covered here.
 // LOGO_ESTIMATE_JS / LOGO_TRELLO_JS / LOGO_AUTH_JS = a mutated copy of the file to run instead (the mutation script sets them).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,7 +60,7 @@ const errBody = (status, body) => ({ data: null, error: { context: { status, jso
 const GENERIC = 'ChemCalc could not copy the logo right now';
 const pad = (n) => 'https://a.example.org/' + 'a'.repeat(n - 'https://a.example.org/'.length);
 
-/* ---------------- T1 loadBusinessInfo ---------------- */
+/* ---------------- loadBusinessInfo ---------------- */
 test('T1 loadBusinessInfo: the copy is drawn only while it was made from the saved address; the form keeps the pasted address', () => {
   let w = world({ profile: { biz_logo_copy_url: COPY, biz_logo_copy_source: ADDR, biz_logo_copied_at: iso(NOW) } });
   let b = w.run('loadBusinessInfo()'); assert.equal(b.logoSrc, COPY); assert.equal(b.logoUrl, ADDR);
@@ -84,7 +84,7 @@ test('T7 populatePrintHeader draws the copy for Pro, the pasted address when the
   w = world({ pro: false, profile: { biz_logo_copy_url: COPY, biz_logo_copy_source: ADDR } }); w.run('populatePrintHeader()'); assert.equal(w.el('printLogoImg').src, undefined, 'a Free user draws no logo');
 });
 
-/* ---------------- T2 logoCopyNeeded and logoAddressUsable ---------------- */
+/* ---------------- logoCopyNeeded and logoAddressUsable ---------------- */
 test('T2 logoAddressUsable: https only, at most 2000 characters of the raw string, any case', () => {
   const w = world(); const u = (s) => w.run(`logoAddressUsable(${JSON.stringify(s)})`);
   assert.equal(u('https://a.example.org/x.png'), true); assert.equal(u('HTTPS://A.EXAMPLE.ORG/x.png'), true); assert.equal(u('  https://a.example.org/x.png  '), true, 'trimmed for the scheme');
@@ -115,7 +115,7 @@ test('T2 logoCopyNeeded: the table', () => {
   assert.equal(world().run('logoCopyNeeded(null, 1)'), 'none');
 });
 
-/* ---------------- T3 logoImportCopy ---------------- */
+/* ---------------- logoImportCopy ---------------- */
 test('T3 success: one call with an EMPTY body and a signal; the live profile is updated and the header redrawn with the copy', async () => {
   const w = world(); w.run('populatePrintHeader()'); assert.equal(w.el('printLogoImg').src, ADDR);
   const r = await w.run('logoImportCopy(25000)');
@@ -209,7 +209,7 @@ test('T3 never throws, whatever the fake does', async () => {
   for (const h of hostile) { const w = world(); w.invokeImpl = h; const r = await w.run('logoImportCopy(1000)'); assert.equal(r.ok, false); assert.equal(typeof r.reason, 'string'); }
 });
 
-/* ---------------- T3c loadProfile safety net ---------------- */
+/* ---------------- loadProfile safety net ---------------- */
 function authWorld(answers) {
   const calls = []; const ctx = { console };
   ctx._sb = { from: () => ({ select: (cols) => ({ eq: () => ({ single: async () => { calls.push(cols); return answers[calls.length - 1] ?? { data: null, error: { code: 'XX', message: 'no answer' } }; } }) }) }) };
@@ -233,7 +233,7 @@ test('T3c loadProfile: any other error does not retry; a second failure is not r
   w = authWorld([{ data: { id: 'u1' }, error: null }]); await w.load(); assert.equal(w.calls.length, 1);
 });
 
-/* ---------------- T4 saveBusinessInfo ---------------- */
+/* ---------------- saveBusinessInfo ---------------- */
 const saveFlow = async (w) => { await w.run('saveBusinessInfo()'); return w.status.map((s) => s[1]); };
 test('T4 a Pro save with a new address: Copying your logo... then Saved to your account; the button is disabled during the copy and enabled after', async () => {
   const w = world({ profile: { biz_logo_url: ADDR } }); w.el('bizLogoUrl').value = 'https://new.example.org/c.png';
@@ -294,7 +294,7 @@ test('T4 a fresh current copy needs no call on Save (the same address saved agai
   assert.equal(w.invokes.length, 0); assert.equal(msgs[msgs.length - 1], '✓ Saved to your account');
 });
 
-/* ---------------- T5 the catch-up in Add to Trello ---------------- */
+/* ---------------- the catch-up in Add to Trello ---------------- */
 function trelloWorld(opts = {}) {
   const w = world(opts); const ctx = w.ctx;
   ctx.alert = (m) => w.alerts.push(m); ctx.confirm = (m) => { w.confirms.push(m); return true; };

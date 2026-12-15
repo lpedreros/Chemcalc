@@ -4,7 +4,7 @@
 //   1. every `// R:<name>` rule (a one-line `if (...)` refusal) has its condition replaced with `false`;
 //   2. hand-written mutants for rules that are not a plain `if` (UTF-8 fatal, Retry-After clamp, insert-first order, ...);
 //   3. every numeric limit moved by one step, and every entry of the leak and non-print lists removed in turn.
-// Both test files run for every mutant (the main file and Sentinel's regression file). A mutant that the tests do not notice is a SURVIVOR and the script exits 1.
+// Both test files run for every mutant (the main file and the regression file). A mutant that the tests do not notice is a SURVIVOR and the script exits 1.
 // A mutant that hangs the tests is killed by the timeout, and one that crashes the test process (a signal, exit code 134, "Last few GCs", "heap out of memory") is killed (crash); both are counted as killed and listed.
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const HANDLER = new URL('../../supabase/functions/estimate-pdf/handler.ts', import.meta.url);
 const TESTS = ['./estimate_pdf_handler.test.mjs', './estimate_pdf_regression.test.mjs'].map((f) => fileURLToPath(new URL(f, import.meta.url)));
-const src = readFileSync(HANDLER, 'utf8').split(String.fromCharCode(13)).join('');   // a Windows checkout may hold CRLF; the anchors below use LF
+const src = readFileSync(HANDLER, 'utf8').split(String.fromCharCode(13)).join('');
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const jobs = args.includes('--jobs') ? Number(args[args.indexOf('--jobs') + 1]) : 4;
@@ -72,7 +72,7 @@ mutants.push({ name: 'code:limit_day_message_is_the_minute_one', special: true, 
 mutants.push({ name: 'prune:flag_never_set', special: true, apply: (s) => replaceOnce(s, "ctx.logged = true;", "ctx.logged = false;") });
 mutants.push({ name: 'prune:wrong_cutoff', special: true, apply: (s) => replaceOnce(s, "(d.now ?? Date.now)() - RETENTION_DAYS * DAY_MS", "(d.now ?? Date.now)() - RETENTION_DAYS * DAY_MS + 1") });
 
-// numeric limits, each moved by one step (a boundary the tests must pin down with literal numbers)
+// numeric limits, each moved by one step
 const bumps = { MAX_BODY_BYTES: 1, MAX_HTML_CHARS: 1, MAX_DATA_URI_CHARS: 1, MAX_DEPTH: 1, MAX_ELEMENTS: 1, MAX_PDF_BYTES: 1, MAX_PDF_PAGES: 1, LIMIT_PER_MINUTE: 1, LIMIT_MINUTE_MS: 1000, LIMIT_PER_DAY: 1, GLOBAL_BUDGET_MS: 1, GLOBAL_ROWS_CAP: 1, UNKNOWN_RENDER_MS: 1, STARTED_FRESH_MS: 1000, RETENTION_DAYS: 1, CF_CALL_TIMEOUT_MS: 1000, CF_DEADLINE_MS: 1000, CF_MIN_REMAINING_MS: 1000, CF_MAX_RETRIES: 1, CF_RETRY_DEFAULT_S: 1, CF_RETRY_MAX_S: 1, CF_NAV_TIMEOUT_MS: 1000 };
 for (const [k, by] of Object.entries(bumps)) {
   mutants.push({ name: `const:${k}+${by}`, special: true, apply: (s) => s.replace(new RegExp(`(export const ${k} = )(\\d+)`), (_, a, n) => a + (Number(n) + by)) });
@@ -85,7 +85,7 @@ for (const list of ['LEAK_CLASSES', 'LEAK_IDS', 'LEAK_PHRASES', 'NON_PRINT_CLASS
   for (const it of items) mutants.push({ name: `list:${list}-${it}`, special: true, apply: (s) => s.replace(new RegExp(`(export const ${list} = \\[[^\\]]*?)'${it.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}',?\\s*`), '$1') });
 }
 // the sanitizer's allowlists: a tag or attribute added that should not be there is caught by the same tests that probe the forbidden ones (checked by name)
-// (`link` is left out on purpose: its own rule R:link_tag runs BEFORE the allowlist, so listing it there changes nothing: an equivalent mutant)
+// (`link` is not listed)
 for (const bad of ['script', 'iframe', 'object', 'embed', 'form', 'button', 'base', 'noscript', 'template', 'video', 'audio', 'canvas', 'foreignobject', 'image', 'math', 'frame']) {
   mutants.push({ name: `allow:tag-${bad}`, special: true, apply: (s) => replaceOnce(s, "export const TAGS = new Set([\n", `export const TAGS = new Set([\n  '${bad}',\n`) });
 }
@@ -99,7 +99,7 @@ const run = (m, n) => new Promise((resolve) => {
   const sub = join(dir, 'm' + n); mkdirSync(sub);
   const file = join(sub, 'handler.ts');
   writeFileSync(file, mutated);
-  const p = spawn(process.execPath, ['--test', ...TESTS], { env: { ...process.env, ESTIMATE_PDF_HANDLER: file, NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --test-reporter=spec`.trim() }, stdio: ['ignore', 'pipe', 'pipe'] });   // spec reporter set here: Node 22 defaults to another reporter
+  const p = spawn(process.execPath, ['--test', ...TESTS], { env: { ...process.env, ESTIMATE_PDF_HANDLER: file, NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --test-reporter=spec`.trim() }, stdio: ['ignore', 'pipe', 'pipe'] });   // spec reporter set here
   let out = '';
   p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
   const timer = setTimeout(() => { p.kill(); out += '\nTIMEOUT'; }, 60000);

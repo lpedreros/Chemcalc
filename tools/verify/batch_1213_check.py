@@ -1,16 +1,15 @@
-"""The 2026-12-13 batch, on the real pages in headless Chrome/Edge (Supabase and analytics hosts blocked).
+"""Checks on the real pages in headless Chrome/Edge (Supabase and analytics hosts blocked).
 
     python tools/verify/batch_1213_check.py                all sections
-    python tools/verify/batch_1213_check.py --only R1,BACK  some of them
+    python tools/verify/batch_1213_check.py --only NAMES   some of them (comma separated section names, as printed in the results)
 
-R1     Awlgrip Topcoat roll/brush shows the maker's reducer blend for the temperature: screen, email (captured, never sent, within the
-       server's size limit), print (one page); spray and 545 are unchanged.
-R2     The cloth calculator takes its starting units from the page: a page that opens in Celsius is read as Celsius.
-BACK   After Back, every calculator comes up fresh, so the unit buttons and the math agree.
-DATES  Every sitemap lastmod follows the date rule: it moves when visible content changes, not for code or style.
+Awlgrip Topcoat roll/brush shows the maker's reducer blend for the temperature: screen, email (captured, never sent, within the
+server's size limit), print (one page); spray and 545 are unchanged.
+The cloth calculator takes its starting units from the page: a page that opens in Celsius is read as Celsius.
+After Back, every calculator comes up fresh and the unit buttons and the math agree.
+Every sitemap lastmod follows the date rule: it moves when visible content changes, not for code or style.
 
-Libraries (hosted copies, blocked hosts, the estimator without SortableJS) are outside_host_check.py and vendor_check.py;
-text contrast is contrast_check.py. CHEMCALC_SITE points it at another tree, to show a check fails. DevTools port 9377.
+CHEMCALC_SITE points it at another tree. DevTools port 9377.
 """
 import base64, html.parser, http.server, json, re, subprocess, sys, threading, time, xml.etree.ElementTree as ET
 
@@ -20,7 +19,7 @@ from common import REPO, SITE
 
 sip.PORT = 9377
 CALCS = ("mekpcalc", "awlgrip", "alexseal", "epifanespoly", "clothcalc")
-# The advice for the default 77°F on Awlgrip Topcoat roll/brush (2026-12-14: it replaced the fixed four-band note).
+# The advice for the default 77°F on Awlgrip Topcoat roll/brush.
 NOTE = ("Suggested for 77°F: 3 parts T0003 with 7 parts T0167 (73–86°F) or 2.5 parts T0005 with 7.5 parts T0163 (73–86°F). "
         "VOC-compliant blends from the Awlgrip data sheet.")
 BLEND_LABEL = "Reducer (T0003 with T0167, 3:7)"
@@ -106,10 +105,10 @@ def back(br, p, base):
                 (kind, sorted(set(now) ^ set(fresh))))
 
 
-# The date rule, amended 2026-12-13: a page's dates move only when what a visitor reads on it changes (not for a script
-# tag, a colour, a style or an attribute). Dates set before the amendment may be later than the last such change.
+# The date rule: a page's dates move only when what a visitor reads on it changes (not for a script
+# tag, a colour, a style or an attribute).
 AMENDED = "2026-12-13"
-# Guidance that a script writes into a page is read by the visitor too, but it is not in the page's own text: the days it changed.
+# Guidance that a script writes into a page is not in the page's own text: the days it changed.
 SCRIPT_TEXT = {"testing/awlgrip.html": "2026-12-15"}
 
 
