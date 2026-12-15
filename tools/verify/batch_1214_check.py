@@ -186,7 +186,7 @@ def k2(br, p, base):
     b.check("K2 the longest sheet (545 by brush at 60°F) is one page", len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", pdf)) == 1)
     logged = p.ev("window.__logged.slice(-1)[0] || null")
     b.check("K2 the analytics inputs carry the temperature with its unit and the code",
-            bool(logged) and logged["inputs"].get("temperature") == {"value": 40, "unit": "f"} and logged["inputs"].get("reducerCode") == "T0031", logged and logged["inputs"])
+            bool(logged) and logged["inputs"].get("temperature") == {"value": 60, "unit": "f"} and logged["inputs"].get("reducerCode") == "T0031", logged and logged["inputs"])
     b.check("K2 no page errors", p.errs() == [], p.errs())
 
 

@@ -559,8 +559,9 @@ def run_flow():
             finish()
             att = fn("attach")
             want = br.ev("estimateFileName(collectEstimateData(), %s)" % json.dumps(label))
+            want_sent = want[:-4] + " V1.pdf"   # a new card's PDF is version 1
             sent_view = pdf_calls()[0]["view"] if pdf_calls() else None
-            check("C7 page on %s, choice %r: file name %r, view %s sent" % (page_view, choose, att[0]["payload"]["filename"] if att else None, sent_view), len(att) == 1 and att[0]["payload"]["filename"] == want
+            check("C7 page on %s, choice %r: file name %r, view %s sent" % (page_view, choose, att[0]["payload"]["filename"] if att else None, sent_view), len(att) == 1 and att[0]["payload"]["filename"] == want_sent
                   and sent_view == {"": "summary", "Itemized": "itemized", "Internal": "internal"}[label], [att, want, sent_view])
             names[(page_view, label)] = want
         check("C7 the three names differ: no suffix, ' (Itemized).pdf', ' (Internal).pdf'", names[("summary", "")].endswith(".pdf") and names[("itemized", "Itemized")].endswith(" (Itemized).pdf") and names[("internal", "Internal")].endswith(" (Internal).pdf"), names)
@@ -715,7 +716,7 @@ SHRINK_JS = r"""
     return __uriLen('jpeg', b);
   };
   window.__origFetch = window.fetch;
-  window.fetch = (u, o) => { const m = /^https:\/\/fake\.test\/(.+)$/.exec(String(u)); return m && __stash[m[1]] ? Promise.resolve(new Response(__stash[m[1]], { status: 200 })) : __origFetch(u, o); };
+  window.fetch = (u, o) => { const m = /^https:\/\/fake\.test\/(.+)$/.exec(String(u)); if (m && __stash[m[1]]) return Promise.resolve(new Response(__stash[m[1]], { status: 200 })); return /^https:/.test(String(u)) ? Promise.resolve(new Response('', { status: 200 })) : __origFetch(u, o); };
   window.__look = async (src) => {
     const kind = (/^data:image\/(\w+);/.exec(src) || [])[1] || null;
     if (!kind) return { kind: null };
