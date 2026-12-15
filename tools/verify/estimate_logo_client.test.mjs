@@ -301,7 +301,8 @@ function trelloWorld(opts = {}) {
   ctx._trelloConnected = true; ctx._trelloListId = 'L1'; ctx._trelloListName = 'List'; ctx._trelloBoardName = 'Board';
   ctx._snapView = (v) => v || 'summary'; ctx._pdfAskView = async () => 'summary'; ctx._pdfFileLabel = () => '';
   ctx.estimateClientName = () => 'Client'; ctx.estimateTitle = () => 'Title'; ctx.estimateFileName = () => 'f.pdf';
-  ctx.collectEstimateData = () => { w.events.push('card-text'); return { tasks: [], estimateNumber: 'E1', grandTotal: 1 }; };
+  let amountsRead = false;
+  ctx.collectEstimateData = () => { w.events.push(amountsRead ? 'card-text' : 'amounts-check'); amountsRead = true; return { tasks: [], estimateNumber: 'E1', grandTotal: 1 }; };
   ctx.fmtCurrency = (v) => '$' + v;
   ctx.window.saveCurrentEstimate = async () => { w.events.push('save-estimate'); return { data: { id: 'est1' } }; };
   ctx._snapBuild = async () => { w.events.push('snapshot'); w.snapLogoSrc = w.el('printLogoImg').src; return { html: '<p>x</p>', logoNote: '' }; };
@@ -315,7 +316,7 @@ function trelloWorld(opts = {}) {
 test('T5 catch-up: a Pro user with an address and no copy makes ONE call between the card text and the snapshot; the snapshot sees the copy', async () => {
   const w = trelloWorld(); w.timers = []; const realSet = w.ctx.setTimeout; w.ctx.setTimeout = (fn, ms) => { w.timers.push(ms); return realSet(fn, ms); };
   await w.run('_addToTrelloRun()');
-  assert.deepEqual(w.events, ['save-estimate', 'card-text', 'logo', 'snapshot', 'pdf', 'card', 'attach']);
+  assert.deepEqual(w.events, ['amounts-check', 'save-estimate', 'card-text', 'logo', 'snapshot', 'pdf', 'card', 'attach']);
   assert.equal(w.snapLogoSrc, COPY, 'the live logo already holds the copy when the page is cloned');
   assert.ok(w.timers.includes(15000), 'the catch-up waits at most 15 seconds: ' + w.timers.join(','));
   assert.equal(Object.keys(w.invokes[0].opts.body).length, 0, 'an empty body');
@@ -336,7 +337,7 @@ test('T5 the address is marked tried BEFORE the call', async () => {
 });
 test('T5 a user with a current copy makes no call; a Free user makes no call', async () => {
   let w = trelloWorld({ profile: { biz_logo_copy_url: COPY, biz_logo_copy_source: ADDR, biz_logo_copied_at: iso(Date.now()) } }); await w.run('_addToTrelloRun()');
-  assert.equal(w.invokes.length, 0); assert.deepEqual(w.events, ['save-estimate', 'card-text', 'snapshot', 'pdf', 'card', 'attach']);
+  assert.equal(w.invokes.length, 0); assert.deepEqual(w.events, ['amounts-check', 'save-estimate', 'card-text', 'snapshot', 'pdf', 'card', 'attach']);
   w = trelloWorld({ pro: false }); await w.run('_addToTrelloRun()'); assert.equal(w.invokes.length, 0); assert.ok(!w.events.includes('logo'));
 });
 test('T5 a different address on the same page load is tried once of its own; an old copy is cleared once', async () => {
@@ -354,7 +355,7 @@ test('T5 the status line says Preparing your logo during the call; the new code 
 });
 test('T5 even if the copy helper throws, the card and the PDF still proceed', async () => {
   const w = trelloWorld(); w.ctx.logoImportCopy = async () => { throw new Error('boom'); };
-  await w.run('_addToTrelloRun()'); assert.deepEqual(w.events.filter((e) => e !== 'logo'), ['save-estimate', 'card-text', 'snapshot', 'pdf', 'card', 'attach']);
+  await w.run('_addToTrelloRun()'); assert.deepEqual(w.events.filter((e) => e !== 'logo'), ['amounts-check', 'save-estimate', 'card-text', 'snapshot', 'pdf', 'card', 'attach']);
 });
 test('T4 with no profile held in memory nothing is copied', async () => {
   const w = world(); w.ctx.getProfile = () => null; const msgs = await saveFlow(w);

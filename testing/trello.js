@@ -413,11 +413,13 @@ async function addToTrello() {
 
 var _logoCatchUpTried = {};   // addresses already tried on this page load (memory only, no browser storage)
 
-/* The amounts on screen, read the way updateSummary() reads them: each repair's Labor Subtotal (in the order of data.tasks),
-   the Materials subtotal with markup, and the hourly rate those prices were worked out with. */
+/* The amounts on screen, read the way updateSummary() reads them: each repair's Labor Subtotal and data-task-id (in the order
+   of data.tasks), the Materials subtotal with markup, and the hourly rate those prices were worked out with. */
 function _cardMoney() {
+  var cards = document.querySelectorAll('.repair-card');
   return {
-    taskPrices: Array.prototype.map.call(document.querySelectorAll('.repair-card'), function (card) {
+    taskIds: Array.prototype.map.call(cards, function (card) { return card.getAttribute('data-task-id'); }),
+    taskPrices: Array.prototype.map.call(cards, function (card) {
       var subtotal = document.getElementById('taskSubtotal' + card.getAttribute('data-task-id'));
       return subtotal ? parseCurrency(subtotal.textContent) : 0;
     }),
@@ -438,6 +440,11 @@ async function _addToTrelloRun() {
 
   var statusEl = document.getElementById('trelloSendStatus');
   function setStatus(msg) { if (statusEl) statusEl.textContent = msg; }
+
+  // 0. The amounts must add up before anything is asked, saved or sent
+  var firstData = (typeof collectEstimateData === 'function') ? collectEstimateData() : {};
+  var firstProblem = _cardSumProblem(firstData, _cardMoney());
+  if (firstProblem) { alert(firstProblem); return; }
 
   // 1. Which version goes on the card: the view the user is on; Itemized and Internal ask first, Summary does not
   var current = _snapView(window.currentPrintStyle);
@@ -472,14 +479,10 @@ async function _addToTrelloRun() {
     ? 'https://chemcalc.co/estimate.html?draft=' + estimateUUID
     : 'https://chemcalc.co/estimate.html';
 
-  // Nothing goes to Trello unless the task prices the card will list and the materials add up to the total
-  var sumProblem = _cardSumProblem(data, money);
-  if (sumProblem) { setStatus(''); alert(sumProblem); return; }
-
   var desc = _cardDescription(data, money, estimateLink);
 
   // 3a. Is this estimate already on a card? The user decides what happens before anything is rendered.
-  var existing = null, cardNotice = '';
+  var existing = null, mergedDesc = '', cardNotice = '';
   var linkedId = await _trelloLinkedCard(estimateUUID);
   if (linkedId === null && !confirm('Could not check whether this estimate is already on a Trello card. Create a new card?')) { setStatus(''); return; }
   if (linkedId) {
@@ -500,7 +503,16 @@ async function _addToTrelloRun() {
     if (state && state.found) {
       var choice = await _trelloAskUpdate(state.card);
       if (!choice) { setStatus(''); return; }   // Cancel: the estimate stays saved, Trello is untouched
-      if (choice === 'update') existing = state;
+      if (choice === 'update') {
+        existing = state;
+        mergedDesc = _cardMerge(state.card.desc, desc);
+        if (mergedDesc.length > _CARD_DESC_MAX) {
+          setStatus('');
+          alert('The Trello card was not changed: its description would be ' + mergedDesc.length + ' characters, and Trello allows ' + _CARD_DESC_MAX +
+            '. Nothing was uploaded. The estimate is saved. Shorten the notes on the card, then press Add to Trello again.');
+          return;
+        }
+      }
     }
   }
 
@@ -545,7 +557,7 @@ async function _addToTrelloRun() {
   }
 
   if (existing) {
-    await _trelloUpdateCard(existing, { data: data, view: view, cardName: cardName, desc: desc, pdfBase64: pdfBase64, logoNote: logoNote, estimateId: estimateUUID, setStatus: setStatus });
+    await _trelloUpdateCard(existing, { data: data, view: view, desc: desc, mergedDesc: mergedDesc, pdfBase64: pdfBase64, logoNote: logoNote, estimateId: estimateUUID, setStatus: setStatus });
     return;
   }
 
@@ -579,7 +591,7 @@ async function _addToTrelloRun() {
         await _trelloCall({
           action: 'attach',
           idCard: card.id,
-          filename: estimateFileName(data, _pdfFileLabel(view)),
+          filename: _cardPdfName(estimateFileName(data, _pdfFileLabel(view)), 1),
           pdfBase64: pdfBase64
         });
       } catch (e) {
@@ -604,12 +616,22 @@ async function _addToTrelloRun() {
 }
 
 /* -- Updating the card an estimate is already on: pure helpers -----------------------------------------------------
-   The card's description and whether its amounts add up; which PDFs on the card are earlier copies of this estimate and
-   what they are renamed to; what changed since the card was last written (read from its description); and the note left
-   on the card. Tested in node: tools/verify/trello_card_update.test.mjs. */
+   The card's description and whether its amounts add up; where ChemCalc's own lines sit in a description and how a new block
+   replaces them; which PDFs on the card are earlier copies of this estimate and what they are named; what changed since the
+   card was last written (read from its description); and the note left on the card.
+   Tested in node: tools/verify/trello_card_update.test.mjs. */
+
+var _CARD_DESC_MAX = 16384;   // the longest description the trello function accepts
+
+/* Hours on a task line: two decimals, or one when the second decimal is 0 (8.75, 9.0, 1.3). */
+function _cardHours(hours) {
+  var text = (Number(hours) || 0).toFixed(2);
+  return text.charAt(text.length - 1) === '0' ? text.slice(0, -1) : text;
+}
 
 /* The card's description, for a new card and for an update. The DMG Clock app builds bills from this text: keep each
-   task's price, the rate and the materials total on their own lines. money: _cardMoney(). */
+   task's price, the rate and the materials total on their own lines. money: _cardMoney(). A task with no name is listed under
+   the name the estimate shows for it, "Repair Task <its id>". */
 function _cardDescription(data, money, estimateLink) {
   var contactName = [data.clientFirst, data.clientLast].map(function (v) { return String(v || '').trim(); }).filter(Boolean).join(' ');
   var lines = [
@@ -640,40 +662,61 @@ function _cardDescription(data, money, estimateLink) {
     data.scopeNotes || ''
   ]);
   (data.tasks || []).forEach(function (t, i) {
-    if (!t.name) return;
     var hrs = (t.rows || []).reduce(function (s, r) { return s + (r.hours || 0); }, 0);
-    lines.push('- ' + t.name + ' (' + hrs.toFixed(1) + ' hrs): ' + fmtCurrency(money.taskPrices[i]));
+    var name = t.name || 'Repair Task ' + (money.taskIds ? money.taskIds[i] : i + 1);
+    lines.push('- ' + name + ' (' + _cardHours(hrs) + ' hrs): ' + fmtCurrency(money.taskPrices[i]));
   });
   lines.push('');
   lines.push('[View Estimate on ChemCalc](' + estimateLink + ')');
   return lines.join('\n');
 }
 
-/* '' when the listed task prices plus the materials total equal the estimate total to the cent; otherwise the message.
-   A task with no name is not listed on the card, so a price on one leaves the card short and is named in the message. */
+/* '' when the task prices plus the materials total equal the estimate total to the cent; otherwise the message. */
 function _cardSumProblem(data, money) {
   function cents(v) { return Math.round((v || 0) * 100); }
-  var listed = 0, unnamed = 0;
-  (data.tasks || []).forEach(function (t, i) {
-    if (t.name) listed += cents(money.taskPrices[i]);
-    else unnamed += cents(money.taskPrices[i]);
-  });
+  var listed = 0;
+  (data.tasks || []).forEach(function (t, i) { listed += cents(money.taskPrices[i]); });
   var difference = cents(data.grandTotal) - listed - cents(money.materials);
-  if (difference === 0 && unnamed === 0) return '';
-  return 'Nothing was sent to Trello: the amounts on the card would not add up.\n' +
+  if (difference === 0) return '';
+  return 'Nothing was saved or sent to Trello: the amounts on the card would not add up.\n' +
     '\nTask prices: ' + fmtCurrency(listed / 100) +
     '\nMaterials: ' + fmtCurrency(money.materials) +
     '\nEstimate total: ' + fmtCurrency(data.grandTotal) +
     '\nDifference: ' + fmtCurrency(Math.abs(difference) / 100) +
-    (unnamed ? '\n\nA task with no name holds ' + fmtCurrency(unnamed / 100) + ': type a name in that repair’s name box.' : '') +
     '\n\nFix the estimate, then press Add to Trello again.';
 }
 
-/* Who the update comment names: the name the page greets the user with, else the business name, else (as the greeting
-   does) the start of the email. */
-function _cardWho(profile, user) {
+/* Who the update comment names: the name the page greets the user with, else the business name, else nobody. */
+function _cardWho(profile) {
   var first = String((profile && profile.full_name) || '').trim().split(/\s+/)[0];
-  return first || String((profile && profile.biz_name) || '').trim() || String((user && user.email) || '').split('@')[0];
+  return first || String((profile && profile.biz_name) || '').trim();
+}
+
+/* ChemCalc's own lines in a card description: from the first line that starts "**Estimate:** " through the first line after it
+   that starts "[View Estimate on ChemCalc](". {start, end} (end is before that line's line break), or null. */
+function _cardSpan(desc) {
+  var text = String(desc == null ? '' : desc);
+  var from = /(^|\n)\*\*Estimate:\*\* /.exec(text);
+  if (!from) return null;
+  var start = from.index + from[1].length;
+  var last = /\n\[View Estimate on ChemCalc\]\([^\n]*/.exec(text.slice(start));
+  if (!last) return null;
+  var end = start + last.index + last[0].length;
+  if (text.charAt(end - 1) === '\r') end--;
+  return { start: start, end: end };
+}
+
+/* The description to write on an existing card: the new block in place of ChemCalc's own lines, everything above and below
+   untouched; with no such lines, the new block first, a blank line, then the whole old description. */
+function _cardMerge(oldDesc, block) {
+  var old = String(oldDesc == null ? '' : oldDesc), span = _cardSpan(old);
+  if (span) return old.slice(0, span.start) + block + old.slice(span.end);
+  return old === '' ? block : block + '\n\n' + old;
+}
+
+/* A PDF name with its version: "Ada - EST-1.pdf" -> "Ada - EST-1 V2.pdf". */
+function _cardPdfName(fileName, version) {
+  return String(fileName).replace(/\.pdf$/i, ' V' + version + '.pdf');
 }
 
 /* "2:41 PM" in the user's own time zone, with plain spaces so it stays readable when copied. */
@@ -681,26 +724,31 @@ function _cardTime(date) {
   return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\u00a0\u202f]/g, ' ');
 }
 
-/* attachments: [{id, name, date}] from cardState. ownNames: the file names this estimate would be sent under; they catch
-   a long title whose estimate number was cut off the file name. */
+/* attachments: [{id, name, date}] from cardState. ownNames: the file names this estimate would be sent under (plain, Itemized,
+   Internal). A PDF is this estimate's when its name, without a " V<n>", is one of those, or ends with the estimate number
+   (alone, or followed by " (Itemized)" or " (Internal)"). Returns the plain-named ones with the names they are renamed to (oldest
+   gets the lowest number, after the highest version already there), the number of the copy about to be uploaded, and the names
+   of this estimate's earlier PDFs by version. */
 function _cardVersionPlan(attachments, estimateNumber, ownNames) {
   var number = String(estimateNumber || '').trim();
-  var numberRe = number ? new RegExp('(^|[^A-Za-z0-9])' + number.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])') : null;
-  var versionRe = / V(\d+)\.pdf$/i, highest = 0, plain = [];
+  var numberRe = number ? new RegExp('(^|[^A-Za-z0-9])' + number.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?: \\((?:Itemized|Internal)\\))?\\.pdf$') : null;
+  var versionRe = / V(\d+)\.pdf$/i, highest = 0, plain = [], earlier = [];
   (attachments || []).forEach(function (a) {
     var name = String((a && a.name) || '');
     if (!/\.pdf$/i.test(name)) return;
     var v = versionRe.exec(name);
     var unversioned = v ? name.replace(versionRe, '.pdf') : name;
     if (!((numberRe && numberRe.test(unversioned)) || (ownNames || []).indexOf(unversioned) !== -1)) return;
-    if (v) highest = Math.max(highest, parseInt(v[1], 10));
+    if (v) { highest = Math.max(highest, parseInt(v[1], 10)); earlier.push({ name: name, version: parseInt(v[1], 10) }); }
     else plain.push(a);
   });
-  plain.sort(function (x, y) { return String(x.date || '').localeCompare(String(y.date || '')); });   // oldest gets the lower number
+  plain.sort(function (x, y) { return String(x.date || '').localeCompare(String(y.date || '')); });
   var renames = plain.map(function (a, i) {
-    return { id: a.id, from: a.name, to: String(a.name).replace(/\.pdf$/i, ' V' + (highest + 1 + i) + '.pdf') };
+    return { id: a.id, from: a.name, to: _cardPdfName(a.name, highest + 1 + i) };
   });
-  return { renames: renames, version: highest + renames.length + 1 };   // version: the number of the copy about to be uploaded
+  renames.forEach(function (r, i) { earlier.push({ name: r.to, version: highest + 1 + i }); });
+  earlier.sort(function (x, y) { return x.version - y.version; });
+  return { renames: renames, version: highest + renames.length + 1, previous: earlier.map(function (e) { return e.name; }) };
 }
 
 function _cardDescParse(desc) {
@@ -718,7 +766,13 @@ function _cardDescParse(desc) {
   return { known: start !== -1 && Object.prototype.hasOwnProperty.call(fields, 'Total'), fields: fields, scope: body.join('\n').trim(), tasks: tasks };
 }
 
-/* One line per difference between the card's description as it was and as it is about to be. */
+/* Hours as written on a card: equal, or the same to the one decimal that earlier cards were written with. */
+function _cardSameHours(was, now) {
+  var decimals = (String(was).split('.')[1] || '').length;
+  return Number(was) === Number(now) || (decimals <= 1 && Math.abs(Number(was) - Number(now)) <= 0.05 + 1e-9);
+}
+
+/* One line per difference between ChemCalc's lines on the card as they were and as they are about to be. */
 function _cardChanges(oldDesc, newDesc) {
   var a = _cardDescParse(oldDesc), b = _cardDescParse(newDesc), out = [];
   if (!a.known) return ['The card’s earlier description could not be read, so the changes are not listed.'];
@@ -734,7 +788,7 @@ function _cardChanges(oldDesc, newDesc) {
   b.tasks.forEach(function (t) {
     for (var i = 0; i < before.length; i++) {
       if (before[i].name === t.name) {
-        if (before[i].hours !== t.hours) out.push('Task hours: ' + t.name + ' ' + before[i].hours + ' → ' + t.hours);
+        if (!_cardSameHours(before[i].hours, t.hours)) out.push('Task hours: ' + t.name + ' ' + before[i].hours + ' → ' + t.hours);
         if (before[i].price && t.price && before[i].price !== t.price) out.push('Task price: ' + t.name + ' ' + before[i].price + ' → ' + t.price);
         before.splice(i, 1);
         return;
@@ -790,14 +844,24 @@ function _trelloAskUpdate(card) {
   });
 }
 
-/* Rename the earlier PDF(s), upload the new one, rewrite the card, leave a note. It never creates a card. Stops at the first
-   step that would leave the card wrong; a failure after the upload is only reported. */
+/* Upload the new PDF, rename the earlier plain-named ones, rewrite ChemCalc's lines on the card, leave a note. It never creates a
+   card and never renames it. A failure before the upload leaves the card as it was; after the upload, each failure is only reported. */
 async function _trelloUpdateCard(state, o) {
-  var card = state.card, fileName = estimateFileName(o.data, _pdfFileLabel(o.view));
+  var card = state.card, plainName = estimateFileName(o.data, _pdfFileLabel(o.view));
   var own = ['', 'Itemized', 'Internal'].map(function (s) { return estimateFileName(o.data, s); });
   var plan = _cardVersionPlan(state.attachments, o.data.estimateNumber, own);
-  var renamed = [], extra = [];
+  var fileName = _cardPdfName(plainName, plan.version);
+  var renamed = [], previous = plan.previous.slice(), extra = [];
   var renamedSentence = function () { return renamed.length ? ' The earlier PDF is now named ' + renamed.join('; ') + '.' : ''; };
+
+  o.setStatus('Attaching estimate PDF…');
+  try {
+    await _trelloCall({ action: 'attach', idCard: card.id, filename: fileName, pdfBase64: o.pdfBase64 });
+  } catch (e) {
+    o.setStatus('');
+    alert('The new estimate PDF could not be attached to "' + card.name + '" (' + e.message + '). Nothing on the card was changed. Print the estimate to PDF and attach it on the card by hand.');
+    return;
+  }
 
   for (var i = 0; i < plan.renames.length; i++) {
     var r = plan.renames[i];
@@ -807,33 +871,23 @@ async function _trelloUpdateCard(state, o) {
       renamed.push(r.to);
       if (out.originalRemoved === false) extra.push('A copy is named ' + r.to + ', but the original "' + r.from + '" could not be removed.');
     } catch (e) {
-      o.setStatus('');
-      alert('The Trello card was not updated: renaming the earlier PDF "' + r.from + '" failed (' + e.message + '). Nothing new was uploaded.' + renamedSentence());
-      return;
+      previous[previous.indexOf(r.to)] = r.from;
+      extra.push('The earlier PDF "' + r.from + '" could not be renamed (' + e.message + '); rename it to "' + r.to + '" by hand.');
     }
-  }
-
-  o.setStatus('Attaching estimate PDF…');
-  try {
-    await _trelloCall({ action: 'attach', idCard: card.id, filename: fileName, pdfBase64: o.pdfBase64 });
-  } catch (e) {
-    o.setStatus('');
-    alert('The new estimate PDF could not be attached to "' + card.name + '" (' + e.message + ').' + renamedSentence() +
-      ' Print the estimate to PDF and attach it on the card by hand.');
-    return;
   }
 
   o.setStatus('Updating the Trello card…');
   try {
-    await _trelloCall({ action: 'updateCard', idCard: card.id, name: o.cardName, desc: o.desc });
+    await _trelloCall({ action: 'updateCard', idCard: card.id, name: card.name, desc: o.mergedDesc });
   } catch (e) {
-    extra.push('The card’s name and description could not be updated (' + e.message + ').');
+    extra.push('The card’s description could not be updated (' + e.message + ').');
   }
   try {
     var now = new Date();
     var today = now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-    var who = _cardWho((typeof getProfile === 'function') ? getProfile() : null, (typeof getUser === 'function') ? getUser() : null);
-    await _trelloCall({ action: 'comment', idCard: card.id, text: _cardComment(today, _cardTime(now), who, plan.version, fileName, renamed, _cardChanges(card.desc, o.desc)) });
+    var who = _cardWho((typeof getProfile === 'function') ? getProfile() : null);
+    var span = _cardSpan(card.desc), oldBlock = span ? String(card.desc).slice(span.start, span.end) : '';
+    await _trelloCall({ action: 'comment', idCard: card.id, text: _cardComment(today, _cardTime(now), who, plan.version, fileName, previous, _cardChanges(oldBlock, o.desc)) });
   } catch (e) {
     extra.push('The note listing the changes could not be added (' + e.message + ').');
   }
@@ -845,7 +899,7 @@ async function _trelloUpdateCard(state, o) {
   }
 
   o.setStatus('');
-  alert('Trello card updated: "' + o.cardName + '", with the new estimate PDF attached.' + renamedSentence() +
+  alert('Trello card updated: "' + card.name + '", with the new estimate PDF attached as ' + fileName + '.' + renamedSentence() +
     (extra.length ? ' ' + extra.join(' ') : ' A comment on the card lists the changes.') +
     (card.closed ? ' The card is still archived.' : '') +
     (o.logoNote ? ' Your logo could not be included in the PDF (' + o.logoNote + ').' : ''));

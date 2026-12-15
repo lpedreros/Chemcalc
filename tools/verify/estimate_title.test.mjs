@@ -105,3 +105,46 @@ test('file name: 300-character title still matches with the suffix', () => {
   assert.ok(f.endsWith(' (Itemized).pdf'));
 });
 test('file name: a title that sanitises to nothing', () => assert.equal(call('estimateFileName', { clientCompany: '###' }), 'Estimate.pdf'));
+
+// The file name before the estimate number was kept (a plain cut at 100 characters): every title of 100 characters or fewer must still give exactly this.
+const oldFileName = (d, suffix) => {
+  let base = call('estimateTitle', d).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ._()&,'+-]/g, ' ').replace(/ {2,}/g, ' ')
+    .replace(/^[ .]+|[ .]+$/g, '').slice(0, 100).replace(/^[ .]+|[ .]+$/g, '');
+  if (!base) base = 'Estimate';
+  const tag = String(suffix == null ? '' : suffix).trim();
+  return base + (tag ? ' (' + tag + ')' : '') + '.pdf';
+};
+test('guard: every title in these tests of 100 characters or fewer gives exactly the file name it gave before', () => {
+  const titles = REAL.map(toD).concat([
+    { clientCompany: 'Atlantic Marine', boatMake: 'Sportsman', boatNumber: 'SP156', boatHIN: 'SMNGT129J627', estimateNumber: 'DMG-1' },
+    { clientCompany: 'Smith/Jones #5 "Dock"', boatName: 'Caf\u00e9', estimateNumber: 'E-1' }, { clientCompany: '###' }, { estimateNumber: 'E-9' }, {}, undefined, null,
+    { clientCompany: 'A'.repeat(100) }, { clientCompany: 'A'.repeat(88), estimateNumber: 'DMG-20261204-3656' }]);
+  let n = 0;
+  for (const d of titles) for (const sfx of [undefined, '', 'Itemized', 'Internal']) {
+    const was = oldFileName(d, sfx), now = call('estimateFileName', d, sfx);
+    const shortTitle = call('estimateTitle', d).length <= 100;
+    if (shortTitle) { assert.equal(now, was, JSON.stringify(d)); n++; }
+  }
+  assert.ok(n >= 40, 'compared ' + n);
+});
+test('a 150-character title is shortened before " - <estimate number>": at most 100 characters, still ending with the number', () => {
+  const d = { clientCompany: 'Intercoastal Yacht Services and Marine Fabrication of the Treasure Coast', boatName: 'Found Joy of Stuart', boatMake: 'Cruisers Yachts', boatHIN: 'CRSXL141H921', estimateNumber: 'TE-20261130-8280' };
+  assert.ok(call('estimateTitle', d).length > 130);
+  const f = call('estimateFileName', d);
+  const stem = f.slice(0, -4);
+  assert.ok(stem.length <= 100 && stem.endsWith(' - TE-20261130-8280'), stem + ' ' + stem.length);
+  assert.ok(stem.startsWith('Intercoastal Yacht Services'), stem);
+  assert.match(f, FILE_OK);
+  assert.ok(stem.length >= 95, String(stem.length));
+});
+test('with " (Itemized)" and " V999" the shortened name stays inside the function\'s 120-character rule', () => {
+  const f = call('estimateFileName', { clientCompany: 'A'.repeat(300), boatHIN: 'B'.repeat(40), estimateNumber: 'DMG-20261204-3656' }, 'Itemized');
+  const withVersion = f.replace(/\.pdf$/, ' V999.pdf');
+  assert.match(withVersion, FILE_OK);
+  assert.ok(withVersion.length <= 120, String(withVersion.length));
+  assert.ok(f.endsWith(' - DMG-20261204-3656 (Itemized).pdf'), f);
+});
+test('an estimate number that is not in the title, or longer than the limit, falls back to the plain cut', () => {
+  assert.equal(call('estimateFileName', { clientCompany: 'A'.repeat(150) }), 'A'.repeat(100) + '.pdf');
+  assert.equal(call('estimateFileName', { clientCompany: 'A'.repeat(150), estimateNumber: 'N'.repeat(120) }), oldFileName({ clientCompany: 'A'.repeat(150), estimateNumber: 'N'.repeat(120) }));
+});

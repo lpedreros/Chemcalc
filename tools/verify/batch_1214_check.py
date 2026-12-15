@@ -317,13 +317,14 @@ def k4(br, p, base):
     asked, shown, actions, alerts = press(UPDATE)
     want_q = "This estimate is already on Trello: " + p.ev("estimateTitle(__t.data)")
     b.check("K4 an estimate on a card asks: update, new or cancel", asked == want_q and shown == [UPDATE, NEW, "Cancel"], (asked, shown))
-    b.check("K4 update: version the old PDF, upload, rewrite the card, comment; no new card", actions == ["cardState", "versionAttachment", "attach", "updateCard", "comment"], actions)
-    v1 = name[:-4] + " V1.pdf"
-    b.check("K4 the old PDF is V1 and the new one has the plain name", [a["name"] for a in p.ev("__t.attachments")] == [v1, name], p.ev("__t.attachments"))
+    b.check("K4 update of a card made with a V1 PDF: upload, rewrite the card, comment; nothing renamed, no new card", actions == ["cardState", "attach", "updateCard", "comment"], actions)
+    v1, v2 = name[:-4] + " V1.pdf", name[:-4] + " V2.pdf"
+    b.check("K4 the first PDF is V1 and the new one is V2", [a["name"] for a in p.ev("__t.attachments")] == [v1, v2], p.ev("__t.attachments"))
+    b.check("K4 the card's name is not changed by the update", p.ev("__t.card.name") == p.ev("estimateTitle(__t.data)") and p.ev("__t.calls.find(c => c.action === 'updateCard').name") == p.ev("estimateTitle(__t.data)"), p.ev("__t.card.name"))
     text = p.ev("__t.calls.find(c => c.action === 'comment').text")
     today = p.ev("new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })")
     want = ("Use for final billing: %s. Previous version(s): %s. Changes since the last version:\n"
-            "- Total: $1,000.00 → $1,250.00\n- Materials: $600.00 → $450.00\n- Task hours: Keel 4.0 → 6.0\n- Task price: Keel $400.00 → $600.00\n- Task added: Paint (2.0 hrs)") % (name, v1)
+            "- Total: $1,000.00 → $1,250.00\n- Materials: $600.00 → $450.00\n- Task hours: Keel 4.0 → 6.0\n- Task price: Keel $400.00 → $600.00\n- Task added: Paint (2.0 hrs)") % (v2, v1)
     first, _, rest = text.partition("\n")
     b.check("K4 the comment lists exactly what changed, read from the card as it was",
             re.fullmatch(r"Estimate updated %s at \d{1,2}:\d\d (AM|PM) \(version 2\)\." % re.escape(today), first) is not None and rest == want, text)
@@ -331,8 +332,8 @@ def k4(br, p, base):
     b.check("K4 the popup's own wording returns afterwards", p.ev("document.getElementById('trelloPdfChoiceTitle').textContent") == "Which version goes on the Trello card?", "")
     _, _, _, _ = press(UPDATE)
     text = p.ev("__t.calls.find(c => c.action === 'comment').text")
-    b.check("K4 a second update numbers on (V2, version 3) and says when nothing changed",
-            [a["name"] for a in p.ev("__t.attachments")] == [v1, name[:-4] + " V2.pdf", name] and "(version 3)" in text and text.endswith("No changes found in the totals, tasks or details; the PDF was resent."), text)
+    b.check("K4 a second update numbers on (V3, version 3) and says when nothing changed",
+            [a["name"] for a in p.ev("__t.attachments")] == [v1, v2, name[:-4] + " V3.pdf"] and "(version 3)" in text and text.endswith("No changes found in the totals, tasks or details; the PDF was resent."), text)
 
     _, _, actions, alerts = press("Cancel")
     b.check("K4 Cancel: nothing on Trello changes", actions == ["cardState"] and alerts == [], (actions, alerts))
@@ -340,7 +341,7 @@ def k4(br, p, base):
     b.check("K4 an archived card says it stays archived", shown[0] == "Update the archived card (it stays archived)", shown)
     p.ev("__t.card.closed = false; 1")
     _, _, actions, _ = press(NEW)
-    b.check("K4 Create a new card does what Add to Trello always did", actions == ["cardState", "card", "attach"], actions)
+    b.check("K4 Create a new card does what Add to Trello always did", actions == ["cardState", "card", "attach"] and p.ev("__t.attachments.map(a => a.name)") == [v1], actions)
 
     p.ev("__t.card = null; 1"); asked, _, actions, alerts = press()
     b.check("K4 card gone: no question, a new card, and the message says so", asked is None and actions == ["cardState", "card", "attach"] and "The earlier card was not found on Trello" in alerts[0], (actions, alerts))
@@ -349,11 +350,25 @@ def k4(br, p, base):
             asked is None and actions == ["cardState", "card", "attach"] and alerts[0].endswith("Card updates are not switched on yet; a new card was created.") and p.errs() == [], (actions, alerts, p.errs()))
     p.ev("__t.fail = { cardState: { status: 502, message: 'Could not reach Trello. Please try again.' } }; 1"); _, _, actions, alerts = press()
     b.check("K4 the card cannot be checked: nothing is created", actions == ["cardState"] and "Nothing was changed on Trello" in alerts[0], (actions, alerts))
-    p.ev("__t.fail = { versionAttachment: { status: 502, message: 'Trello is busy.' } }; 1"); _, _, actions, alerts = press(UPDATE)
-    b.check("K4 renaming fails: stops before the upload and says which step", actions == ["cardState", "versionAttachment"] and "renaming the earlier PDF" in alerts[0] and "Nothing new was uploaded" in alerts[0], (actions, alerts))
-    p.ev("__t.fail = { attach: { status: 502, message: 'Trello is busy.' } }; 1"); _, _, actions, alerts = press(UPDATE)
-    b.check("K4 upload fails after renaming: says both, leaves the card text alone",
-            actions == ["cardState", "versionAttachment", "attach"] and "could not be attached" in alerts[0] and "is now named" in alerts[0], (actions, alerts))
+    p.ev("__t.attachments = [{ id: 'old1', name: %s, date: '2026-12-01' }]; __t.fail = {}; 1" % json.dumps(name))   # a card made before PDFs carried a version number
+    _, _, actions, alerts = press(UPDATE)
+    b.check("K4 update of a card with a plain-named PDF: the new PDF is uploaded as V2 first, then the plain one becomes V1",
+            actions == ["cardState", "attach", "versionAttachment", "updateCard", "comment"] and [a["name"] for a in p.ev("__t.attachments")] == [v1, v2] and "The earlier PDF is now named" in alerts[0],
+            (actions, p.ev("__t.attachments")))
+    text = p.ev("__t.calls.find(c => c.action === 'comment').text")
+    b.check("K4 that comment names the new V2 file and lists V1 as the previous version", ("Use for final billing: %s. Previous version(s): %s." % (v2, v1)) in text and "(version 2)" in text, text)
+    p.ev("__t.attachments = [{ id: 'old1', name: %s, date: '2026-12-01' }, { id: 'hand1', name: 'Invoice ' + estimateTitle(__t.data).split(' - ').pop() + ' notes.pdf', date: '2026-12-02' }]; __t.fail = {}; 1" % json.dumps(name))
+    press(UPDATE)
+    b.check("K4 a PDF someone attached by hand with the estimate number in the middle is not renamed", "Invoice " in " ".join(a["name"] for a in p.ev("__t.attachments")) and
+            [a["name"] for a in p.ev("__t.attachments")].count(name[:-4] + " V1.pdf") == 1 and any(a["name"].endswith(" notes.pdf") and a["name"].startswith("Invoice ") for a in p.ev("__t.attachments")), p.ev("__t.attachments"))
+    p.ev("__t.attachments = [{ id: 'old1', name: %s, date: '2026-12-01' }]; __t.fail = { versionAttachment: { status: 502, message: 'Trello is busy.' } }; 1" % json.dumps(name))
+    _, _, actions, alerts = press(UPDATE)
+    b.check("K4 renaming fails after the upload: reported with the name to give it by hand, the card is still updated",
+            actions == ["cardState", "attach", "versionAttachment", "updateCard", "comment"] and "could not be renamed" in alerts[0] and "by hand" in alerts[0] and "Nothing new was uploaded" not in alerts[0], (actions, alerts))
+    p.ev("__t.attachments = [{ id: 'att1', name: %s, date: '2026-12-01' }]; __t.fail = { attach: { status: 502, message: 'Trello is busy.' } }; 1" % json.dumps(v1))
+    _, _, actions, alerts = press(UPDATE)
+    b.check("K4 upload fails: nothing on the card changes (no rename, no description, no comment)",
+            actions == ["cardState", "attach"] and "could not be attached" in alerts[0] and "Nothing on the card was changed" in alerts[0] and [a["name"] for a in p.ev("__t.attachments")] == [v1], (actions, alerts))
     p.ev("__t.fail = { comment: { status: 502, message: 'Trello is busy.' } }; 1"); _, _, actions, alerts = press(UPDATE)
     b.check("K4 comment fails: reported only, no second card", actions[-2:] == ["updateCard", "comment"] and "card" not in actions and "could not be added" in alerts[0], (actions, alerts))
     p.ev("__t.fail = { pdf: true }; 1"); _, _, actions, alerts = press(UPDATE)

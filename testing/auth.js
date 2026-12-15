@@ -274,14 +274,24 @@ function estimateTitle(d) {
 }
 
 function estimateFileName(d, suffix) {
-  var base = estimateTitle(d)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^A-Za-z0-9 ._()&,'+-]/g, ' ')
-    .replace(/ {2,}/g, ' ')
-    .replace(/^[ .]+|[ .]+$/g, '')
-    .slice(0, 100)
-    .replace(/^[ .]+|[ .]+$/g, '');
+  var clean = function (text) {
+    return String(text)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9 ._()&,'+-]/g, ' ')
+      .replace(/ {2,}/g, ' ')
+      .replace(/^[ .]+|[ .]+$/g, '');
+  };
+  var base = clean(estimateTitle(d));
+  if (base.length > 100) {
+    // a long title is shortened before " - <estimate number>", so the file name still ends with the number
+    var number = clean(String((d && d.estimateNumber) == null ? '' : d.estimateNumber).trim());
+    var tail = number ? ' - ' + number : '';
+    if (tail && tail.length <= 90 && base.slice(-tail.length) === tail) {
+      base = base.slice(0, 100 - tail.length).replace(/^[ .]+|[ .]+$/g, '') + tail;
+    }
+  }
+  base = base.slice(0, 100).replace(/^[ .]+|[ .]+$/g, '');
   if (!base) base = 'Estimate';
   var tag = String(suffix == null ? '' : suffix).trim();
   return base + (tag ? ' (' + tag + ')' : '') + '.pdf';
