@@ -47,7 +47,7 @@ PAGE = [
     ("li", "Half day (4 hours), prepaid: $600"),
     ("li", "Full day (8 hours), prepaid: $1,100"),
     ("li", "Extra time: $150 per hour, paid before I leave the boat"),
-    ("li", "Driving: charged as time at $100 per hour each way, paid up front with the lesson"),
+    ("li", "Driving: charged as time at $125 per hour each way, paid up front with the lesson"),
     ("li", "Materials are extra. Buy them yourself, or I supply them at my usual price."),
     ("a", "Book an hourly lesson"), ("a", "Book a half day"), ("a", "Book a full day"),
     ("h3", "Tele-guiding video call"),
