@@ -20,6 +20,16 @@ DESC = "Learn fiberglass and gelcoat repair, or prep and paint, with a hands-on 
 SERVICE_DESC = "Hands-on lessons at your boat, tele-guiding video calls and written repair game plans for fiberglass and gelcoat repair, and prep and paint."
 PANEL = "Press Book under the option you want. The contact form opens with Training and your option already chosen. Payment details sent after you book."
 
+# the six lines of the Booking and payment card, in order
+TERMS = [
+    "Bookings are paid up front. Hands-on lessons can be paid in cash at the start of the lesson, before any work begins. Video calls and game plans are paid before the call.",
+    "Cash preferred. I also accept Venmo, Cash App, Zelle, PayPal and credit cards (3% credit card surcharge). Payment details sent after you book.",
+    "No refunds for unused prepaid time. Unused time becomes a dollar credit, good for 30 days from that lesson, on any of my services.",
+    "Credit is the unused hours times the hourly rate you paid: $150 per hour for hourly lessons and the half day, $137.50 per hour for the full day.",
+    "Need to reschedule? Tell me at least 48 hours before your session and we'll pick a new time at no charge. With less notice, the session counts as used, with no credit.",
+    "If weather stops a hands-on lesson, we reschedule at no charge.",
+]
+
 
 def book(o):
     return "contact.html?subject=Inquiry%%20about%%20Training%%20%%26%%20Tele-Guiding&offer=%s&source=training-%s" % (o, o)
@@ -51,10 +61,8 @@ PAGE = [
     ("li", "One 30-minute call"),
     ("a", "Book a game plan"),
     ("h2", "Booking and payment"),
-    ("p", "Everything is paid up front when you book."),
-    ("p", "Payment details sent after you book."),
-    ("p", "No refunds for unused prepaid time. Unused time becomes a dollar credit, good for 30 days from that lesson, on any of my services."),
-    ("p", "Credit is the unused hours times the hourly rate you paid: $150 per hour for hourly lessons and the half day, $137.50 per hour for the full day."),
+    *[("p", line) for line in TERMS[:2]],
+    *[("p", line) for line in TERMS[2:]],
     ("h2", "Service area"),
     ("p", "Hands-on lessons cover Central Florida, from Cape Canaveral to Ormond Beach. I'm also available to travel further at the client's expense."),
     ("h2", "Questions"),
@@ -169,6 +177,9 @@ check("training.html headings, lines and buttons, word for word and in order", b
       (len(blocks), len(PAGE), differs is not None and (blocks[differs], PAGE[differs])))
 links = [n.attrs.get("href") for a in find(page, "main") for n in find(a, "a")]
 check("training.html five Book links", links == LINKS, links)
+card = [[(n.tag, n.text()) for n in c.items if isinstance(n, Node)]
+        for s in find(page, "section") if [h.text() for h in find(s, "h2")] == ["Booking and payment"] for c in find(s, "div", "mp-card")]
+check("training.html Booking and payment card holds exactly the six lines, each its own paragraph", card == [[("p", t) for t in TERMS]], card)
 sections = [(s.attrs.get("id"), [n.text() for n in find(s, "h3", "modal-title")], [n.text() for n in find(s, "p", "help-modal-pitch")])
             for s in find(page, "div", "help-modal-section")]
 check("training.html Help dialog: three sections with the title and the panel text",
@@ -225,8 +236,26 @@ check("services.html JSON-LD Training service",
       [training.get("description"), training.get("url"), training.get("areaServed")]
       == ["Hands-on lessons at your boat, tele-guiding video calls and written repair game plans.", URL, AREA], training)
 
+repair = [p.text() for p in find(services, "p", "mp-card-text") if "structural and cosmetic marine repairs" in p.text()]
+check("services.html Repair card names the service area",
+      repair == ["We offer top-tier structural and cosmetic marine repairs. Our mobile service proudly covers %s, bringing expertise directly to your vessel. "
+                 "We're also available to travel further at the client's expense, ensuring your project gets the attention it deserves, wherever you are. "
+                 "We utilize only the finest materials and techniques to restore your vessel to its prime condition." % AREA], repair)
+repairs = [li.text() for s in find(services, "div", "help-modal-section") for li in find(s, "li") if li.text().startswith("Professional Repair Services")]
+check("services.html both Help Repair lines name the service area",
+      repairs == ["Professional Repair Services — Fiberglass, gelcoat, paint, and structural repairs. Mobile service covers Central Florida (Cape Canaveral to Ormond Beach)."] * 2, repairs)
+areas_ld = [(s.get("serviceType"), s.get("areaServed")) for s in json_ld("services.html").get("mainEntity", []) if "areaServed" in s]
+check("services.html JSON-LD Repair service area", ("Marine Repair", AREA) in areas_ld, areas_ld)
+
 # ---- index.html, contact.html, llms.txt, sitemap.xml ----
 home = parse("index.html")
+line = "Mobile repair service across Central Florida — Cape Canaveral to Ormond Beach."
+check("index.html service area line", line in home.text(), line)
+panel = "Mobile marine repair across Central Florida — from Cape Canaveral to Ormond Beach. Travel beyond that area is available at the client’s expense."
+check("contact.html service area panel", panel in parse("contact.html").text(), panel)
+old = [(p.relative_to(SITE).as_posix(), hit) for p in sorted(SITE.rglob("*")) if p.suffix in (".html", ".lbi", ".js", ".txt", ".xml", ".json")
+       for hit in re.findall(r"[Tt]he\s+Cape\b(?!\s+Canaveral)|\bCape\s+to\b|Everything is paid up front", p.read_text(encoding="utf-8", errors="replace"))]
+check("no file says \"the Cape\" or \"Cape to\" for the place, or the replaced payment line", SITE.is_dir() and not old, old)
 paragraph = [p for p in find(home, "p", "mp-card-text") if "hands-on training sessions" in p.text()]
 check("index.html sentence unchanged, with the words linked to the Training page",
       len(paragraph) == 1 and paragraph[0].text() == "Benefit from marine repair consultations, hands-on training sessions, and custom project support tailored to your needs."

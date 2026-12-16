@@ -29,8 +29,8 @@ BATCH_TEXT = {"awlgrip": ["Picking a reducer:", "Roll/brush 2:1 base", "Last rev
               "epifanespoly": ["by volume or by weight", "Enter the total amount needed", "volume or weight", "Last reviewed", "shows the scale weights"],
               "trello-setup": ["each task's hours and price", "Changed the estimate later?", "Your own notes stay"],
               "training": ["Training & Tele-Guiding"],
-              "services": ["at your boat or over a video call", "See Training Options", "Central Florida and beyond", "I offer hands-on lessons"],
-              "index": ["hands-on training sessions"], "contact": ["Training option"]}
+              "services": ["at your boat or over a video call", "See Training Options", "Central Florida and beyond", "I offer hands-on lessons", "Cape Canaveral to Ormond Beach"],
+              "index": ["hands-on training sessions", "Cape Canaveral to Ormond Beach"], "contact": ["Training option", "Cape Canaveral to Ormond Beach"]}
 # parts of a page measured whole, and the address a page is opened with
 ROOTS = {"training": [".mp-hero", "main", "#helpModal"], "contact": ["#trainingField"]}
 QUERY = {"contact": "?offer=game-plan"}
