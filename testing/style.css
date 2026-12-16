@@ -6150,3 +6150,23 @@ h2.trello-setup-title{
 .trello-pdf-choice-buttons { display: flex; flex-direction: column; gap: 0.6rem; }
 .trello-pdf-choice-btn { width: 100%; padding: 0.6rem 0.9rem; font-size: 0.95rem; text-align: center; }
 .trello-pdf-choice-btn.btn-modal-secondary { font-size: 0.95rem; }
+
+/* ============================================================
+   TRAINING PAGE (training.html) AND THE LINKS TO IT
+   .training-lines: the price lines of a booking card (a .mp-checklist on a light card).
+   .training-actions: the booking buttons at the bottom of a card.
+   .training-faq: the questions card; its first question starts at the top edge.
+   .mp-inline-link: a text link inside a card or the Help dialog.
+   ============================================================ */
+.training-lines{margin:0 0 1.25rem;}
+.training-faq > h3:first-child{margin-top:0;}
+.training-lines li{color:var(--chrome-ink-600);font-size:.88rem;}
+.training-actions{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;margin-top:auto;}
+.training-actions .mp-btn:hover,.training-actions .mp-btn:active,.training-actions .mp-btn:visited{margin-top:0;}
+.mp-inline-link,.mp-inline-link:visited{
+  color:var(--chrome-sea-600);margin-top:0;font-size:1em;font-weight:600;font-style:normal;
+  text-decoration:underline;text-underline-offset:2px;
+}
+.mp-inline-link:hover,.mp-inline-link:active{
+  color:var(--chrome-ink-950);margin-top:0;font-size:1em;font-weight:600;font-style:normal;text-decoration:underline;
+}

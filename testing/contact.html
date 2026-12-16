@@ -242,6 +242,18 @@
             <input type="hidden" id="sourceField" name="source" value="" />
           </fieldset>
           <p id="serviceError" class="mp-field-card--wide form-error" role="alert" hidden></p>
+          <div class="mp-field-card--wide" id="trainingField" hidden>
+            <label class="mp-input-label" for="trainingOffer">Training option <span class="req-mark" data-for="trainingOffer" aria-hidden="true">*</span></label>
+            <select id="trainingOffer" name="trainingOffer" class="mp-select" disabled>
+              <option value="">Choose an option</option>
+              <option value="Hands-on lesson, hourly (2-hour minimum)">Hands-on lesson, hourly (2-hour minimum)</option>
+              <option value="Hands-on lesson, half day (4 hours)">Hands-on lesson, half day (4 hours)</option>
+              <option value="Hands-on lesson, full day (8 hours)">Hands-on lesson, full day (8 hours)</option>
+              <option value="Tele-guiding video call">Tele-guiding video call</option>
+              <option value="Repair game plan">Repair game plan</option>
+              <option value="Not sure yet">Not sure yet</option>
+            </select>
+          </div>
           <div>
             <label class="mp-input-label" for="name">First and Last Name <span aria-hidden="true">*</span></label>
             <input type="text" id="name" name="name" class="mp-select" required />
@@ -262,11 +274,11 @@
             <label class="mp-input-label" for="boatDetails">Year, Make, and Model of the Boat <span class="req-mark" data-for="boatDetails" aria-hidden="true">*</span></label>
             <input type="text" id="boatDetails" name="boatDetails" class="mp-select" required />
           </div>
-          <div data-repair-only>
+          <div data-repair-only data-training>
             <label class="mp-input-label" for="hin">HIN Number <span class="req-mark" data-for="hin" aria-hidden="true">*</span></label>
             <input type="text" id="hin" name="hin" class="mp-select" required />
           </div>
-          <div data-repair-only>
+          <div data-repair-only data-training>
             <label class="mp-input-label" for="location">Boat Location Address <span class="req-mark" data-for="location" aria-hidden="true">*</span></label>
             <textarea id="location" name="location" class="mp-select" rows="2" required></textarea>
           </div>
@@ -406,17 +418,31 @@
 <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
   <!-- Custom JS -->
 <!-- Service picker: the checkboxes have no name; the hidden #servicesField carries the checked labels (page order, joined with "; ").
-     ?subject= values (one or more) pre-check boxes; "Broken Link Report" (from the estimator) hides the picker and keeps the prefill.
-     Fields only a repair needs (HIN, location, Friday times) are hidden and disabled unless Professional Repair Services is checked,
-     and phone and boat details are required only then. Disabled or blank optional fields are not submitted. -->
+     ?subject= values (one or more) pre-check boxes; ?offer= selects a training option and checks Training & Tele-Guiding.
+     "Broken Link Report" hides the picker and keeps the prefill.
+     Professional Repair Services shows and requires HIN, location and the Friday times, and requires phone and boat details.
+     Training & Tele-Guiding shows and requires the training option and requires a phone number. Without a repair it also shows
+     HIN and location (location is required for a hands-on option) and keeps the Friday times hidden.
+     Hidden, disabled or blank optional fields are not submitted. -->
 <script>
 (function() {
   var TEXT = {
     chooseOne: 'Please choose at least one service.',
     optional: '(optional)',
-    estimatorPrompt: 'Optional: your industry, how you quote jobs today, team size or quote volume, and the first workflow you would like to improve.'
+    estimatorPrompt: 'Optional: your industry, how you quote jobs today, team size or quote volume, and the first workflow you would like to improve.',
+    trainingPrompt: 'What you want to learn, the repair or paint job, and three dates that work for you.'
   };
   var REPAIR = 'Professional Repair Services', ESTIMATOR = 'Custom Estimator', BROKEN = 'Broken Link Report';
+  var TRAINING = 'Training & Tele-Guiding';
+  // ?offer= value -> training option; the first three are the hands-on ones
+  var OFFERS = {
+    'hands-on-hourly': 'Hands-on lesson, hourly (2-hour minimum)',
+    'hands-on-half-day': 'Hands-on lesson, half day (4 hours)',
+    'hands-on-full-day': 'Hands-on lesson, full day (8 hours)',
+    'video-call': 'Tele-guiding video call',
+    'game-plan': 'Repair game plan'
+  };
+  var HANDS_ON = [OFFERS['hands-on-hourly'], OFFERS['hands-on-half-day'], OFFERS['hands-on-full-day']];
   var SUBJECTS = {
     'Inquiry about Repair Services': 'Professional Repair Services',
     'Inquiry about Training & Tele-Guiding': 'Training & Tele-Guiding',
@@ -436,6 +462,8 @@
   var repairOnly = Array.prototype.slice.call(form.querySelectorAll('[data-repair-only]'));
   var businessField = document.getElementById('businessField');
   var businessName = document.getElementById('businessName');
+  var trainingField = document.getElementById('trainingField');
+  var trainingOffer = document.getElementById('trainingOffer');
   var placeholder = message.getAttribute('placeholder');
   var repairRequired = ['phone', 'boatDetails', 'hin', 'location', 'availabilityDate', 'availabilityTimeFrom', 'availabilityTimeTo'];
 
@@ -460,6 +488,11 @@
       var label = SUBJECTS[s];
       boxes.forEach(function(b) { if (label && b.value === label) b.checked = true; });
     });
+    var offer = params.get('offer');
+    if (offer && Object.prototype.hasOwnProperty.call(OFFERS, offer)) {
+      trainingOffer.value = OFFERS[offer];
+      boxes.forEach(function(b) { if (b.value === TRAINING) b.checked = true; });
+    }
   }
 
   function checkedLabels() { return boxes.filter(function(b) { return b.checked; }).map(function(b) { return b.value; }); }
@@ -477,10 +510,22 @@
     boxes[0].setCustomValidity(!brokenLink && !labels.length ? TEXT.chooseOne : '');
     servicesField.value = brokenLink ? BROKEN : labels.join('; ');
 
+    var training = labels.indexOf(TRAINING) !== -1 && !brokenLink;
+    trainingField.hidden = !training;
+    trainingOffer.disabled = !training;
+    trainingOffer.required = training;
+
     var showRepair = repair || brokenLink;
-    repairOnly.forEach(function(el) { el.hidden = !showRepair; setDisabled(el, !showRepair); });
+    repairOnly.forEach(function(el) {
+      var show = showRepair || (training && el.hasAttribute('data-training'));
+      el.hidden = !show; setDisabled(el, !show);
+    });
     ['phone', 'boatDetails'].forEach(function(id) { document.getElementById(id).disabled = false; });
     repairRequired.forEach(function(id) { document.getElementById(id).required = repair && !brokenLink; });
+    if (training && !repair) {
+      document.getElementById('phone').required = true;
+      document.getElementById('location').required = HANDS_ON.indexOf(trainingOffer.value) !== -1;
+    }
     Array.prototype.forEach.call(form.querySelectorAll('.req-mark'), function(mark) {
       var needed = document.getElementById(mark.getAttribute('data-for')).required;
       mark.textContent = needed ? '*' : TEXT.optional;
@@ -491,11 +536,13 @@
     businessName.disabled = businessField.hidden;
 
     if (repair && placeholder) message.setAttribute('placeholder', placeholder);
+    else if (training) message.setAttribute('placeholder', TEXT.trainingPrompt);
     else if (estimator && !brokenLink) message.setAttribute('placeholder', TEXT.estimatorPrompt);
     else message.removeAttribute('placeholder');
   }
 
   group.addEventListener('change', apply);
+  trainingOffer.addEventListener('change', apply);
 
   // The "choose a service" requirement also shows as a visible message under the group (the browser tooltip stays as the fallback)
   var serviceError = document.getElementById('serviceError');
@@ -509,7 +556,7 @@
       if (el.name && el.name !== 'name' && el.name !== 'email' && el.name !== 'message' && el.name !== 'services' && !el.disabled && !String(el.value).trim()) el.disabled = true;
     });
   });
-  window.addEventListener('pageshow', function(e) { if (e.persisted) apply(); });
+  window.addEventListener('pageshow', function() { apply(); });
   apply();
 })();
 </script>

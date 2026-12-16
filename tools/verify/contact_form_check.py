@@ -9,6 +9,7 @@ Exit code 0 only if every case passes.
 import http.server, json, re, sys, threading, time
 from urllib.parse import quote
 
+from common import SITE
 from save_in_place_check import Browser, Site
 
 FORMSPREE = "https://formspree.io/f/xdkeobbl"
@@ -49,7 +50,7 @@ def main():
     def checked(): return ev("Array.from(document.querySelectorAll('#serviceGroup input[type=checkbox]')).filter(b => b.checked).map(b => b.value)")
     def click(label): ev("Array.from(document.querySelectorAll('#serviceGroup input[type=checkbox]')).find(b => b.value === %s).click(); 1" % json.dumps(label))
     def fill(**kw):
-        for k, v in kw.items(): ev("(() => { const e = document.getElementById(%s); e.value = %s; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()" % (json.dumps(k), json.dumps(v)))
+        for k, v in kw.items(): ev("(() => { const e = document.getElementById(%s); if (!e) return 0; e.value = %s; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()" % (json.dumps(k), json.dumps(v)))
     def basics(): fill(name="Pat Boater", email="pat@example.test", message="Hello there")
     def submit():
         return ev("(() => { window.__payload = null; const f = document.getElementById('contactForm'); const ok = f.checkValidity(); if (ok) f.requestSubmit(); return { valid: ok, payload: window.__payload }; })()")
@@ -79,14 +80,14 @@ def main():
         goto("?subject=" + quote("inquiry about repair services")); u2 = checked() == []
         check("C2 unknown and wrong-case subjects pre-check nothing", u1 and u2)
 
-        print("=== C3: a non-repair service ===")
-        goto("?subject=" + quote("Inquiry about Training & Tele-Guiding")); basics()
+        print("=== C3: a service with no extra rules ===")
+        goto("?subject=" + quote("Inquiry about Kit Subscriptions")); basics()
         r = submit()
         gone = ev("[...document.querySelectorAll('[data-repair-only]')].every(e => e.hidden) && [...document.querySelectorAll('[data-repair-only] input, [data-repair-only] select, [data-repair-only] textarea')].every(e => e.disabled)")
         check("C3 HIN, location and the availability block are hidden and disabled", gone)
         check("C3 phone and boat details are optional (and say so)", not required("phone") and not required("boatDetails") and ev("[...document.querySelectorAll('.req-mark[data-for=phone], .req-mark[data-for=boatDetails]')].every(m => m.textContent === '(optional)')"))
         check("C3 valid with only name, email, one service and a message; payload has exactly name, email, message, services",
-              r["valid"] and keys(r) == ["email", "message", "name", "services"] and val(r, "services") == ["Training & Tele-Guiding"], [r["valid"], keys(r)])
+              r["valid"] and keys(r) == ["email", "message", "name", "services"] and val(r, "services") == ["Kit Subscriptions"], [r["valid"], keys(r)])
         check("C3 the message placeholder is empty without Professional Repair Services", ev("document.getElementById('message').getAttribute('placeholder')") is None)
 
         print("=== C4: Professional Repair Services ===")
@@ -151,6 +152,84 @@ def main():
         goto("?subject=" + quote("Calculator Request")); basics(); fill(phone="3215550100"); r = submit()
         check("C8 a non-repair service with an optional phone filled in sends phone, and still no hin/location/availability",
               r["valid"] and val(r, "phone") == ["3215550100"] and not any(k in keys(r) for k in ("hin", "location", "availability", "boatDetails")), keys(r))
+
+        print("=== C10: the five Book links of the Training page ===")
+        page = (SITE / "training.html").read_text(encoding="utf-8") if (SITE / "training.html").exists() else ""
+        hrefs = [h.replace("&amp;", "&") for h in re.findall(r'href="(contact\.html\?[^"]*offer=[^"]*)"', page)]
+        check("C10 the Training page has five Book links", len(hrefs) == 5, hrefs)
+        def state():
+            return ev("""({ offer: (document.getElementById('trainingOffer') || {}).value, field: !!document.getElementById('trainingField') && !document.getElementById('trainingField').hidden,
+              source: document.getElementById('sourceField').value, required: [...document.querySelectorAll('#contactForm [id]')].filter(e => e.required && !e.disabled).map(e => e.id),
+              friday: [...document.querySelectorAll('fieldset[data-repair-only]')].every(e => e.hidden), hin: document.getElementById('hin').closest('[data-repair-only]').hidden,
+              location: document.getElementById('location').closest('[data-repair-only]').hidden, placeholder: document.getElementById('message').getAttribute('placeholder') })""")
+        TRAIN = "Training & Tele-Guiding"
+        PROMPT = "What you want to learn, the repair or paint job, and three dates that work for you."
+        WANT = {"hands-on-hourly": "Hands-on lesson, hourly (2-hour minimum)", "hands-on-half-day": "Hands-on lesson, half day (4 hours)",
+                "hands-on-full-day": "Hands-on lesson, full day (8 hours)", "video-call": "Tele-guiding video call", "game-plan": "Repair game plan"}
+        for href in hrefs:
+            o = re.search(r"offer=([a-z-]+)", href).group(1)
+            goto(href[len("contact.html"):])
+            st = state(); hands = o.startswith("hands-on")
+            need = {"name", "email", "phone", "trainingOffer", "message"} | ({"location"} if hands else set())
+            check("C10 %s: Training checked, option chosen, source set, phone%s required, HIN and address shown, Friday times hidden" % (o, " and address" if hands else ""),
+                  checked() == [TRAIN] and st["offer"] == WANT.get(o) and st["field"] and st["source"] == "training-" + o and set(st["required"]) - {""} == need
+                  and st["friday"] and not st["hin"] and not st["location"] and st["placeholder"] == PROMPT, [checked(), st])
+            basics(); fill(phone="3215550100")
+            if hands: fill(location="1 Marina Way")
+            r = submit()
+            extra = ["location"] if hands else []
+            check("C10 %s: sends name, email, message, services, source, trainingOffer, phone%s and nothing blank" % (o, ", location" if hands else ""),
+                  r["valid"] and keys(r) == sorted(["name", "email", "message", "services", "source", "trainingOffer", "phone"] + extra)
+                  and val(r, "trainingOffer") == [WANT.get(o)] and val(r, "services") == [TRAIN], [r["valid"], keys(r)])
+
+        print("=== C11: Training checked by hand ===")
+        goto(); click(TRAIN); basics(); fill(phone="3215550100")
+        r = submit(); st = state()
+        check("C11 no option chosen: the form does not submit", not r["valid"] and st["field"] and "trainingOffer" in st["required"] and st["offer"] == "", [r["valid"], st])
+        fill(trainingOffer="Not sure yet"); r = submit(); st = state()
+        check("C11 'Not sure yet': the address is optional and the form submits", r["valid"] and "location" not in st["required"]
+              and keys(r) == ["email", "message", "name", "phone", "services", "trainingOffer"], [r["valid"], st["required"], keys(r)])
+        fill(trainingOffer=WANT["hands-on-half-day"]); a = state(); fill(trainingOffer=WANT["video-call"]); b = state()
+        check("C11 the address becomes required for a hands-on option and optional again for another", "location" in a["required"] and "location" not in b["required"], [a["required"], b["required"]])
+        fill(phone=""); r = submit()
+        check("C11 a blank phone number blocks the form", not r["valid"], r)
+        marks = ev("Object.fromEntries([...document.querySelectorAll('.req-mark')].map(m => [m.dataset.for, m.textContent]))")
+        check("C11 the marks follow the rules: phone and option *, boat, HIN and address optional",
+              [marks.get(k) for k in ("phone", "trainingOffer", "boatDetails", "hin", "location")] == ["*", "*", "(optional)", "(optional)", "(optional)"], marks)
+        click(TRAIN); st = state()
+        check("C11 unchecking Training hides and disables the field, and restores the plain rules", not st["field"] and ev("!!document.getElementById('trainingOffer') && document.getElementById('trainingOffer').disabled")
+              and set(st["required"]) - {""} == {"name", "email", "message"} and st["hin"] and st["location"] and st["placeholder"] is None, st)
+
+        print("=== C12: Training with a repair ===")
+        goto("?subject=" + quote("Inquiry about Repair Services") + "&offer=video-call"); fill_all()
+        st = state(); r = submit()
+        check("C12 the repair rules apply in full and the option is still required", set(st["required"]) - {""} == {"name", "email", "message", "trainingOffer"} | set(ids)
+              and not st["friday"] and st["field"] and "Damage location" in (st["placeholder"] or ""), st)
+        check("C12 fully filled it sends the repair fields and the option", r["valid"] and keys(r) == sorted(["name", "email", "message", "services", "trainingOffer", "phone", "boatDetails", "hin", "location", "availability"]), keys(r))
+        fill(trainingOffer=""); r = submit()
+        check("C12 without an option the form does not submit", not r["valid"], r)
+
+        print("=== C13: placeholder order, unknown offer, broken link, history ===")
+        goto(); click(TRAIN); click("Custom Estimator")
+        check("C13 Training with Custom Estimator shows the training prompt", state()["placeholder"] == PROMPT, state()["placeholder"])
+        bad = []
+        for q in ("?offer=nope", "?offer=toString", "?offer=__proto__", "?offer=Video-Call", "?offer="):
+            goto(q)
+            st = state()
+            if checked() or st["field"] or st.get("offer") not in ("", None): bad.append((q, checked(), st.get("offer")))
+        check("C13 an unknown offer value is ignored", not bad and hrefs, bad)
+        goto("?subject=" + quote("Broken Link Report") + "&offer=video-call"); st = state()
+        check("C13 the broken-link report ignores an offer: no Training box, no option field, nothing required beyond name, email and message",
+              checked() == [] and not st["field"] and set(st["required"]) - {""} == {"name", "email", "message"}, [checked(), st])
+        goto("?offer=game-plan"); fill(trainingOffer=WANT["hands-on-full-day"])
+        br.ws.call("Page.navigate", {"url": base + "/about.html"}); br.ws.wait_event("Page.loadEventFired"); time.sleep(0.9)
+        ev("history.back(); 1"); time.sleep(3.0)
+        st = state(); on = TRAIN in checked()
+        check("C13 after Back the field, the required rules and the checkbox agree", on and st["field"] and "trainingOffer" in st["required"]
+              and ("location" in st["required"]) == (st.get("offer") or "").startswith("Hands-on"), [on, st])
+        ev("history.forward(); 1"); time.sleep(2.0); ev("history.back(); 1"); time.sleep(3.0)
+        st = state()
+        check("C13 after Forward and Back again they still agree", st["field"] == (TRAIN in checked()) and ("location" in st["required"]) == (st.get("offer") or "").startswith("Hands-on"), [checked(), st])
 
         print("=== C9: mobile ===")
         for w in (375, 768, 1440):

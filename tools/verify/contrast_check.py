@@ -27,7 +27,15 @@ WIDTHS = (1280, 375)
 # Text outside the result panels, found by a phrase it contains.
 BATCH_TEXT = {"awlgrip": ["Picking a reducer:", "Roll/brush 2:1 base", "Last reviewed", "Temperature (", "It sets the reducer suggestion"], "clothcalc": [],
               "epifanespoly": ["by volume or by weight", "Enter the total amount needed", "volume or weight", "Last reviewed", "shows the scale weights"],
-              "trello-setup": ["each task's hours and price", "Changed the estimate later?", "Your own notes stay"]}
+              "trello-setup": ["each task's hours and price", "Changed the estimate later?", "Your own notes stay"],
+              "training": ["Training & Tele-Guiding"],
+              "services": ["at your boat or over a video call", "See Training Options", "Central Florida and beyond", "I offer hands-on lessons"],
+              "index": ["hands-on training sessions"], "contact": ["Training option"]}
+# parts of a page measured whole, and the address a page is opened with
+ROOTS = {"training": [".mp-hero", "main", "#helpModal"], "contact": ["#trainingField"]}
+QUERY = {"contact": "?offer=game-plan"}
+# every page whose lowest ratio is reported and can fail the run
+REPORTED = CALCS + tuple(k for k in BATCH_TEXT if k not in CALCS)
 
 MEASURE = r"""((rootSel, phrases, outside) => {
   const rgba = s => { const a = (s.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number); if (a.length < 4) a.push(1); return a; };
@@ -124,11 +132,11 @@ def main():
             try:
                 br.ws.call("Network.enable"); br.ws.call("Network.setBlockedURLs", {"urls": ["*google-analytics*", "*googletagmanager*", "*doubleclick*", "*googlesyndication*", "*connect.facebook*"]})
                 cfg = {"user": sip.USER if state == "Pro" else None, "profile": sip.PRO if state == "Pro" else None, "rows": [], "data": {}, "dup": None}
-                pages = PAGES if noticed else CALCS + tuple(k for k in BATCH_TEXT if k not in CALCS)
+                pages = PAGES if noticed else REPORTED
                 for width in WIDTHS:
                     first = True
                     for page in pages:
-                        url = "%s/%s.html" % (base, page)
+                        url = "%s/%s.html%s" % (base, page, QUERY.get(page, ""))
                         br.ws.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": width < 768})
                         if first and width == WIDTHS[0]:
                             br.open(url, sip.FAKE % json.dumps(cfg))
@@ -150,6 +158,8 @@ def main():
                             # measured: the How to Use card, the byline, the Help dialog and the Pro quick reference
                             br.ev("(() => { const h = document.getElementById('helpModal'); if (h) { h.style.display = 'flex'; h.querySelectorAll('.help-modal-section').forEach(s => s.style.display = 'block'); } return 1; })()")
                             keep(seen, page, width, state, br.ev(MEASURE + "(null, %s, false)" % json.dumps(BATCH_TEXT[page])))
+                            for root in ROOTS.get(page, []):
+                                keep(seen, page, width, state, br.ev(MEASURE + "(%s, [], false)" % json.dumps(root)))
                             br.ev("(() => { const h = document.getElementById('helpModal'); if (h) h.style.display = 'none'; return 1; })()")
                         if noticed:
                             keep(other, page, width, state, br.ev(MEASURE + "(null, [], true)"))
@@ -177,14 +187,14 @@ def main():
         print("Noticed (outside the result panels, report only):")
         for (el, r), pages in sorted(low.items(), key=lambda x: x[0][1]):
             print("  %.2f  %s  [%s]" % (r, el, ", ".join(sorted(pages))))
-    for page in CALCS:
+    for page in REPORTED:
         for width in WIDTHS:
             mine = [m for m in rows if m["page"] == page and m["width"] == width]
             fails = [m for m in bad if m["page"] == page and m["width"] == width]
             print("%s  %s at %d px: %d text elements, lowest %.2f:1%s" % ("FAIL" if fails or not mine else "PASS", page, width, len(mine),
                   min((m["ratio"] for m in mine), default=0), "".join("\n        %.2f (needs %s) %s %r" % (m["ratio"], m["need"], m["el"], m["text"]) for m in fails)))
-    total = len(CALCS) * len(WIDTHS)
-    ok = sum(1 for page in CALCS for width in WIDTHS if any(m["page"] == page and m["width"] == width for m in rows) and not any(m["page"] == page and m["width"] == width for m in bad))
+    total = len(REPORTED) * len(WIDTHS)
+    ok = sum(1 for page in REPORTED for width in WIDTHS if any(m["page"] == page and m["width"] == width for m in rows) and not any(m["page"] == page and m["width"] == width for m in bad))
     print("%d of %d checks passed" % (ok, total))
     sys.exit(0 if ok == total else 1)
 
