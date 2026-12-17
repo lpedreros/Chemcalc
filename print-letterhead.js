@@ -3,10 +3,7 @@
 // Pure render only — no math, no calculator-specific DOM reads. Each
 // calculator's own calc()-equivalent function builds a config object
 // from values it already computed and calls render(config) once, at
-// the end of its run. Replaces MEKP/ClothCalc/Awlgrip's old separate
-// -print-summary.js files and their own hardcoded input-listener
-// lists — the letterhead now rides on the same function that already
-// owns correctness, so it can't drift out of sync with a new input.
+// the end of its run.
 (function () {
   'use strict';
 
@@ -17,18 +14,9 @@
     return e;
   }
 
-  // compareColsOverride lets the "compare" grid's column count match
-  // the number of items actually being shown, instead of a single
-  // fixed value. Verified against real content before this file was
-  // written: MEKP always has 2 compare items, ClothCalc always has 3,
-  // and Awlgrip/Alexseal switch between 2 and 3 depending on whether
-  // their accelerator row is shown -- a single hardcoded column count
-  // (the original per-page CSS blocks used 2 for MEKP/Awlgrip and 3
-  // for ClothCalc, not "byte-identical" as assumed) would have wrongly
-  // flattened ClothCalc's letterhead to 2 columns and left Awlgrip/
-  // Alexseal's 3-item accelerator case squeezed into 2. Capped to
-  // {2,3} since those are the only counts any real page produces
-  // today; anything else falls back to 2.
+  // compareColsOverride sets the "compare" grid's column count to
+  // the number of items actually being shown. Capped to {2,3};
+  // anything else falls back to 2.
   function dl(items, modifierClass, compareColsOverride) {
     var list = el('dl', 'print-lh-' + modifierClass);
     var visibleCount = 0;

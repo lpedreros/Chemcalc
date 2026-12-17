@@ -1,33 +1,11 @@
-/* Design-system fonts (Inter + IBM Plex Mono) for the sitewide dark
-   header/footer chrome and floating-action cluster. Loaded via <link> in
-   Library/head-common.lbi, not @import here, to avoid double-fetching the
-   same Google Fonts stylesheet. */
-
 /* ============================================================
    PRINT STYLES
    Three parts, in this order: (1) the sitewide print base, (2) the
    shared calculator print hides, (3) the universal print letterhead.
-
-   Keep this section at the very TOP of style.css. The "ESTIMATE PRINT
-   STYLES" block further down sets sitewide (unscoped) print rules for
-   body/h1-h4/p,li/a with !important, which already beats this section's
-   plain (non-!important) body/h1,h2/p,li rules. Where both blocks use
-   !important on the same selector (body, a), the later block wins, so
-   moving this section below it would flip that tie.
-
-   DO NOT wrap this section in an outer @media print: its one bare rule
-   (.d-print-block below) is deliberately OUTSIDE any @media print block,
-   because it hides print-only elements on SCREEN. Inside @media print it
-   would show the QR-code/letterhead sections on every page, all the time.
-
-   These rules load on every page that links style.css, not only the
-   calculator pages. Everything except the bare rule is scoped inside
-   @media print. Every .d-print-block usage pairs with Bootstrap's
-   .d-none, which alone hides it on screen.
    ============================================================ */
 
 /* ------------------------------------------------------------
-   -- sitewide print base -- (Section 1)
+   -- sitewide print base --
    ------------------------------------------------------------ */
 .d-print-block {
   display: none;
@@ -49,11 +27,10 @@
 }
 
 /* ------------------------------------------------------------
-   -- shared calculator print hides -- (Section 2)
+   -- shared calculator print hides --
    Per-element display:none selectors covering site chrome
    (header/footer/nav/donate button), the printable results
-   card, and the QR code. Like everything in style.css, these rules
-   apply on every page that loads it, not only the calculator pages.
+   card, and the QR code.
    ------------------------------------------------------------ */
 @media print {
   /* Hide common non-printable elements */
@@ -81,17 +58,17 @@
   .printable-section {
     display: block !important;
     width: 100% !important;
-    border: none !important; /* CRITICAL: Remove any border */
-    box-shadow: none !important; /* CRITICAL: Remove any shadow */
+    border: none !important; /* Remove any border */
+    box-shadow: none !important; /* Remove any shadow */
     margin: 0 !important;
-    padding: 0 !important; /* Remove padding to prevent visual artifacts around content */
+    padding: 0 !important; /* Remove padding */
     background-color: #ffffff !important; /* Ensure background is white */
     page-break-inside: avoid !important;
   }
 
   /* Ensure the inner card-body (if used) also has no border/padding */
   .printable-section .card-body {
-    padding: 10px !important; /* Add some padding back for content within card-body */
+    padding: 10px !important; /* Padding for content within card-body */
     margin: 0 !important;
     border: none !important;
     box-shadow: none !important;
@@ -189,14 +166,9 @@
 }
 
 /* ============================================================
-   -- Universal print letterhead -- (Section 3). Scoped under
-   #printLetterhead, an id that exists on all 5 calculator pages
-   (mekpcalc.html, clothcalc.html, awlgrip.html, epifanespoly.html,
-   alexseal.html), one per page. On-screen visibility uses the d-none /
-   d-print-block utility pattern (the section is d-none on screen and
-   shown only inside @media print). Rendered by print-letterhead.js's
-   ChemCalcPrintLetterhead.render(), called from each page's own
-   calc()-equivalent function.
+   -- Universal print letterhead --
+   Scoped under #printLetterhead. The section is hidden on screen (d-none)
+   and shown only inside @media print (d-print-block).
    ============================================================ */
 @media print {
   #printLetterhead {
@@ -320,9 +292,8 @@
     gap: 10px !important;
     margin: 0 0 14px !important;
   }
-  /* Column count is set per render() call by print-letterhead.js's dl()
-     (data-cols="2"|"3") from the number of visible compare items; the pages
-     differ, so it cannot be fixed in CSS. */
+  /* Column count is set per render by the data-cols attribute (2 or 3), from
+     the number of visible compare items. */
   #printLetterhead .print-lh-compare[data-cols="2"] { grid-template-columns: repeat(2, 1fr) !important; }
   #printLetterhead .print-lh-compare[data-cols="3"] { grid-template-columns: repeat(3, 1fr) !important; }
   #printLetterhead .print-lh-compare > div {
@@ -397,18 +368,13 @@
    at 1280px with 20px side padding (32px from 1024px) and pulled up into
    the hero's bottom padding.
 
-   <body class="mp-canvas"> opts a page in. The sitewide body rule
-   (background #1c1c1e, margin 1em) and .container rule further down are
-   what printing still uses, so they are overridden only under
-   .mp-canvas, and only on screen, leaving print unchanged. The header and
-   footer drop the -1em side margins that cancel the body margin.
+   <body class="mp-canvas"> opts a page in; the overrides apply only under
+   .mp-canvas and only on screen. The header and footer drop the -1em side
+   margins that cancel the body margin.
 
-   .mp-canvas > main is the content wrapper. It outranks the .container
-   rule (class plus tag against one class) and, being first in the file,
-   still lets main.mp-calc-app's own bottom padding win a tie on source
-   order. After a .mp-hero--overlap the wrapper is pulled up over the hero
-   by 3rem (5rem from 1024px); after a plain .mp-hero it gets 2.5rem of
-   room.
+   .mp-canvas > main is the content wrapper. After a .mp-hero--overlap the
+   wrapper is pulled up over the hero by 3rem (5rem from 1024px); after a
+   plain .mp-hero it gets 2.5rem of room.
    ============================================================ */
 @media screen{
   body.mp-canvas{background-color:var(--chrome-paper);margin:0;}
@@ -427,21 +393,14 @@
 
 /* ============================================================
    SHARED SITE COMPONENTS -- CALCULATOR PAGES (shell and form layout)
-   This block is placed before the per-calculator sections so any
-   calculator-specific rule that still needs to adjust one of these wins by
-   source order.
 
-   .mp-calc-app: the <main> of every calculator page. It is main.mp-calc-app
-   (tag plus class), not a bare class, because the sitewide
-   .container{padding:1em} has the same single-class specificity and would
-   otherwise win on source order. The page background is not set here:
-   calculator pages sit on the light canvas (PAGE CANVAS AND CONTENT
-   WRAPPER, above), and the results panel carries its own dark background
-   (.mp-results-panel), so it does not depend on the page behind it.
+   .mp-calc-app: the <main> of every calculator page (main.mp-calc-app).
+   The calculator pages sit on the light canvas and the results panel
+   carries its own dark background (.mp-results-panel).
 
    .mp-fields / .mp-field-card--wide: the grid of field cards. Two columns
    from 576px, with --wide spanning both; --single keeps a page's cards
-   stacked in one column (Epifanes has three cards with no natural pair).
+   stacked in one column.
 
    .mp-input-row / .mp-input-group (--compact) / .mp-input-label: a row of
    two or three fields that wraps on narrow cards, and the small label
@@ -490,9 +449,9 @@ main.mp-calc-app{
 
    .mp-slider: the reducer or percentage slider (MEKP, Awlgrip, Alexseal)
    with its label row, live percentage readout (.mp-slider-value), and
-   min/max scale. --slider-fill is a percentage the calculator's script
-   sets from the slider's own value, min, and max on every input; the fixed
-   50% fallback covers first paint before JS runs.
+   min/max scale. --slider-fill is a percentage set from the slider's own
+   value, min, and max on every input; the fixed 50% fallback is used until
+   the script runs.
 
    .mp-note: a light callout box for product- or method-specific guidance
    (Awlgrip, Epifanes, Alexseal). MEKP's "locked" message is the same box
@@ -503,12 +462,10 @@ main.mp-calc-app{
    color follows the data-band attribute the script sets.
 
    .mp-result-label: the small uppercase label above a results-panel hero
-   number. The hero numbers themselves differ in size between calculators
-   on purpose and stay page-specific.
+   number.
 
-   .mp-email-capture: spacing only. email-results.js injects its own
-   inline-styled box into this container, so it is left unstyled here on
-   purpose rather than fighting those inline styles.
+   .mp-email-capture: spacing only; the box inside it carries its own
+   inline styles.
    ============================================================ */
 .mp-slider-label-row{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;}
 .mp-slider-label-row label{font-size:.85rem;font-weight:600;color:var(--chrome-ink-900);}
@@ -568,55 +525,27 @@ main.mp-calc-app{
 
 /* ============================================================
    CLOTHCALC PAGE-SPECIFIC STYLES
-   Page-specific rules live in this file as commented sections, not in
-   separate files. Most of what clothcalc.html needs is the shared .mp-*
-   components (SHARED SITE COMPONENTS above and SHARED CALCULATOR
-   COMPONENTS further down); what is left here is ClothCalc-specific:
-   the material-layer cards, the results panel's volume-unit row and
-   hero number, the conditional MEKP catalyst sub-block, and the Share
-   card. The Measurement System toggle and its flavor-copy line are the
-   shared .mp-unit-toggle--compact and .mp-field-card .mp-unit-quip.
-
-   This is a visual layer only: clothcalc.js's math, ids, and event
-   wiring do not depend on it.
+   The ClothCalc-specific parts: the material-layer cards, the results
+   panel's volume-unit row and hero number, the conditional MEKP catalyst
+   sub-block, and the Share card. Everything else uses the shared .mp-*
+   components.
    ============================================================ */
-
-/* The page shell is main.mp-calc-app (SHARED SITE COMPONENTS -- CALCULATOR
-   PAGES). */
 
 /* Tips & Safety list items. */
 .cloth-safety-tip{margin:0;padding:.85rem 0;font-size:.88rem;line-height:1.5;color:var(--chrome-ink-700);}
 
 /* ---------- Field cards ----------
-   Hybrid layout (unlike mekpcalc.html's 2-col + wide split): most of this
-   page's cards carry multi-item input rows that want the full column
-   width, so a straight 2-col split would leave an awkward empty cell next
-   to whichever card has no same-width partner. Only Measurement System
-   (just a 2-button toggle, too narrow for a full-width row on its own)
-   pairs up, with Resin & Temperature as its partner; Dimensions, Layers,
-   and Cost stay full-width via .mp-field-card--wide. (.mp-field-card
-   itself, and its icon/head/title/hint children, are shared -- see
-   style.css.) */
-/* The grid is .mp-fields and the wide cards are .mp-field-card--wide. */
+   Measurement System pairs with Resin & Temperature; Dimensions, Layers,
+   and Cost stay full-width via .mp-field-card--wide. */
 
 /* Row of 2-3 fields (inputs and/or selects) that wraps on narrow
-   cards — used for Project Dimensions (length/width/units), Resin &
+   cards, used for Project Dimensions (length/width/units), Resin &
    Temperature (resin type/epoxy ratio/temperature), and Cost
-   Estimation (cost/unit). (.mp-select/.mp-input themselves are
-   shared -- see style.css.) */
-/* The row, group, compact group, and label are .mp-input-row,
-   .mp-input-group, .mp-input-group--compact, and .mp-input-label. */
+   Estimation (cost/unit). */
 
 /* Project Dimensions row -- Length/Width/Units fit on one row even on the
-   narrowest common phone widths (~360-375px), instead of Units wrapping below
-   Length+Width. Scoped to #dimensionsCard only so the shared .mp-input-row
-   wrap-when-tight behavior (and the other cards' own .mp-input-group--compact
-   sizing) is unchanged. At this width the Length/Width placeholders ("e.g.,
-   48"/"e.g., 24") truncate to "e.g.,"; typed values (1-3 digits) always
-   display fully. Units is a native <select> whose rendered width is set by
-   its own content (widest option "Centimeters" plus the native dropdown
-   arrow), not by min-width or flex-shrink, so more room for the placeholders
-   would have to come from truncating "Centimeters" itself. */
+   narrowest common phone widths (~360-375px). Scoped to #dimensionsCard
+   only. */
 @media (max-width: 575.98px) {
   #dimensionsCard .mp-input-row{flex-wrap:nowrap;}
   #dimensionsCard .mp-input-row > .mp-input-group:not(.mp-input-group--compact){
@@ -628,20 +557,13 @@ main.mp-calc-app{
 }
 
 /* Resin & Temperature row -- Resin Type / (Epoxy Mix Ratio) / Ambient
-   Temperature always stack as their own full-width rows. #resinTempCard
-   shares a row with #measurementSystemCard at the 576px breakpoint (see
-   .mp-fields' 2-col split), so the card is roughly half width and a
-   side-by-side row would squeeze Ambient Temperature's input until its value
-   is cut off. Scoped to #resinTempCard only so Project Dimensions and Cost
-   Estimation keep the shared .mp-input-row wrap-when-tight behavior. */
+   Temperature always stack as their own full-width rows. Scoped to
+   #resinTempCard only. */
 #resinTempCard .mp-input-row > .mp-input-group{flex:1 1 100%;}
 
 @media (min-width:576px){
-  /* Ambient Temperature's group has 3 stacked children (label, input, toggle)
-     in the markup -- turn it into its own 2-row flex: label alone on row 1,
-     input + toggle inline together on row 2, instead of the toggle stacking
-     under the input. This is the group's own internal layout, independent of
-     its width relative to its siblings. */
+  /* Ambient Temperature's group is its own 2-row flex: label alone on row 1,
+     input + toggle inline together on row 2. */
   #resinTempCard .mp-input-group:has(.mp-unit-toggle){
     display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;
   }
@@ -656,9 +578,7 @@ main.mp-calc-app{
 
 /* ---------- Ambient-temperature advisory: lives in the Resin &
    Temperature field card (light background), color follows band.
-   Resin-dependent (polyester/vinylester vs. epoxy) -- see clothcalc.js's
-   computeClothAdvisory(). The box is .mp-advisory (SHARED SITE
-   COMPONENTS -- CALCULATOR PARTS). ---------- */
+   Resin-dependent (polyester/vinylester vs. epoxy). ---------- */
 
 /* ---------- Material Layers ---------- */
 .cloth-layer{
@@ -684,18 +604,13 @@ main.mp-calc-app{
 
 /* Volume-unit selector at the top of the results panel -- display
    only (which unit to show results in), not an input to the
-   calculation itself. Hidden from print (it carries .d-print-none; an
-   interactive control has no place on a printed page). */
+   calculation itself. Hidden from print (it carries .d-print-none). */
 .cloth-result-unit-row{margin-bottom:1.1rem;}
 .cloth-result-unit-row .mp-select{
   background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:#fff;
 }
 .cloth-result-unit-row .mp-select:hover{border-color:rgba(255,255,255,.3);}
-/* The white text above is only for the CLOSED select reading white-on-dark
-   against the results panel -- it otherwise inherits into the native
-   <option> list, which renders on the browser's own light popup background
-   (Chrome/Windows), making every option unreadable except the hovered one.
-   Scope the option list back to normal light-background/dark-text. */
+/* Option list: light background with dark text. */
 .cloth-result-unit-row .mp-select option{
   color:var(--chrome-ink-900);
   background:#fff;
@@ -707,19 +622,18 @@ main.mp-calc-app{
 }
 .cloth-result-sub{font-size:.85rem;color:rgba(255,255,255,.75);margin:.5rem 0 0;line-height:1.4;}
 
-/* Conditional MEKP catalyst sub-block (Polyester/Vinylester only) —
-   same "divider + uppercase label" treatment already used for the
-   affiliate block below it. */
+/* Conditional MEKP catalyst sub-block (Polyester/Vinylester only) with a
+   divider and uppercase label, like the affiliate block below it. */
 .cloth-mekp-block{margin-top:1.25rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.1);}
 .cloth-mekp-block h3{
   font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
   color:rgba(255,255,255,.55);margin:0 0 .75rem;
 }
 
-/* ClothCalc's container is .mp-email-capture plus this extra .25rem of room. */
+/* The .mp-email-capture container plus an extra .25rem of room. */
 .cloth-email-capture{margin-top:1.25rem;}
 
-/* ---------- Share this Calculator (small card, own QR — separate
+/* ---------- Share this Calculator (small card, own QR -- separate
    from the print QR code) ---------- */
 /* The card box is .mp-card .mp-card--flat; this adds only the spacing and
    centering. */
@@ -727,46 +641,24 @@ main.mp-calc-app{
 .cloth-share-card h2{font-size:1rem;font-weight:700;color:var(--chrome-ink-900);margin:0 0 1rem;}
 .cloth-share-card #qrcode{display:flex;justify-content:center;}
 
-/* ---------- Feedback modal ----------
-   .modal-overlay/.modal-box/.modal-title (style.css) are already light.
-   .help-modal-pitch's base rule (style.css) is dark-styled (color:#aaa);
-   #helpModal gets a scoped light override there, which this page's
-   #helpModal reuses. This page has no #feedbackModal, unlike the other
-   calculator pages, so there is nothing to add here. */
-
 /* ============================================================
    MEKPCALC PAGE-SPECIFIC STYLES
-   Most of what mekpcalc.html needs is the shared .mp-* components; what is
-   left here is MEKP-specific: the Duratec toggle and its locked message,
+   The MEKP-specific parts: the Duratec toggle and its locked message,
    the status pill, the resin-volume input row, and the hero cc-value/drops
-   styling (deliberately NOT unified with ClothCalc's -- real value
-   differences, not duplication). Colors, fonts, shadows and timing
-   reference the sitewide --chrome-* tokens in the ":root" block.
+   styling. Colors, fonts, shadows and timing use the sitewide --chrome-*
+   tokens in the ":root" block.
    ============================================================ */
 
-/* The page shell is main.mp-calc-app (SHARED SITE COMPONENTS -- CALCULATOR
-   PAGES), including the mobile and tablet bottom clearance from the
-   floating cluster. */
+/* ---------- Field cards (page-specific layout only) ---------- */
 
-/* ---------- Field cards (page-specific layout only -- .mp-field-card
-   itself, and its icon/head/title/hint children, are shared; see
-   style.css) ---------- */
-/* The grid is .mp-fields and the wide cards are .mp-field-card--wide. */
-
-/* ---------- Inputs (page-specific row layout only -- .mp-select/
-   .mp-input themselves are shared; see style.css) ---------- */
+/* ---------- Inputs (page-specific row layout only) ---------- */
 .mekp-input-row{display:flex;gap:.5rem;flex-wrap:wrap;}
 .mekp-input-row .mp-input{flex:1 1 90px;min-width:0;}
-/* #volumeUnit (Resin/Gelcoat Volume row) -- otherwise inherits width:100%
-   from the shared .mp-select,.mp-input rule (style.css) as its flex-basis,
-   forcing the row to wrap. */
+/* #volumeUnit (Resin/Gelcoat Volume row) sizes to its content with a 9rem
+   minimum. */
 .mekp-input-row .mp-select{flex:1 0 auto;width:auto;min-width:9rem;}
 
-/* ---------- Resin/Gelcoat Volume input wrapper (page-specific sizing
-   only -- the unit toggles themselves are shared: .mp-unit-toggle /
-   .mp-unit-btn, plus .mp-unit-toggle--compact for Measurement System;
-   see the "SHARED CALCULATOR COMPONENTS" block further down this
-   file). ---------- */
+/* ---------- Resin/Gelcoat Volume input wrapper (page-specific sizing only) ---------- */
 .mekp-input-with-unit{flex:0 1 140px;min-width:0;}
 
 /* ---------- Duratec toggle (custom, pure-CSS checkbox) ---------- */
@@ -800,17 +692,13 @@ main.mp-calc-app{
 .mekp-duratec-hint{display:block;font-size:.78rem;color:var(--chrome-ink-600);margin-top:.2rem;}
 
 /* Locked-state message -- shown only while the Duratec checkbox is
-   checked (see mekpcalc-ui.js). */
-/* The box is .mp-note (SHARED SITE COMPONENTS -- CALCULATOR PARTS); this adds
-   the hidden-until-shown row layout and its own spacing. */
+   checked. */
+/* The box is .mp-note; this adds the hidden-until-shown row layout and its
+   own spacing. */
 .mekp-duratec-locked-msg{
   display:none;align-items:flex-start;gap:.5rem;margin:0 0 1rem;
 }
 .mekp-duratec-locked-msg svg{flex:none;width:1rem;height:1rem;margin-top:.1rem;color:var(--chrome-signal-500);}
-
-/* The slider, its label row, readout, and scale are .mp-slider,
-   .mp-slider-label-row, .mp-slider-value, and .mp-slider-scale (SHARED SITE
-   COMPONENTS -- CALCULATOR PARTS). */
 
 
 
@@ -824,12 +712,9 @@ main.mp-calc-app{
 .mekp-result-status.is-off{background:rgba(242,166,60,.18);color:var(--chrome-signal-400);}
 .mekp-result-status.is-locked{background:rgba(255,255,255,.14);color:#fff;}
 
-/* Catalyst numbers themselves, color-coded with the exact same
-   on/off-recommendation comparison that drives the status pill above
-   (see mekpcalc-ui.js's updateResultsPanel() -- one comparison, not
-   duplicated). Duratec-locked state adds neither class, so these stay
-   their normal (signal-400 / white) color then -- its own neutral
-   treatment, not on/off coloring. */
+/* Catalyst numbers themselves, color-coded with the same on/off-recommendation
+   comparison as the status pill above. The Duratec-locked state adds neither
+   class and keeps the normal (signal-400 / white) color. */
 #mekpHeroValue.is-on,
 #mekpHeroDrops.is-on,
 #mekpCompareUsed.is-on{color:var(--chrome-on-500);}
@@ -847,59 +732,30 @@ main.mp-calc-app{
 .mekp-result-sub{font-family:var(--chrome-font-mono);font-size:.95rem;color:rgba(255,255,255,.75);margin:.35rem 0 0;}
 
 /* ---------- Ambient-temperature advisory: lives in the Ambient Temperature
-   field card (light background), color follows band. The box is
-   .mp-advisory (SHARED SITE COMPONENTS -- CALCULATOR PARTS). ---------- */
-
-/* The email-results.js container is .mp-email-capture. */
+   field card (light background), color follows band. ---------- */
 
 /* ---------- Feedback modal ----------
-   .modal-overlay/.modal-box/.modal-title (style.css) are already light and
-   need no override here. .help-modal-pitch's base rule (style.css) is
-   dark-styled (color:#aaa); #helpModal gets a scoped light override there,
-   and #feedbackModal gets the same treatment here. It applies on every page
-   that has a #feedbackModal (mekpcalc, awlgrip, epifanespoly, alexseal),
-   not just this one. */
+   Light color for the pitch text in #feedbackModal. */
 #feedbackModal .help-modal-pitch{color:var(--chrome-ink-600);}
 
 /* ============================================================
    AWLGRIPCALC PAGE-SPECIFIC STYLES
-   Awlgrip Coatings Calculator rules on top of the shared .mp-* component
-   vocabulary used by the CLOTHCALC and MEKPCALC sections above.
+   Awlgrip Coatings Calculator rules on top of the shared .mp-* components.
    ============================================================ */
-
-/* The page shell is main.mp-calc-app (SHARED SITE COMPONENTS -- CALCULATOR
-   PAGES), including the mobile and tablet bottom clearance from the
-   floating cluster. */
 
 /* ---------- Field cards ---------- */
 /* All 3 cards (Measurement System, Product Line, the merged Coating Area and
    Application Method card) are marked --wide and stack full-width, one per
-   row: Measurement System has no compact card to pair with, so stacking
-   avoids an empty half-row next to it. */
-/* The grid is .mp-fields and the wide cards are .mp-field-card--wide. */
+   row. */
 
 /* ---------- Merged Coating Area / Application Method card -- two
    visually separated sub-sections (not interleaved) inside one card. */
-/* The grid and subtitle are .mp-merged-grid and .mp-merged-subtitle. */
 
 /* ---------- Input rows (Coating Amount's Value/Units and
-   Length/Width/Dimension-Units groups) -- the shared row-of-fields
-   pattern, same as ClothCalc's. ---------- */
-/* The row, group, compact group, and label are .mp-input-row,
-   .mp-input-group, .mp-input-group--compact, and .mp-input-label. */
-
-/* The slider, its label row, readout, and scale are .mp-slider,
-   .mp-slider-label-row, .mp-slider-value, and .mp-slider-scale (SHARED SITE
-   COMPONENTS -- CALCULATOR PARTS). */
-
-/* The product notes are .mp-note (SHARED SITE COMPONENTS -- CALCULATOR PARTS). */
-
-/* The email-results.js container is .mp-email-capture. */
+   Length/Width/Dimension-Units groups) ---------- */
 
 /* ---------- Accelerator comparison card (Pro-Cure X-98 vs X-138) --
-   neutral (non-warning) card, matching the page's existing
-   .mp-field-card/.mp-note visual language via the same --chrome-*
-   tokens already used sitewide. ---------- */
+   neutral (non-warning) card. ---------- */
 .awlgrip-accel-info{
   margin-top:.75rem;padding:.75rem .85rem;border-radius:8px;
   border:1px solid var(--chrome-paper-line);background:var(--chrome-paper-muted);
@@ -919,102 +775,54 @@ main.mp-calc-app{
 #reducerChoiceNote:empty,#resultRangeNote:empty,#resultPrimerNote:empty{display:none;}
 .awlgrip-accel-footnote{font-size:.72rem;color:var(--chrome-ink-500);font-style:italic;}
 
-/* Right-side clearance from the fixed bottom-right floating-action cluster
-   (Donate/BoatMD chat/Help -- see --chrome-fab-right and
-   .fab-donate/.help-float-btn/#chemcalc-chatbot in style.css). Below 992px
-   this card is full-width, so its text sweeps through the cluster's fixed
-   band while scrolling; the padding keeps the text clear of it. 991.98px is
-   this project's tablet ceiling (see main.mp-calc-app's tablet tier in SHARED
-   SITE COMPONENTS -- CALCULATOR PAGES) and is where .mp-grid's own 7fr/5fr
-   breakpoint moves this card's column away from the right edge, so 992px and
-   up needs no clearance. The base value is 6rem; the 768-991.98px sub-range
-   overrides it below. */
+/* Right-side clearance of 6rem from the fixed bottom-right floating-action
+   cluster (Donate, chat, Help) below 992px, where this card is full-width. */
 @media (max-width:991.98px){
   .awlgrip-accel-info{padding-right:6rem;}
 }
 
-/* 768-991.98px sub-range: 7.5rem, more clearance than the base rule above
-   (6rem). Placed after the base rule so it wins by cascade order for this
-   narrower, more specific range. */
+/* 768-991.98px sub-range: 7.5rem of clearance (the base rule above is 6rem). */
 @media (min-width:768px) and (max-width:991.98px){
   .awlgrip-accel-info{padding-right:7.5rem;}
 }
 
 /* ============================================================
    EPIFANES PAGE-SPECIFIC STYLES
-   Epifanes Polyurethane Calculator, built on the shared .mp-* component
-   vocabulary (see the CLOTHCALC/MEKPCALC/AWLGRIPCALC sections above). The
-   shared components cover everything this page needs, so this section
-   holds only pointers to them and one rule of its own.
+   Epifanes Polyurethane Calculator, built on the shared .mp-* components;
+   this section holds one rule of its own.
    ============================================================ */
 
-/* The page shell is main.mp-calc-app (SHARED SITE COMPONENTS -- CALCULATOR
-   PAGES), including the mobile and tablet bottom clearance from the
-   floating cluster. */
-
 /* ---------- Field cards ----------
-   3 cards (Product Line, Application Method, Total Volume and Units),
-   no natural 2-up pairing -- same reasoning as the Awlgrip page's own
-   3-card case above: stack all full-width rather than leave an empty
-   half-row next to one of them. */
-/* The grid is .mp-fields .mp-fields--single (stacked, one column). */
+   3 cards (Product Line, Application Method, Total Volume and Units)
+   stacked full-width. */
 
-/* Total Volume field card's own label is the shared field-label pattern
-   (.mp-input-label). */
-
-/* The product and method notes are .mp-note (SHARED SITE COMPONENTS --
-   CALCULATOR PARTS). */
-
-/* The email-results.js container is .mp-email-capture. */
-
-/* The coverage and whole-kit notes are .mp-note inside the results panel; the
-   callout's amber text is 3.8:1 on its cream, so here they take the darker ink. */
+/* The coverage and whole-kit notes are .mp-note inside the results panel and
+   take the darker ink. */
 #epifanesCoverageNote,#epifanesKitNote{color:var(--chrome-ink-700);}
 
 /* ============================================================
    ALEXSEAL PAGE-SPECIFIC STYLES
    Alexseal Yacht Coatings Calculator (Premium Topcoat 501, Finish Primer
-   442, Protective Primer 161). Reuses the shared .mp-* component
-   vocabulary throughout; the only rule of its own in this section is the
-   #acceleratorEnabledLabel color below.
+   442, Protective Primer 161). The one rule of its own in this section is
+   the #acceleratorEnabledLabel color below.
    ============================================================ */
-
-/* The page shell is main.mp-calc-app (SHARED SITE COMPONENTS -- CALCULATOR
-   PAGES), including the mobile and tablet bottom clearance from the
-   floating cluster. */
 
 /* ---------- Field cards ---------- */
 /* All 3 cards (Measurement System, Product, the merged Coating Area and
-   Application Method card) stack full-width, one per row -- same
-   reasoning as the Awlgrip page's own 3-card case. */
-/* The grid is .mp-fields and the wide cards are .mp-field-card--wide. */
+   Application Method card) stack full-width, one per row. */
 
 /* ---------- Merged Coating Area / Application Method card -- two
    visually separated sub-sections (not interleaved) inside one card. */
-/* The grid and subtitle are .mp-merged-grid and .mp-merged-subtitle. */
 
 /* ---------- Input rows (Coating Amount's Value/Units and
-   Length/Width/Dimension-Units groups) -- the shared row-of-fields
-   pattern. ---------- */
-/* The row, group, compact group, and label are .mp-input-row,
-   .mp-input-group, .mp-input-group--compact, and .mp-input-label. */
+   Length/Width/Dimension-Units groups) ---------- */
 
 #acceleratorEnabledLabel{color:var(--chrome-ink-900);}
-
-/* The slider, its label row, readout, and scale are .mp-slider,
-   .mp-slider-label-row, .mp-slider-value, and .mp-slider-scale (SHARED SITE
-   COMPONENTS -- CALCULATOR PARTS). */
-
-/* The metal-substrate note is .mp-note (SHARED SITE COMPONENTS --
-   CALCULATOR PARTS). */
-
-/* The email-results.js container is .mp-email-capture. */
 
 /* ============================================================
    END OF THE CALCULATOR PAGE-SPECIFIC STYLES (CLOTHCALC, MEKPCALC,
    AWLGRIPCALC, EPIFANES, ALEXSEAL). The sitewide base styles (body,
-   header and nav, cards, estimator, modals) start below; later sections
-   carry their own banners.
+   header and nav, cards, estimator, modals) start below.
    ============================================================ */
 
 /* Base Styles */
@@ -1073,7 +881,7 @@ h1 {
 .nav a:hover {
     text-decoration: underline;
 }
-/* ── Global auth indicator (injected by global-auth.js) ── */
+/* ── Global auth indicator ── */
 .nav-auth-indicator {
   margin-left: 1.2em;
   font-size: 0.82rem;
@@ -1140,11 +948,7 @@ h1 {
     content: ">";
 }
 .content {
-    /* Padding lives on .content > ul (see "KITS PAGE-SPECIFIC STYLES" below),
-       not on .content itself: padding on a collapsed box stays visible even
-       at max-height:0 (overflow:hidden clips a box's CHILDREN, not its own
-       padding), which would leave a sliver instead of nothing. kits.html is
-       the only page that uses .content. */
+    /* Padding lives on .content > ul, not on .content itself. */
     padding: 0;
     overflow: hidden;
     transition: max-height 0.2s ease-out;
@@ -1243,7 +1047,7 @@ h1 {
 
 /* Ratio Highlight (ClothCalc) */
 
-/* Batch Calculator Styles (ClothCalc) */
+/* Layer title (ClothCalc) */
 .layer-title {
     font-weight: 600;
     margin: 0;
@@ -1270,36 +1074,18 @@ h1 {
 }
 
 /* ============================================================
-   Print Styles -- see the "PRINT STYLES" section at the top of this file.
-   The generic print block (.d-print-block, body margin reset, h1/h2/p/li
-   sizing) lives there, alongside the calculator-page print-hide
-   convention.
-   ============================================================ */
-
-/* ============================================================
    ESTIMATE TOOL ADDITIONS
-   estimate.html uses the shared page design like every other page:
-   <body class="mp-canvas"> (light canvas), a .mp-hero band, and white
-   .mp-card boxes. The static parts of the page take the shared classes in
-   their markup (.mp-card, .mp-panel for the summary, .mp-btn for the
-   buttons); this section styles what the page's scripts generate (repair
-   task cards, material rows, Buy links) and the page-only layout. It
-   also supplies the base .est-label / .est-input / .est-table look that the
-   account, login and feedback modals reuse inside .modal-box on other
-   pages. The printed estimate does not follow any of this: the print rules
-   (ESTIMATE PRINT STYLES, further down) pin their own values.
+   Styles for what the estimate page's scripts generate (repair task
+   cards, material rows, Buy links) and the page-only layout. Also the base
+   .est-label / .est-input / .est-table look that the account, login and
+   feedback modals reuse inside .modal-box.
    ============================================================ */
 
-/* -- Page layout --
-   The wrapper width, centering and side padding are the shared
-   .mp-canvas > main rule (PAGE CANVAS AND CONTENT WRAPPER). */
+/* -- Page layout -- */
 .est-container { font-family: var(--chrome-font-sans); color: var(--chrome-ink-900); }
 
 /* -- Tier banner (the .mp-hero-aside box in the hero; the buttons are .mp-btn --ghost) --
-   The plan label on top, the account buttons under it. auth.js writes the
-   label and shows or hides each button; it shows the box to everyone.
-   .btn-tier-upgrade on the Upgrade button has no rules of its own: it is the
-   hook auth.js uses to show the button to free users and hide it for Pro. */
+   The plan label on top, the account buttons under it. */
 .tier-banner { display: flex; flex-direction: column; gap: 0.75rem; }
 .tier-label { color: var(--chrome-signal-400); font-weight: 600; font-size: 0.8125rem; line-height: 1.5; }
 .tier-label.pro { color: var(--chrome-sea-400); }
@@ -1340,9 +1126,8 @@ h1 {
 }
 .toolbar-group { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
 
-/* Format toggle: the shared segmented pill (.mp-unit-toggle / .mp-unit-btn,
-   SHARED CALCULATOR COMPONENTS). Its active state is the .active class the
-   page's script toggles, not aria-pressed. */
+/* Format toggle: the shared segmented pill (.mp-unit-toggle / .mp-unit-btn).
+   Its active state is the .active class. */
 .view-toggle-wrap .btn-view-toggle { font-family: var(--chrome-font-sans); font-size: 0.88rem; }
 @media (max-width: 575.98px) {
   .view-toggle-wrap { max-width: 100%; }
@@ -1391,8 +1176,8 @@ h1 {
 .pro-feature.pro-locked:hover { opacity: 0.55; }
 
 /* -- Cards --
-   The white box is .mp-card (also on the script-built .repair-card, via the
-   shared card rule). .est-card keeps the spacing between cards. */
+   The white box is .mp-card (also on the script-built .repair-card).
+   .est-card keeps the spacing between cards. */
 .est-card { margin-bottom: 1.25rem; }
 .est-card-title {
   position: relative;
@@ -1430,10 +1215,10 @@ h1 {
 }
 
 /* -- Form inputs --
-   Light by default: the modals (login, account, feedback) reuse these inside
-   .modal-box, and the page is on the light canvas. The main-page fields take
-   the shared field look (.mp-select / .mp-input) through the .est-container
-   selectors in that rule; only the read-only tint is set here. */
+   Light by default, on the page and inside .modal-box in the login,
+   account and feedback modals. The main-page fields take the shared field
+   look (.mp-select / .mp-input) through the .est-container selectors; only
+   the read-only tint is set here. */
 .est-label { display: block; font-size: 0.88rem; color: var(--chrome-ink-800); margin-bottom: 0.3rem; font-weight: 500; }
 .est-container .est-label { font-size: 0.8125rem; font-weight: 600; }
 .req-star { color: #B23A2E; }
@@ -1451,7 +1236,7 @@ h1 {
   font-size: 0.95rem; resize: vertical;
 }
 .est-textarea:focus { outline: none; border-color: var(--chrome-ink-800); }
-/* The print-only copy of a scope textarea's text; see "Scope of work (pro)" in the print rules. Never shown on screen. */
+/* The print-only copy of a scope textarea's text; hidden on screen. */
 .print-mirror { display: none; }
 
 /* -- Markup control -- */
@@ -1485,37 +1270,31 @@ h1 {
 
 /* -- Tables --
    Also the account modal's Materials Library table (class="est-table
-   lib-table"), which is why the light colors are the base and not a
-   main-page override. */
+   lib-table"). */
 .est-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; color: var(--chrome-ink-800); }
 .est-table thead th {
   background: var(--chrome-paper-muted); color: var(--chrome-ink-600); padding: 0.55rem 0.6rem;
   text-align: left; font-weight: 600; white-space: normal; line-height: 1.25;
   border-bottom: 2px solid var(--chrome-paper-line); vertical-align: bottom;
 }
-/* The header sits over right-aligned figures (.col-total), so it is right-aligned too; the rule above
-   would otherwise win by specificity and leave "Line Total" left of its numbers. */
+/* The header is right-aligned over the right-aligned figures (.col-total). */
 .est-table thead th.col-total { text-align: right; }
 .est-table tbody tr { border-bottom: 1px solid var(--chrome-paper-line); transition: background 0.15s; }
 .est-table tbody tr:hover { background: rgba(255,255,255,0.03); }
 .est-container .est-table tbody tr:hover { background: var(--chrome-paper-muted); }
 .est-table tbody td { padding: 0.4rem 0.5rem; vertical-align: middle; }
 .est-table tfoot td { padding: 0.5rem 0.6rem; border-top: 2px solid var(--chrome-paper-line); }
-/* Fixed columns — minimum useful widths so Item column gets all remaining space.
-   These widths are only hints to the table layout: a column can shrink to its
-   input's min-width plus the cell padding, whatever is set here. Your Cost and
-   Qty therefore set that minimum on their inputs (below), and the two widths
-   here are that minimum plus the cell's .5rem padding on each side. Line Total
-   is right-aligned, header and figures alike (see the thead rule below). */
+/* Fixed column widths; the Item column takes all remaining space. The Your
+   Cost and Qty widths are their input min-width plus the cell's .5rem
+   padding on each side. Line Total is right-aligned, header and figures
+   alike. */
 .col-cost   { width: 102px; }
 .col-markup { width: 58px; }
 .col-retail { width: 68px; }
 .col-qty    { width: 76px; }
 .col-total  { width: 90px; text-align: right; }
 /* Actions header — stacked label, centered, fits the short Buy link and 3
-   narrow icon buttons. Its width is what the Actions cell needs; the short
-   "Buy" label keeps it narrow enough to leave room for the wider Your Cost
-   and Qty. */
+   narrow icon buttons. */
 .col-actions { width: 116px; text-align: center; white-space: normal; line-height: 1.2; }
 /* Actions cell — stack buy link on top, then icon buttons side by side */
 td.col-actions { display: table-cell; }
@@ -1534,10 +1313,9 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
 .est-table input:focus { outline: none; border-color: var(--chrome-ink-800); }
 /* Item name input fills its column fully */
 .est-table .item-name-input { width: 100%; min-width: 0; }
-/* Your Cost and Qty show their whole value next to the browser's spin buttons
-   (they take about 17px). 86px fits 12345.67 and 80px fits 1000.00 at this
-   font size, one digit more than 1234.56 / 999.99. Qty is shorter: 60px shows
-   four characters (12.5, 100, 2.25) with room to spare; 48px would clip those. */
+/* Your Cost and Qty inputs leave room for the browser's spin buttons (about
+   17px): 86px for Your Cost (fits 12345.67), 60px for Qty (shows four
+   characters). */
 .est-table input.cost-input { min-width: 86px; }
 .est-table input.qty-input  { min-width: 60px; }
 
@@ -1553,19 +1331,16 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
   #materialsTable tbody tr td {
     display: block; min-width: 0; box-sizing: border-box; padding: 0.2rem 0.25rem;
   }
-  /* Line 1: drag handle + Item. Item gets the rest of the line, so a long product name shows as much as the screen allows. */
+  /* Line 1: drag handle + Item. Item gets the rest of the line. */
   #materialsTable tbody tr td.col-drag { flex: 0 0 24px; padding-left: 0; order: 1; }
   #materialsTable tbody tr td:nth-child(2) { flex: 1 1 0; min-width: 0; order: 2; } /* Item — this <td> has no column class */
-  /* Forces a hard break after Item — an item with a 100% basis takes a line to itself, so without it flexbox
-     would pull Cost and the rest up onto line 1 as well */
+  /* Forces a hard break after Item: an item with a 100% basis takes a line to itself. */
   #materialsTable tbody tr::after { content: ""; flex-basis: 100%; order: 3; }
-  /* Line 2: Cost, Markup, Qty — labeled, since <thead> is hidden at this
-     width. Sized by how long each value gets: Markup is 3 digits at most (the
-     field stops at 500), so it is a narrow fixed column. Cost runs longest
-     (12345.67) and takes the biggest share of what is left, Qty (100.25) the
-     rest. Cost keeps the 86px minimum from .cost-input's sitewide rule so it
-     can't clip, and Qty never drops below 76px, enough for 1000.25. All three
-     minimums plus Markup fit a 320px phone (86 + 64 + 76 = 226 of 230px). */
+  /* Line 2: Cost, Markup, Qty — labeled (the <thead> is hidden at this
+     width). Markup is a narrow fixed column (3 digits at most; the field
+     stops at 500). Cost takes the biggest share of what is left, Qty the
+     rest. Cost keeps the 86px minimum from .cost-input's sitewide rule and
+     Qty has a 76px minimum. */
   #materialsTable tbody tr td.col-cost { flex: 3 1 0; min-width: 86px; order: 4; align-self: flex-start; }
   #materialsTable tbody tr td.col-markup { flex: 0 0 64px; order: 5; align-self: flex-start; }
   #materialsTable tbody tr td.col-qty { flex: 2 1 0; min-width: 76px; order: 6; align-self: flex-start; }
@@ -1585,11 +1360,9 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
   #materialsTable tbody tr td.col-cost::before { content: "Cost ($):"; }
   #materialsTable tbody tr td.col-markup::before { content: "Markup:"; }
   #materialsTable tbody tr td.col-qty::before { content: "Qty:"; }
-  /* Second hard break, after Qty: Markup and Qty have no fixed width, so without it flexbox would pull Retail, Total
-     and Actions up onto line 2 as well */
+  /* Second hard break, after Qty. */
   #materialsTable tbody tr::before { content: ""; flex-basis: 100%; order: 7; }
-  /* Line 3: Retail, Total, Actions at their natural width (width:auto overrides the 68px / 90px table-column hints on
-     .col-retail / .col-total, which would otherwise cap a $10,000+ price). Actions drops to a line of its own only when
+  /* Line 3: Retail, Total, Actions at their natural width (width:auto). Actions drops to a line of its own only when
      the numbers are too wide to share the line, and wraps inside its cell if it has to (plain inline-block, not flex). */
   #materialsTable tbody tr td.col-retail { flex: 0 0 auto; width: auto; order: 8; padding-right: 0.9rem; }
   #materialsTable tbody tr td.col-total { flex: 0 0 auto; width: auto; order: 9; text-align: left; }
@@ -1600,14 +1373,11 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
   #materialsTable tbody tr td.col-total .line-total-display::before {
     content: "Total: "; display: block; font-size: 0.72rem; font-weight: 400; color: var(--chrome-ink-500);
   }
-  /* Inputs are content-box sitewide, so width:100% plus their own padding and
-     border would spill out of the cell. border-box makes each input fill its
-     cell exactly. */
+  /* Inputs are border-box here and fill their cell exactly. */
   #materialsTable tbody tr td input { box-sizing: border-box; }
   /* The Subtotal row is in <tfoot>, which stays a table while the table above
-     goes block, so it sizes itself and can run past the card edge. Make it
-     one row of label + amount; the two empty cells only exist to line up the
-     desktop columns. */
+     goes block. It is one row of label + amount; the two empty cells line up
+     the desktop columns. */
   #materialsTable tfoot { display: block; width: 100%; }
   #materialsTable tfoot tr { display: flex; align-items: center; }
   #materialsTable tfoot td { display: block; box-sizing: border-box; width: auto; }
@@ -1721,10 +1491,9 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
 .summary-grand { font-size: 1.1rem; font-weight: 700; color: #ffffff; padding-top: 0.4rem; }
 .summary-grand span:last-child { color: var(--chrome-signal-400); font-size: 2rem; }
 @media (max-width: 600px) {
-  /* The estimate total is 2rem monospace beside its label. The row wraps, so
-     when the two do not fit on one line (a large total on a narrow phone) the
-     amount drops under its label, right-aligned, instead of widening the
-     page. */
+  /* The estimate total is 2rem monospace beside its label. The row wraps: when
+     the two do not fit on one line the amount drops under its label,
+     right-aligned. */
   .summary-grand { flex-wrap: wrap; }
   .summary-grand span:last-child { margin-left: auto; }
 }
@@ -1734,7 +1503,7 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
 /* -- Legal -- */
 .est-card.est-legal-card { border-left: 3px solid var(--chrome-paper-line); }
 .legal-text { font-size: 0.82rem; color: var(--chrome-ink-600); line-height: 1.6; margin-bottom: 1.25rem; }
-/* A business's own terms (Business Info): one clause per line, as typed. Not on the standard paragraph, whose source has line breaks. */
+/* A business's own terms (Business Info): one clause per line, as typed. */
 .legal-text--custom { white-space: pre-line; }
 .sig-block-row { display: flex; gap: 2rem; flex-wrap: wrap; margin-top: 1rem; }
 .sig-block { flex: 1; min-width: 160px; }
@@ -1752,15 +1521,10 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
    <aside class="est-rail"> holds the format toggle + Save/Load Draft, the
    summary and the action buttons as a sticky right column. Below 1024px
    and in print it has no box of its own (display: contents) and the page is
-   plain block flow, so the three blocks sit where they are in the document
-   (after the Scope card, before Terms) and Tab order is the order on screen:
-   no `order` overrides, which would move them on screen but not for the
-   keyboard. From 1024px the page is a 12-column grid: cards 7 columns (8
-   from 1280px), the rail 5 (4 from 1280px) and always sticky (never with a
-   scrollbar of its own: a rail taller than the window pins its bottom edge
-   instead, see --est-rail-fit below). All of it is
-   screen-only: a landscape sheet is 1056px wide, and print must not turn
-   into columns. */
+   plain block flow. From 1024px the page is a 12-column grid: cards 7
+   columns (8 from 1280px), the rail 5 (4 from 1280px) and always sticky (a
+   rail taller than the window pins its bottom edge instead, see
+   --est-rail-fit below). All of it is screen-only. */
 .est-rail { display: contents; }
 @media screen and (min-width: 1024px) {
   .est-container { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 1.5rem; align-items: start; }
@@ -1771,9 +1535,9 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
     background: var(--chrome-ink-950); color: #ffffff;
     border-radius: 12px; box-shadow: var(--chrome-shadow-lift);
   }
-  /* --est-rail-fit is set by estimate.js initRailMode() to (window height - rail height - 8px). While the rail fits it is
-     larger than 6rem, so the rail sticks 6rem from the top. Taller than the window it goes negative, which pins the rail's
-     bottom edge 8px above the window bottom (Total and buttons stay on screen; the format toggle may sit above the window). */
+  /* --est-rail-fit is set by the script to (window height - rail height - 8px). While the rail fits it is
+     larger than 6rem and the rail sticks 6rem from the top. Taller than the window it goes negative, which pins the rail's
+     bottom edge 8px above the window bottom. */
 
   /* Format toggle: equal-width row, then Save/Load Draft under it */
   .est-rail .est-toolbar {
@@ -1796,7 +1560,7 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
   .est-rail .btn-view-toggle:hover:not(.active) { color: #ffffff; }
   .est-rail .btn-view-toggle.active { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
 
-  /* Summary: the rail is the dark panel, so the card inside gives up its own */
+  /* Summary: the card inside the dark rail panel has no box of its own */
   .est-rail .est-summary-card { margin: 0; padding: 1.5rem; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 
   /* Actions: Save as PDF full width, the rest two across */
@@ -1818,8 +1582,8 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
 /* -- Estimate History preview (last card of the left column) --
    A history card: icon badge, title, View all, then divided rows of
    estimate number, client, total and status. The number is .history-est-link
-   and the status is the History page's own .history-status select. Its
-   signed-out, free and empty states reuse .history-empty. */
+   and the status is the .history-status select. Its signed-out, free and
+   empty states reuse .history-empty. */
 .est-history-head { display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.5rem; border-bottom: 1px solid var(--chrome-paper-line); }
 .est-history-title { margin: 0; font-family: var(--chrome-font-sans); font-size: 0.9375rem; font-weight: 600; line-height: 1.5; color: var(--chrome-ink-900); }
 .est-history-all,
@@ -1843,11 +1607,10 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
 .est-history .history-loading { padding: 2rem 1.5rem; }
 
 /* -- Modals --
-   Light-body/dark-accent pattern, matching the Donate modal and the Help
-   modal: paper-card panels throughout, ink-950/900 reserved for
-   accent/CTA/Pro-feature boxes only. This is the shared base every
+   Light-body/dark-accent pattern: paper-card panels throughout, ink-950/900
+   for accent/CTA/Pro-feature boxes only. This is the shared base every
    modal in the app renders through; #helpModal and .fab-donate-modal
-   carry their own scoped overrides that take precedence by specificity. */
+   carry their own scoped overrides. */
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(4, 20, 26, 0.6);
   z-index: 2000; display: flex; align-items: center; justify-content: center;
@@ -1861,30 +1624,19 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
   margin: auto;
   max-height: 90vh;
   overflow-y: auto;
-  /* Slim scrollbar, so long modal content shows that more is below. Values
-     match .chatbot-messages' scrollbar further down this file, the site's
-     only other custom bar, so the two look like one system. */
+  /* Slim scrollbar on modal content, with the same values as .chatbot-messages' scrollbar. */
   scrollbar-width: thin;                                         /* Firefox */
   scrollbar-color: var(--chrome-paper-line) var(--chrome-paper-card);  /* Firefox: thumb track */
   /* Scroll-edge fades, CSS only. The two "cover" gradients are painted in the
      card's own colour and scroll WITH the content (background-attachment:
-     local), so each one slides out of view once you reach that end; the two
-     colour bands stay fixed to the box (scroll), so a band is only visible
-     where a cover has moved away. Net effect: a band appears at the bottom
-     whenever more content remains, at the top once you have scrolled down,
-     and neither shows when the content fits.
+     local), and each one slides out of view once that end is reached; the two
+     colour bands stay fixed to the box (scroll). A band appears at the
+     bottom whenever more content remains, at the top once you have scrolled
+     down, and neither shows when the content fits.
 
-     Bands are 96px (about one inch at 96dpi) in signal orange, this design
-     system's attention colour (CTA buttons, active tabs, the Help modal's
-     step badges); ink would read as a drop shadow. rgba literals rather than
-     the token because a hex custom property cannot take an alpha channel
-     directly -- the value 242,166,60 IS --chrome-signal-400 (#F2A63C). Change
-     both band stops together if this ever needs retuning.
-
-     COVERS ARE 120px WITH THEIR FIRST 96px SOLID, deliberately taller than
-     the 96px bands. A cover whose solid region is shorter than its band leaks
-     colour at that edge permanently, even at scroll position zero. Keep cover
-     solid-length >= band height if either number is ever changed. */
+     Bands are 96px in signal orange (rgba 242,166,60, the --chrome-signal-400
+     colour). Covers are 120px with their first 96px solid, taller than the
+     bands. */
   background-image:
     linear-gradient(var(--chrome-paper-card) 80%, rgba(255, 255, 255, 0)),
     linear-gradient(rgba(255, 255, 255, 0), var(--chrome-paper-card) 20%),
@@ -1917,7 +1669,7 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
 .btn-modal-primary:hover { background: var(--chrome-signal-200); }
 .modal-footer-link { text-align: center; margin-top: 0.9rem; font-size: 0.88rem; color: var(--chrome-ink-600); }
 .modal-footer-link a { color: var(--chrome-sea-600) !important; font-size: 0.88rem !important; margin-top: 0 !important; font-weight: normal !important; }
-/* Result of a save in the account modal (setSaveStatus in global-account-modal.js sets one of these on the status line) */
+/* Result of a save in the account modal, shown on its status line */
 #bizSaveStatus, #profileSaveStatus { min-height: 1.4em; }
 .save-status--pending { color: var(--chrome-ink-600); }
 .save-status--ok { color: #1a7f37; font-weight: 600; }
@@ -1932,7 +1684,7 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
 .saved-item:hover { background: var(--chrome-paper-card); border-color: var(--chrome-ink-500); }
 .saved-item-meta { font-size: 0.78rem; color: var(--chrome-ink-500); }
 .saved-item-del { background: none; border: none; color: #e05252; font-size: 0.9rem; cursor: pointer; padding: 0.1rem 0.3rem; }
-/* Touch / narrow screens: the delete X is a real tap target (it sits next to a row that loads the estimate when tapped) */
+/* Touch / narrow screens: the delete X is a real tap target */
 @media (max-width: 768px), (pointer: coarse) {
   .saved-item-del { min-width: 44px; min-height: 44px; }
 }
@@ -1983,8 +1735,7 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
 .ts-card-desc { font-size: 0.75rem; color: var(--chrome-ink-500); line-height: 1.3; }
 
 /* My Templates card -- a distinct gold/yellow accent (not the site's orange
-   signal-*) so "mine" stays visually distinguishable from the brand accent,
-   tuned for a light card background. */
+   signal-*), tuned for a light card background. */
 .ts-card-mine { border-color: #D4AF37; background: #FDFBF0; }
 .ts-card-mine:hover { border-color: #B8941F; background: #FBF6DC; }
 .ts-card-actions {
@@ -2032,8 +1783,7 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
   .ts-card { width: calc(50% - 0.38rem); }
 }
 /* Pricing cards: light by default (Free tier); the featured/Pro card is the
-   dark ink-950 accent box -- dark ink is reserved for the CTA/Pro card only,
-   not the whole comparison. */
+   dark ink-950 accent box. */
 .plan-card {
   flex: 1; min-width: 200px; background: var(--chrome-paper-card);
   border-radius: 10px; padding: 1.25rem; border: 1px solid var(--chrome-paper-line); position: relative;
@@ -2067,7 +1817,7 @@ td.col-actions .btn-del-row { display: inline-block; padding: 0 3px; font-size: 
 .btn-plan-pro:hover { background: var(--chrome-signal-200); }
 
 /* -- Footer --
-   .est-footer is estimate.html's own page footer (the privacy, terms and
+   .est-footer is the estimate page's own footer (the privacy, terms and
    cookie links and the copyright line), on the light canvas. */
 .est-footer { text-align: center; margin-top: 2rem; padding: 1rem; color: var(--chrome-ink-600); font-size: 0.85rem; }
 .est-footer a { color: var(--chrome-sea-600); font-size: 0.85rem !important; margin-top: 0 !important; font-weight: normal !important; }
@@ -2088,7 +1838,7 @@ body.customer-view .col-markup { display: none !important; }
 body.customer-view .col-retail { display: none !important; }
 body.customer-view .markup-control { display: none !important; }
 
-/* -- Itemized screen view: restore the materials and scope-of-work cards and
+/* -- Itemized screen view: show the materials and scope-of-work cards and
    task rows (overrides customer-view) -- */
 body.customer-view.fmt-itemized #materialsCard { display: block !important; }
 body.customer-view.fmt-itemized .pro-feature-card { display: block !important; }
@@ -2112,7 +1862,6 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
 
   /* ============================================================
      SECTION 1 - SHARED BASE (applies to ALL print modes)
-     Do not add mode-specific rules here.
   ============================================================ */
 
   @page { margin: 0.5in; size: letter portrait; }
@@ -2125,8 +1874,8 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif !important;
     font-size: 9.5pt !important; line-height: 1.35 !important;
   }
-  /* The estimate prints in the Arial family only (Liberation Sans / Arimo where Arial is not installed). The label has
-     its own font stack outside the print rules, so it is named here too. */
+  /* The estimate prints in the Arial family only (Liberation Sans / Arimo where Arial is not installed).
+     The label is named here as well. */
   body.est-page, body.est-page .est-label {
     font-family: Arial, 'Liberation Sans', Arimo, sans-serif !important;
   }
@@ -2296,13 +2045,13 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
     padding: 2pt 0 !important;
     page-break-inside: avoid;
   }
-  /* Info cards: never insert a page break after them - let content flow */
+  /* Info cards: no page break after them; content flows */
   #estimateInfoCard, #clientInfoCard, #vesselInfoCard {
     break-after: avoid !important;
     page-break-after: avoid !important;
   }
-  /* Summary card: keep together, never break inside. The legal card is not here: a business's own terms can run
-     longer than a page, so its text flows (see "Legal & signature" below). */
+  /* Summary card: kept together, no break inside. The legal card is not
+     included; its text flows. */
   .est-summary-card {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
@@ -2399,7 +2148,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
     border-bottom: 0.5pt solid #ddd !important;
     vertical-align: middle !important;
   }
-  /* Remove border from hidden cells so they don't render black lines */
+  /* Remove border from hidden cells */
   .est-table td.d-print-none, .repair-task-table td.d-print-none,
   .est-table th.d-print-none, .repair-task-table th.d-print-none {
     border: none !important;
@@ -2444,16 +2193,13 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   .summary-grand span:last-child { color: #111 !important; font-size: 13pt !important; }
 
   /* -- Print values pinned against the screen design --
-     On screen the estimator uses the shared page design (Inter, ink text,
-     light table footers, a dark summary panel with mono figures). The
-     printed estimate is a separate fixed design, so the rules below pin it
-     against those screen styles, including the dark subtotal bars and the
-     pale summary and deposit labels. Changing how the printed estimate
-     looks is its own decision. */
+     The printed estimate is a separate fixed design: the rules below pin its
+     values against the screen styles, including the dark subtotal bars and
+     the pale summary and deposit labels. */
   .est-container { font-family: inherit !important; color: inherit !important; }
   .est-container .est-label { font-weight: 500 !important; }
   .est-container .est-input { font-family: inherit !important; border-radius: 6px !important; }
-  .req-star { display: none !important; }   /* required-field marks are for typing, not for the printed estimate */
+  .req-star { display: none !important; }   /* hides the required-field marks */
   .drag-handle-card, .drag-handle { display: none !important; }
   .subtotal-row td, .repair-subtotal-row td { background: #1c1c1e !important; }
   .est-summary-card { color: inherit !important; }
@@ -2464,12 +2210,9 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   .deposit-balance-line span:first-child { color: #89CFF0 !important; }
 
   /* -- Scope of work (pro) --
-     A <textarea> cannot print all of its text: Chromium sizes it from its rows
-     attribute (height: auto does not mean "fit the content") and computes
-     overflow: visible as auto, so a long note printed as a clipped, scrollable
-     box. Both scope textareas therefore print through a .print-mirror, a plain
-     element right after each one that estimate.js keeps in step with it
-     (syncPrintMirror). The textarea shows on screen only, the mirror in print only. */
+     Both scope textareas print through a .print-mirror, a plain element right
+     after each one that the script keeps in step with it. The textarea shows
+     on screen only, the mirror in print only. */
   .repair-scope-textarea,
   #scopeCard .est-textarea {
     display: none !important;
@@ -2503,7 +2246,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   }
 
   /* -- Legal & signature -- */
-  /* The legal card may break across pages (the generic .est-card keep-together above does not apply to it); the
+  /* The legal card may break across pages; the
      last lines of the text stay with the signature row, and the title stays with the first lines. */
   .est-legal-card {
     border-top: 1pt solid #ddd !important; border-left: none !important;
@@ -2537,7 +2280,6 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   /* ============================================================
      SECTION 2 - INTERNAL COPY (body.print-internal)
      Shows all columns: Cost, Markup, Retail, Qty, Line Total.
-     DO NOT MODIFY without confirming internal copy PDF still works.
   ============================================================ */
   /* Show all internal-only blocks */
   body.print-internal #materialsCard  { display: block !important; }
@@ -2545,7 +2287,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   body.print-internal #scopeCard .scope-snippet-row { display: none !important; }
   body.print-internal #internalSummaryFull { display: flex !important; flex-direction: column !important; }
   body.print-internal #customerSummary { display: none !important; }
-  /* Show all columns in internal copy - never hide cost/markup/retail */
+  /* Show all columns in internal copy, cost/markup/retail included */
   body.print-internal .col-cost   { display: table-cell !important; }
   body.print-internal .col-markup { display: table-cell !important; }
   body.print-internal .col-retail { display: table-cell !important; }
@@ -2615,8 +2357,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   /* ============================================================
      SECTION 5 - FREE USER (body.free-user)
      Mirrors Summary (section 3), keyed to the free-user body class. The
-     ChemCalc branding footer below is the only place it is added: Pro
-     estimates never print it.
+     ChemCalc branding footer below is printed only for free users.
   ============================================================ */
   body.free-user #materialsCard { display: none !important; }
   body.free-user .pro-feature-card { display: none !important; }
@@ -2645,12 +2386,11 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
 
   /* ============================================================
      SECTION 6b - CLIENT PDF CLEANUP
-     Blank optional boxes (marked by markBlankPrintFields in
-     estimate.js) never print. On the customer printouts the hourly
+     Blank optional boxes never print. On the customer printouts the hourly
      rate and the "(Labor)" suffix do not print, and the summary is
      near-black: the dark screen panel behind it is not printed.
-     The Internal Copy gets the same dark text on its summary rows,
-     but its cost and gross profit block is left as it was.
+     The Internal Copy gets the same dark text on its summary rows, except
+     its cost and gross profit block.
   ============================================================ */
   body.est-page .print-blank { display: none !important; }
   body.print-summary .print-rate-field,
@@ -2674,8 +2414,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   /* ============================================================
      SECTION 7 - ESTIMATE PAGE LAYOUT (body.est-page)
      Client and Vessel column widths, the materials table, and the
-     flowing Scope of Work. Scoped to the estimate page so the
-     calculators' printing is unchanged.
+     flowing Scope of Work.
   ============================================================ */
 
   /* -- Client rows 2 and 3: the first column (First Name, Phone) is 0.5 in narrower than half -- */
@@ -2697,8 +2436,8 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   body.est-page.print-internal #materialsTable th.col-cost,   body.est-page.print-internal #materialsTable td.col-cost   { width: 0.75in !important; }
   body.est-page.print-internal #materialsTable th.col-markup, body.est-page.print-internal #materialsTable td.col-markup { width: 0.55in !important; }
   body.est-page.print-internal #materialsTable th.col-retail, body.est-page.print-internal #materialsTable td.col-retail { width: 0.8in !important; }
-  /* Itemized: the three contractor-only columns stay in the table grid at zero width (not display:none), so the
-     subtotal row, which spans five columns, still ends in the Line Total column. */
+  /* Itemized: the three contractor-only columns stay in the table grid at zero width (not display:none), and the
+     subtotal row, which spans five columns, ends in the Line Total column. */
   body.est-page.print-itemized #materialsTable .col-cost,
   body.est-page.print-itemized #materialsTable .col-markup,
   body.est-page.print-itemized #materialsTable .col-retail {
@@ -2713,7 +2452,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   body.est-page.print-itemized #materialsTable .col-retail > * { display: none !important; }
   body.est-page #materialsTable td input { width: 100% !important; min-width: 0 !important; }
   body.est-page #materialsTable .col-total, body.est-page #materialsTable .col-retail { text-align: right !important; }
-  /* An item name can be longer than its column: it prints through a mirror that wraps, never cuts */
+  /* An item name can be longer than its column: it prints through a mirror that wraps */
   body.est-page #materialsTable .item-name-input { display: none !important; }
   body.est-page #materialsTable .item-name-print {
     display: block !important;
@@ -2788,8 +2527,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   display: flex; gap: 0.5rem; align-items: center;
 }
 .trello-key-row .est-input { flex: 1; }
-/* .btn-trello-auth keeps Trello's own brand blue -- third-party brand
-   color, not part of this site's theme. */
+/* .btn-trello-auth uses Trello's own brand blue. */
 .btn-trello-auth {
   background: #0079BF; color: #fff; border: none;
   border-radius: 6px; padding: 0.45rem 0.85rem;
@@ -2833,8 +2571,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
 
 /* -- Custom Estimator Callout (estimate.html) ---------------
    A line of .mp-hero-copy in the hero band; only its link is styled here.
-   The link restates its sizing on every state because the sitewide anchor
-   rule (a, a:visited, a:hover, a:active) wins on any property it does not. */
+   The link restates its sizing on every state. */
 .custom-est-callout a,
 .custom-est-callout a:visited,
 .custom-est-callout a:hover,
@@ -2898,7 +2635,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
 .lib-ta-name { font-size: 0.9rem; color: var(--chrome-ink-900); font-weight: 500; }
 .lib-ta-meta { font-size: 0.75rem; color: var(--chrome-ink-500); margin-top: 2px; }
 
-/* Library manager (Materials Library tab, #acctPanelLibrary, of the account modal built by global-account-modal.js) */
+/* Library manager (Materials Library tab, #acctPanelLibrary, of the account modal) */
 .lib-add-form { margin-bottom: 0.5rem; }
 .lib-table-wrap {
   max-height: 300px;
@@ -2970,11 +2707,9 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
 
 
 /* ============================================================
-   ESTIMATE HISTORY -- LEGACY (dark layout)
-   history.html uses the .history-* rules in ESTIMATE HISTORY
-   PAGE-SPECIFIC STYLES further down. Still live here: .modal-sm,
-   .modal-actions and .btn-danger (history.html delete modal), and
-   .col-actions (also used by estimate.html tables).
+   ESTIMATE HISTORY (dark layout)
+   Includes .modal-sm, .modal-actions and .btn-danger (the delete modal)
+   and .col-actions (also used by the estimate tables).
    ============================================================ */
 
 /* -- Page layout ------------------------------------------- */
@@ -3108,12 +2843,10 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
 
 /* ============================================================
    FEEDBACK BUTTON
-   estimate.html's Feedback button sits in the Donate slot of the
-   bottom-right floating cluster (this page has no Donate button) and is the
-   same control: its position, round shape, icon-only rest state and pill
-   expansion are the .fab-donate rules in FLOATING-ACTION CLUSTER -- SHARED
-   CHROME, which list .feedback-btn / .feedback-link alongside .fab-donate.
-   Only its icon and amber colors are here.
+   The estimate page's Feedback button sits in the Donate slot of the
+   bottom-right floating cluster. Its position, round shape, icon-only rest
+   state and pill expansion are the shared .fab-donate rules; only its icon
+   and amber colors are set here.
    ============================================================ */
 .feedback-link { --fab-icon: 1.5rem; }
 .feedback-icon {
@@ -3125,8 +2858,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   flex-shrink: 0;
 }
 /* An <a>: each state restates margin-top, font-style, font-size, font-weight
-   and color, or the sitewide anchor rule (a, a:visited, a:hover, a:active)
-   wins on them -- a visited link would turn light blue and 1.25em. */
+   and color. */
 .feedback-link,
 .feedback-link:visited,
 .feedback-link:active {
@@ -3142,7 +2874,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
 /* ============================================================
    UPGRADE MODAL PRICING NOTE
    .plan-beta-note is the small centered footnote under the plan cards
-   in estimate.html's upgrade modal.
+   in the upgrade modal.
    ============================================================ */
 
 .plan-beta-note {
@@ -3163,16 +2895,11 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   .lib-table th:nth-child(4),
   .lib-table td:nth-child(4) { display: none; }
 
-  /* Saved items on two lines each, not one row of four squeezed columns: Name
+  /* Saved items on two lines each, not one row of four columns: Name
      takes all of line 1; line 2 is Cost, then Buy URL on the rest of the
-     line, then the save and delete buttons. The header can't line up with
-     two-line rows, so it is hidden and the two small labels below stand in
-     for it. The <col> widths can't drive this layout: they are matched to
-     cells by position, so with Type and Markup hidden the first four <col>s
-     (35 / 12 / 12 / 12%) land on Name, Cost, Buy URL and Actions, and zeroing
-     the Type and Markup columns would zero Cost and Actions instead. Cells
-     are picked by position, like the hide rule above: 1 Name, 3 Cost, 5 Buy
-     URL, then the actions cell. */
+     line, then the save and delete buttons. The header is hidden and the two
+     small labels below stand in for it. Cells are picked by position, like
+     the hide rule above: 1 Name, 3 Cost, 5 Buy URL, then the actions cell. */
   .lib-table thead,
   .lib-table colgroup { display: none; }
   .lib-table,
@@ -3182,18 +2909,14 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
   .lib-table tbody tr td:nth-child(3),
   .lib-table tbody tr td:nth-child(5),
   .lib-table tbody tr td.lib-actions-cell { display: block; box-sizing: border-box; min-width: 0; padding: 0.15rem 0.25rem; }
-  /* A 100% basis takes a line to itself, so Cost and the rest wrap to line 2 with no spacer needed. */
+  /* A 100% basis takes a line to itself; Cost and the rest wrap to line 2. */
   .lib-table tbody tr td:nth-child(1) { flex: 1 1 100%; }
-  /* Cost: 5.5rem shows 12345.67 whole, with some margin for a font that runs a little wider, once the spin
-     buttons are hidden (below). */
+  /* Cost: 5.5rem shows 12345.67 whole once the spin buttons are hidden (below). */
   .lib-table tbody tr td:nth-child(3) { flex: 0 0 5.5rem; }
   .lib-table tbody tr td:nth-child(5) { flex: 1 1 0; }
-  /* Save and delete at their natural width. width:auto overrides the cell's 1% (.lib-actions-cell), which as a flex
-     basis would shrink the cell below its two buttons. */
+  /* Save and delete at their natural width. width:auto overrides the cell's 1% (.lib-actions-cell). */
   .lib-table tbody tr td.lib-actions-cell { flex: 0 0 auto; width: auto; }
-  /* The sitewide .est-table number-input rule (0.88rem, roomier padding)
-     outranks .lib-table .lib-edit, which would leave Cost taller than the Buy
-     URL field beside it. Same size here, so line 2 lines up. */
+  /* The Cost input takes the same size as the Buy URL field beside it. */
   .lib-table tbody tr td:nth-child(3) input { font-size: 0.82rem; padding: 4px 6px; -moz-appearance: textfield; }
   .lib-table tbody tr td:nth-child(3) input::-webkit-outer-spin-button,
   .lib-table tbody tr td:nth-child(3) input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -3216,12 +2939,11 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
    FLOATING ACTION PANEL (FAP)
    Desktop: fixed right-side vertical strip
    Mobile:  fixed bottom bar
-   Dark ink glass, the same family as the sitewide floating-action cluster
-   (FLOATING-ACTION CLUSTER -- SHARED CHROME), with amber marking the active
-   format.
+   Dark ink glass, the same family as the sitewide floating-action cluster,
+   with amber marking the active format.
    ============================================================ */
 
-/* -- Emoji font fix - ensure emoji render everywhere -- */
+/* -- Emoji font stack -- */
 body,
 .fap-btn, .fap-icon, .ts-card-icon,
 .feedback-icon,
@@ -3410,10 +3132,7 @@ body,
 
 /* ============================================================
    PRINT: NO EXTRA BLANK SPACE AT THE END OF THE LAST PAGE
-   The rule just above, .est-container { padding-bottom: 5rem !important; }, is meant for the floating action bar on a phone
-   screen, but it also matches while printing (the printable width of 7.5in is 720px, under the 767px breakpoint) and adds about
-   0.83in of blank space at the end of the last page, which can push a nearly full last page onto an extra blank page.
-   Later in the file and the same specificity, so this wins.
+   Removes the .est-container bottom padding in print.
    ============================================================ */
 @media print {
   .est-container { padding-bottom: 0 !important; }
@@ -3421,12 +3140,7 @@ body,
 
 /* ============================================================
    HELP MODAL CONTENT
-   Used by the Help modal on estimate.html, kits.html, services.html and the
-   five calculator pages (mekpcalc, clothcalc, awlgrip, epifanespoly,
-   alexseal). The Help button's own chrome (position/size/hover-expand/
-   focus-visible/print) is in the "FLOATING-ACTION CLUSTER -- SHARED
-   CHROME" section further down this file (see .help-float-btn there); this
-   section styles only the modal's content.
+   Styles the content of the Help modal.
    ============================================================ */
 
 /* Help modal content sections */
@@ -3581,50 +3295,15 @@ body,
    SITEWIDE DESIGN TOKENS + HEADER/FOOTER DARK CHROME
    ------------------------------------------------------------
    A CSS custom-property token system (paper/ink/signal/sea colors,
-   shadows, timing, fonts) in the :root block below, which every page
-   should reference rather than adding new hardcoded hex, plus the
+   shadows, timing, fonts) in the :root block below, plus the
    sitewide header/footer visual language.
 
-   The header/footer styles here apply to the markup in Library/nav.lbi
-   and Library/Footer.lbi, which render on every page via Dreamweaver
-   library includes -- editing this section changes the header/footer
-   everywhere. The floating-action cluster's (Donate/BoatMD chat/Help)
-   button chrome lives in the "FLOATING-ACTION CLUSTER -- SHARED CHROME"
-   section further down this file; this section only sets the shared
-   --chrome-fab-right token those buttons use (below) and the
-   header/footer chrome.
-
-   Everything header/footer-specific below is scoped under the
-   .site-header-dark / .site-footer-dark compound classes, so it only
-   touches the header/footer and never collides with unrelated
-   .header/.nav/.footer usage. The base .header/.nav/.menu-toggle/
-   .footer.text-center rules earlier in this file are overridden here
-   rather than removed: Library/nav.lbi and Library/Footer.lbi do not
-   emit the class combinations those older rules key off (.header alone
-   still applies -- see the print note below -- but .footer.text-center
-   does not match). Fonts (Inter, IBM Plex Mono) are loaded by the <link>
-   in Library/head-common.lbi (this file has no @import for them) and
-   reach the header/footer, the floating-action cluster and the .mp-*
-   calculator components through --chrome-font-sans and
-   --chrome-font-mono; the body{} font stack used for body copy is
-   separate.
-
-   PRINT: hiding the header/nav/footer on print is NOT handled here. It
-   works two ways:
-     1. Sitewide (all pages, via this file's own "ESTIMATE PRINT
-        STYLES" @media print block above): bare `.header` and `nav`
-        element selectors, plus `.menu-toggle` and `.d-print-none` --
-        satisfied because the header keeps the "header" class and the
-        "nav"/"mainNav" element/id.
-     2. The "shared calculator print hides" @media print block near the
-        top of this file, which applies on every page: `body > header`,
-        `body > footer`, `.menu-toggle`, `.d-print-none` -- satisfied
-        structurally (header/footer stay direct children of body) and by
-        class (`d-print-none` on <header>, `menu-toggle` on the toggle
-        button).
-   No print class is defined for the chrome; print stays governed by
-   those two blocks, so the markup must keep those classes, ids and
-   structure.
+   The header/footer styles are scoped under the .site-header-dark /
+   .site-footer-dark compound classes. This section also sets the shared
+   --chrome-fab-right token used by the floating-action cluster. Fonts
+   (Inter, IBM Plex Mono) reach the header/footer, the floating-action
+   cluster and the .mp-* calculator components through --chrome-font-sans
+   and --chrome-font-mono.
    ============================================================ */
 
 :root {
@@ -3671,16 +3350,13 @@ body,
   --chrome-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Shared right-edge offset for the bottom-right floating-action cluster
-     (Donate / BoatMD chat toggle / Help) -- see the "FLOATING-ACTION CLUSTER
-     -- SHARED CHROME" section further down this file, where all three
-     buttons' chrome (including their use of this token) lives together. */
+     (Donate / chat toggle / Help). */
   --chrome-fab-right: 1.25rem;
 
   /* The same cluster's vertical layout. Every button is a --chrome-fab-size
      circle and the stack's gap is --chrome-fab-gap. Help's offset from the
-     bottom edge is the one hand-set position; BoatMD chat sits one size + gap
-     above Help and Donate/Feedback one size + gap above that, so a size or gap
-     change is one edit here and the spacing stays even at both tiers. */
+     bottom edge is the one hand-set position; the chat toggle sits one size
+     + gap above Help and Donate/Feedback one size + gap above that. */
   --chrome-fab-size: 3.125rem;
   --chrome-fab-gap: 0.75rem;
   --chrome-fab-bottom-help: 1.25rem;
@@ -3693,9 +3369,7 @@ body,
 
 /* ============================================================
    SHARED CALCULATOR COMPONENTS (.mp-*)
-   Rules shared by every calculator page, including future ones: real
-   shared classes in this single CSS file instead of per-page .mekp-*
-   and .cloth-* copies.
+   Rules shared by every calculator page.
    ============================================================ */
 
 /* The page title band: a full-bleed, square-edged dark band that is a direct
@@ -3742,8 +3416,8 @@ body,
   .mp-hero--overlap{padding-bottom:7rem;}
 }
 
-/* A hero with a box beside its copy: put the copy in the first child of
-   .mp-hero-split and the box (.mp-hero-aside) in the second. The box stacks
+/* A hero with a box beside its copy: the copy is the first child of
+   .mp-hero-split and the box (.mp-hero-aside) the second. The box stacks
    under the copy and sits to its right from 1024px, bottom-aligned with it. */
 .mp-hero-split{display:flex;flex-direction:column;gap:2rem;}
 .mp-hero-aside{
@@ -3755,13 +3429,12 @@ body,
   .mp-hero-aside{flex:none;width:22.625rem;}
 }
 
-/* The calculators' main grid is .mp-split (SHARED SITE COMPONENTS); this
-   sets its column ratio. */
+/* Column ratio of the calculators' main grid (.mp-split). */
 .mp-grid{--mp-split-cols:7fr 5fr;}
 
-/* The card box is .mp-card .mp-card--compact (SHARED SITE COMPONENTS --
-   CARDS); .mp-field-card stays on the element as the hook for the
-   .mp-unit-quip rule below (and as the base of .mp-field-card--wide). */
+/* The card box is .mp-card .mp-card--compact; .mp-field-card stays on the
+   element as the hook for the .mp-unit-quip rule below (and as the base of
+   .mp-field-card--wide). */
 .mp-field-head{display:flex;gap:.75rem;align-items:flex-start;margin-bottom:1rem;}
 .mp-field-icon{
   flex:none;width:2rem;height:2rem;border-radius:8px;
@@ -3790,11 +3463,10 @@ body,
 }
 .mp-select-compact{flex:0 0 auto;width:auto;min-width:5.5rem;}
 
-/* ---------- Segmented pill-button toggle: the canonical site-wide
-   toggle style. Any control that flips between states/units uses this,
-   not a checkbox switch. estimate.html's Format toggle
-   (.view-toggle-wrap / .btn-view-toggle) is the same control; its script
-   marks the active button with .active, not aria-pressed. ---------- */
+/* ---------- Segmented pill-button toggle, used by any control that flips
+   between states/units. The estimate page's Format toggle
+   (.view-toggle-wrap / .btn-view-toggle) is the same control, with .active
+   on the active button. ---------- */
 .mp-unit-toggle,
 .view-toggle-wrap{
   display:flex;flex:none;gap:.15rem;padding:.2rem;
@@ -3816,24 +3488,13 @@ body,
 .btn-view-toggle:focus-visible{outline:2px solid var(--chrome-signal-400);outline-offset:2px;}
 .mp-unit-btn:disabled{opacity:.4;cursor:not-allowed;}
 
-/* Modifier for a toggle that's the ONLY content in its field card (e.g.
-   the Measurement System card) -- as a plain block-level flex container
-   .mp-unit-toggle stretches to the card's full width; this shrinks it to
-   its own content and centers it. It is a real modifier class: add it to
-   the toggle's own markup, not to a card ID, so any card that's
-   toggle-only opts in the same way. */
+/* Modifier for a toggle that's the only content in its field card (e.g.
+   the Measurement System card). It shrinks the toggle to its own content
+   and centers it, instead of stretching it to the card's full width. */
 .mp-unit-toggle--compact{width:fit-content;margin:0 auto;}
 
-/* Flavor-copy line paired with a .mp-unit-toggle--compact toggle (so
-   far: the Measurement System quip on mekpcalc.html and clothcalc.html,
-   "The resin doesn't care which system you use..."). .mp-field-card
-   (two classes) is a deliberate specificity choice, not decoration --
-   style.css's own sitewide .container p{text-align:left !important}
-   (class+element) otherwise beats a bare single-class selector even with
-   !important on both sides (a plain .mp-unit-quip would compute to
-   text-align: left despite this same !important declaration). Every
-   field card this can appear in already carries .mp-field-card, so this
-   needs no ID. */
+/* Flavor-copy line paired with a .mp-unit-toggle--compact toggle (the
+   Measurement System quip): small, muted, italic and centered. */
 .mp-field-card .mp-unit-quip{
   font-size:.8rem;
   color:var(--chrome-ink-600);
@@ -3848,29 +3509,17 @@ body,
 }
 @media (min-width:992px){
   .mp-results-panel{position:sticky;top:1.5rem;}
-  /* No right-side padding on the results panel, on purpose: the content fills
-     the dark box with the same inset on both sides, and the fixed
-     bottom-right floating-action cluster (Donate/BoatMD chat/Help) floats
-     over it. Clearance padding here would squeeze the results into the left
-     half of the box on every calculator page (the class is shared). */
+  /* No right-side padding on the results panel: the content fills
+     the dark box with the same inset on both sides. */
 }
 
-/* Email-capture input (email-results.js injects #captureEmailInput +
-   #btnEmailResults as a Bootstrap .input-group into each calculator page's
-   .mp-email-capture container, identically on every page -- this file is the
-   only place that can style it without touching that JS). Bare, it has no
-   min-width, so it shrinks to whatever room its container leaves it, well
-   under the ~153px its placeholder needs at 16px Inter. Bootstrap's
-   .input-group already has flex-wrap:wrap, so giving the input a floor here
-   makes the Email Me button wrap onto its own line once the row gets tight,
-   instead of silently shrinking the input below a readable width. 10rem
-   clears the ~153px minimum with room to spare. The results panel has no
-   right padding (see above), so the row gets the panel's full width and this
-   floor is a safety net. */
+/* Email-capture input (#captureEmailInput + #btnEmailResults, a Bootstrap
+   .input-group inside each calculator page's .mp-email-capture container).
+   The input has a 10rem minimum width; the Email Me button wraps onto its
+   own line once the row gets tight. */
 #captureEmailInput{min-width:10rem;}
 
-/* The same injected row's buttons (Email Me, Log In / Sign Up): Bootstrap's
-   #007bff puts white text at 3.97:1, so the panel uses the darker blues. */
+/* The same row's buttons (Email Me, Log In / Sign Up) use the darker blues. */
 .mp-results-panel .mp-email-capture .btn-primary{background-color:#0069d9;border-color:#0069d9;}
 .mp-results-panel .mp-email-capture .btn-primary:hover{background-color:#0056b3;border-color:#0056b3;}
 .mp-results-head{
@@ -3891,11 +3540,9 @@ body,
   color:rgba(255,255,255,.5);margin-bottom:.25rem;
 }
 .mp-compare-value{display:block;font-family:var(--chrome-font-mono);font-size:1.05rem;font-weight:700;color:#fff;}
-/* Secondary line inside a .mp-compare-value (so far: ClothCalc's
-   Resin:Hardener box weight-split, under its primary volume-split
-   line) -- same relationship .cloth-result-sub has to .cloth-result-hero
-   (smaller, muted, under the primary number), scaled down to fit a
-   small compare-box instead of the big hero. */
+/* Secondary line inside a .mp-compare-value (ClothCalc's Resin:Hardener box
+   weight-split, under its primary volume-split line): smaller, muted, under
+   the primary number, like .cloth-result-sub under .cloth-result-hero. */
 .mp-compare-value-sub{
   display:block;font-family:var(--chrome-font-mono);font-size:.72rem;
   font-weight:600;color:rgba(255,255,255,.55);margin-top:.15rem;
@@ -3913,11 +3560,7 @@ body,
 .mp-kits-bridge{margin:.9rem 0 0;font-size:.85rem;line-height:1.5;color:rgba(255,255,255,.7);}
 .mp-kits-bridge a{color:var(--chrome-signal-400);font-weight:600;text-decoration:underline;}
 
-/* Materials-display bucket-section headings (MEKP/ClothCalc/Awlgrip only).
-   The class is emitted only by material-selection.js's
-   renderGroupedMaterialLinks(); epifanespoly.html/alexseal.html build their
-   affiliate list independently and never emit it, so this rule can't affect
-   their flat-list rendering. */
+/* Materials-display bucket-section headings (MEKP/ClothCalc/Awlgrip). */
 .mp-affiliate-list .mp-affiliate-section-heading{
   list-style:none;font-size:.72rem;font-weight:700;text-transform:uppercase;
   letter-spacing:.05em;color:rgba(255,255,255,.45);
@@ -4137,11 +3780,8 @@ body,
   border-color: var(--chrome-signal-400);
   color: var(--chrome-signal-400);
 }
-/* Menu/X icon swap -- self-contained on the button itself (its own inline
-   onclick toggles .is-open), independent of Library/global-scripts.lbi's
-   click handler (which toggles #mainNav's own "active" class to show/hide
-   the mobile menu). Both listeners fire off the same click; neither is
-   touched by the other. */
+/* Menu/X icon swap -- self-contained on the button itself (its inline
+   onclick toggles .is-open). */
 .site-header-dark .menu-toggle svg { width: 1.15rem; height: 1.15rem; display: block; }
 .site-header-dark .menu-toggle .icon-close { display: none; }
 .site-header-dark .menu-toggle.is-open .icon-menu { display: none; }
@@ -4165,9 +3805,8 @@ body,
   .site-header-dark .nav-auth-login,
   .site-header-dark .nav-auth-name { width: 100%; justify-content: center; }
 }
-/* Body's own left/right margin (1em by default, 0 at <=575.98px -- see body{}
-   near the top of this file) would otherwise leave a gap down each side of
-   the full-bleed bar; cancelled here instead of in the shared body{} rule. */
+/* Cancels the body's own left/right margin (1em by default, 0 at <=575.98px),
+   leaving the full-bleed bar with no gap down each side. */
 @media (max-width: 575.98px) {
   .header.site-header-dark { margin-left: 0; margin-right: 0; }
 }
@@ -4198,14 +3837,9 @@ body,
   gap: 1.1rem;
 }
 @media (max-width: 767.98px) {
-  /* Bottom clearance from the fixed bottom-right floating-action cluster
-     (Donate/BoatMD chat/Help) -- same mechanism as main.mp-calc-app's mobile
-     tier above (padding-bottom:17.5rem): the footer is the last element on
-     every page, so scrolled to the true bottom, the cluster's fixed band
-     would cover the last line(s) of its brand/copyright text. 20rem (more
-     than that tier's 17.5rem) keeps the copyright line clear of all three
-     buttons; it depends on the cluster's size and position, so re-check it if
-     either changes. */
+  /* Bottom clearance (20rem of padding-bottom) from the fixed bottom-right
+     floating-action cluster (Donate/chat/Help), keeping the last lines of
+     the brand/copyright text clear of all three buttons. */
   .site-footer-inner { padding-bottom: 20rem; }
 }
 @media (min-width: 992px) {
@@ -4265,34 +3899,28 @@ body,
 
 /* ============================================================
    FLOATING-ACTION CLUSTER -- SHARED CHROME
-   (Donate / BoatMD chat toggle / Help)
+   (Donate / chat toggle / Help)
    ------------------------------------------------------------
    Position, size, icon-only-at-rest, hover/focus-visible pill
    expansion, and print hiding for all three bottom-right floating
-   buttons live here, so a cluster-wide change touches one place.
-   Each button's own modal/panel CONTENT (donation modal, help modal,
-   chat window) is NOT here -- see .fab-donate-modal, the #helpModal
-   rules below and the "HELP MODAL CONTENT" section, and the "CHATBOT
-   STYLES" section respectively.
-   Shared right-edge token: --chrome-fab-right (defined in the
-   SITEWIDE DESIGN TOKENS section).
+   buttons. The shared right-edge token is --chrome-fab-right.
 
    Bottom-right stack: Help (closest to the edge) sits at
-   --chrome-fab-bottom-help (1.25rem, 1.75rem from 992px), the BoatMD
-   chat toggle one --chrome-fab-size + --chrome-fab-gap above that,
+   --chrome-fab-bottom-help (1.25rem, 1.75rem from 992px), the chat
+   toggle one --chrome-fab-size + --chrome-fab-gap above that,
    Donate (or Feedback) the same step above the chat toggle.
    All three are --chrome-fab-size circles at rest, and on hover/focus they
    grow only in width, toward the left (each is anchored by a fixed right):
-   the height is never changed and there is no lift, and the right padding
-   is set so the icon keeps the exact spot it has in the circle. Each
-   button's --fab-icon is its icon's width, which that padding needs.
+   the height does not change and there is no lift, and the right padding
+   keeps the icon in the exact spot it has in the circle. Each
+   button's --fab-icon is its icon's width, which that padding uses.
    ============================================================ */
 
-/* ---------- Donate (and Feedback, estimate.html's button in the same slot) ----------
+/* ---------- Donate (and Feedback, the estimate page's button in the same slot) ----------
    .feedback-btn is the fixed wrapper, .feedback-link the round control inside
    it; they take the same rules as .fab-donate. Each keeps its own colors.
    (background-color is in the shared transition for Feedback's hover fill;
-   Donate's own background never changes.) */
+   Donate's own background does not change.) */
 .fab-donate,
 .feedback-btn {
   position: fixed;
@@ -4325,10 +3953,9 @@ body,
   color: #ffffff;
 }
 /* Icon-only at rest, at every viewport width -- expands into the labeled
-   pill on hover/focus instead of only doing so >=768px. Keeps the full
-   click target and accessible name: "Donate" stays in the DOM for screen
-   readers, hidden visually via clip (NOT display:none, which would strip
-   the button's accessible name since it has no aria-label of its own). */
+   pill on hover/focus. Keeps the full click target and accessible name:
+   "Donate" stays in the DOM for screen readers, hidden visually via clip
+   (not display:none). */
 .fab-donate:hover,
 .fab-donate:focus-visible,
 .feedback-link:hover,
@@ -4377,12 +4004,10 @@ body,
 /* ---------- Help ---------- */
 .help-float-btn {
   /* Bottom-right floating-action cluster: Help sits closest to the screen
-     edge, with the BoatMD chat toggle (.chatbot-toggle, injected by
-     chatbot.js) and Donate button (Library/Footer.lbi's .fab-donate) stacked
-     above it. See the shared --chrome-fab-right token in the "SITEWIDE DESIGN
-     TOKENS" block above. Icon-only at rest at every viewport width; expands
-     into the labeled pill on hover/focus -- same hover-expand technique as
-     .fab-donate above and .chatbot-toggle below. */
+     edge, with the chat toggle (.chatbot-toggle) and Donate button
+     (.fab-donate) stacked above it. Icon-only at rest at every viewport
+     width; expands into the labeled pill on hover/focus -- the same
+     hover-expand technique as .fab-donate above and .chatbot-toggle below. */
   position: fixed;
   bottom: var(--chrome-fab-bottom-help);
   right: var(--chrome-fab-right, 1.25rem);
@@ -4407,12 +4032,11 @@ body,
   transition: background 150ms var(--chrome-ease-smooth, ease), width 200ms var(--chrome-ease-smooth, ease), padding 200ms var(--chrome-ease-smooth, ease), border-radius 200ms var(--chrome-ease-smooth, ease);
   line-height: 1;
 }
-/* The "?" in a --fab-icon wide box, so its position on hover is exact */
+/* The "?" in a --fab-icon wide box */
 .help-float-btn > span:first-child { display: block; width: var(--fab-icon); text-align: center; flex: none; }
-/* Accessible label, clipped at rest (NOT display:none, which would strip
-   the button's accessible name since it has no aria-label of its own) --
-   same clip technique as .fab-donate-label above. Revealed on hover/focus
-   alongside the pill expansion. */
+/* Accessible label, clipped at rest (not display:none) -- the same clip
+   technique as .fab-donate-label above. Revealed on hover/focus alongside
+   the pill expansion. */
 .fab-help-label {
   font-size: 0.8rem;
   font-weight: 600;
@@ -4452,9 +4076,7 @@ body,
 }
 
 /* ---------- BoatMD chat toggle ---------- */
-/* Position rule -- chatbot.js injects the toggle button/icon markup into this
-   fixed container. See the "CHATBOT STYLES" section further down this file
-   for the chat window/panel content. */
+/* Position rule for the fixed container that holds the toggle button/icon. */
 #chemcalc-chatbot {
     position: fixed;
     bottom: var(--chrome-fab-bottom-chat);
@@ -4464,8 +4086,7 @@ body,
 }
 /* Toggle Button -- icon-only circle at rest, at every viewport width; expands
    into the pill shape with icon + "Ask BoatMD" label on hover/focus. The
-   label is a CSS-only ::after, independent of chatbot.js's injected button
-   markup/icon SVG. */
+   label is a CSS-only ::after. */
 .chatbot-toggle {
     padding: 0.75rem;
     border-radius: 50%;
@@ -4491,10 +4112,8 @@ body,
     white-space: nowrap;
     display: none;
 }
-/* aria-label="Toggle chatbot" (chatbot.js) already carries the accessible
-   name, so this ::after content is decorative only -- display:none at
-   rest loses nothing for assistive tech, unlike the Donate and Help
-   labels above, which are real text and so are clipped, not hidden. */
+/* This ::after content is decorative only (display:none at rest); the
+   accessible name comes from the button's aria-label. */
 .chatbot-toggle:hover,
 .chatbot-toggle:focus-visible {
     background-color: var(--chrome-sea-600, #0A5D66);
@@ -4516,9 +4135,8 @@ body,
     #chemcalc-chatbot { display: none !important; }
 }
 
-/* Donation modal -- colors come from the tokens (no inline hex in
-   Footer.lbi). Light throughout (paper-card body, ink-900 text), matching
-   the Help modal's/BoatMD chat panel's own light-body pattern. */
+/* Donation modal -- colors come from the tokens. Light throughout
+   (paper-card body, ink-900 text). */
 .fab-donate-modal {
   background-color: var(--chrome-paper-card);
   color: var(--chrome-ink-900);
@@ -4529,10 +4147,7 @@ body,
   border-color: var(--chrome-paper-line);
 }
 .fab-donate-modal .modal-title {
-  /* the generic .modal-title rule above already sets ink-900 for the
-     .modal-overlay/.modal-box modals; this Bootstrap modal doesn't use
-     that system and is light throughout, so its title color is pinned
-     to dark here as well. */
+  /* Title color for this Bootstrap modal: dark. */
   color: var(--chrome-ink-900);
 }
 .fab-donate-modal .close {
@@ -4543,12 +4158,9 @@ body,
 }
 
 /* Help modal panel: open-only fade + scale/translate transition (~220ms),
-   scoped to #helpModal only (no other .modal-overlay instance: task starter,
-   upgrade, login, etc.). openHelpModal()/openModal()/closeModal() just flip
-   the element's inline display style; @starting-style is what lets that plain
-   toggle animate on the way in. The close direction can't be animated this
-   way without a JS/class-based hook, so closing is instant, and browsers
-   without @starting-style support show/hide instantly in both directions. */
+   scoped to #helpModal only. The modal's inline display toggle animates on
+   the way in via @starting-style; closing is instant, and browsers without
+   @starting-style support show/hide instantly in both directions. */
 #helpModal.modal-overlay {
   opacity: 1;
   transition: opacity 220ms var(--chrome-ease-smooth), display 220ms allow-discrete;
@@ -4566,11 +4178,7 @@ body,
 /* ---------- Help modal: panel content ----------
    Paper-card panel on an ink-950 scrim, ink-900 headings, numbered
    ink-900/signal-400 step badges, and an ink-950 CTA box with a signal-400
-   button. Scoped to #helpModal only; the generic
-   .modal-overlay/.modal-box/.modal-title/.btn-plan-pro rules above (also
-   used by the task-starter, upgrade, and login modals) are not affected.
-   The per-page tiered copy (helpContentGuest/Free/Pro) is content; this
-   styles only the panel around it. */
+   button. Scoped to #helpModal only. */
 #helpModal.modal-overlay {
   background: rgba(4, 20, 26, 0.6);
 }
@@ -4581,10 +4189,8 @@ body,
   font-family: var(--chrome-font-sans);
 }
 #helpModal .modal-close {
-  /* The base .modal-close rule (still used by other modals -- login,
-     upgrade, task-starter) sets asymmetric padding (0 0 .5rem .5rem) for
-     its own float:right layout; that leaks in here and pushes the ×
-     glyph off-center within this flex-centered box. Reset just here. */
+  /* Resets the base .modal-close padding (0 0 .5rem .5rem), centering the × glyph
+     in this flex-centered box. */
   padding: 0;
   display: flex;
   align-items: center;
@@ -4645,12 +4251,9 @@ body,
 #helpModal .help-modal-steps li strong {
   color: var(--chrome-ink-900);
   font-weight: 600;
-  /* <strong>label</strong> and the trailing text run are two
-     independently-auto-sized flex items by default, so each row's label
-     column would end up a different width and the description text would
-     start at a different x-position per row. A fixed basis makes every row
-     share one column width; 150px fits "Check Duratec (if applicable)" with
-     the parenthetical wrapping to its own line. */
+  /* A fixed 150px basis gives every row's <strong>label</strong> the same
+     column width; 150px fits "Check Duratec (if applicable)" with the
+     parenthetical wrapping to its own line. */
   flex: 0 0 150px;
 }
 
@@ -4674,10 +4277,8 @@ body,
   color: rgba(255, 255, 255, 0.75);
 }
 #helpModal .btn-plan-pro {
-  /* .help-modal-cta-box stays text-align:left (the paragraph above this
-     button needs to stay left-aligned) -- centered here on the button
-     itself instead. display:block + a shrink-to-fit width is required
-     for margin:auto centering to have any effect at all. */
+  /* .help-modal-cta-box stays text-align:left; the button is centered on
+     itself with display:block, a shrink-to-fit width and margin:auto. */
   display: block;
   width: fit-content;
   margin: 0 auto;
@@ -4690,7 +4291,7 @@ body,
 
 /* ---------- Donate modal: panel chrome ----------
    Body copy, hr divider, and the "Close" button styled for the light
-   panel above. The PayPal form fields themselves are not styled here. */
+   panel above. */
 .fab-donate-modal .modal-body p {
   color: var(--chrome-ink-600);
 }
@@ -4708,13 +4309,9 @@ body,
 }
 
 /* ============================================================
-   CHATBOT STYLES (#chemcalc-chatbot / BoatMD, chatbot.js)
+   CHATBOT STYLES (#chemcalc-chatbot / BoatMD)
    ------------------------------------------------------------
-   The BoatMD toggle button's own chrome (position/size/hover-expand/
-   focus-visible/print) is in the "FLOATING-ACTION CLUSTER -- SHARED
-   CHROME" section further up this file (see #chemcalc-chatbot and
-   .chatbot-toggle there). This section styles only the chat
-   window/panel's content.
+   Styles the chat window/panel's content.
    ============================================================ */
 
 /* Chat Window */
@@ -4734,12 +4331,10 @@ body,
     overflow: hidden;
 }
 
-/* Open-only fade + scale/translate transition (~220ms). chatbot.js's
-   toggleChatbot()/closeChatbot() just flip this element's inline display
-   style between "none" and "flex"; @starting-style is what lets that plain
-   toggle animate on the way in. The close direction can't be animated this
-   way without a JS/class-based hook, so closing is instant, and browsers
-   without @starting-style support show/hide instantly in both directions. */
+/* Open-only fade + scale/translate transition (~220ms). The element's inline
+   display toggles between "none" and "flex"; @starting-style animates it on
+   the way in. Closing is instant, and browsers without @starting-style
+   support show/hide instantly in both directions. */
 .chatbot-window {
     opacity: 1;
     transform: scale(1) translateY(0);
@@ -5056,27 +4651,19 @@ body,
 
 /* ============================================================
    SHARED SITE COMPONENTS -- CARDS
-   One definition for the paper card used by the Home, Calculators index,
-   Services, About, Kits, and legal-document pages, plus the icon badge,
-   title, and body text inside the services and kits cards. The page
-   sections below keep only what is genuinely page-specific.
+   One definition for the paper card, plus the icon badge, title, and body
+   text inside the services and kits cards.
 
-   Usage: <div class="mp-card mp-card--stack"> ... </div>. Modifiers
-   combine: --roomy for long-form document and story cards, --compact for
-   dense calculator field cards, --flat for
-   no shadow, --stack for a flex column (so a button can sit at the
-   bottom), --flush for image-led cards (no padding, clips to the
-   radius), --link when the whole card is an anchor. Parts inside a
-   card: .mp-card-icon (with --spaced for the gap under it),
+   Modifiers combine: --roomy for long-form document and story cards,
+   --compact for dense calculator field cards, --flat for no shadow,
+   --stack for a flex column, --flush for image-led cards (no padding,
+   clips to the radius), --link when the whole card is an anchor. Parts
+   inside a card: .mp-card-icon (with --spaced for the gap under it),
    .mp-card-title, .mp-card-text (with --tight for no bottom gap).
 
-   The --link modifier restates margin-top and font-style on every
-   state for the same reason the button classes do: the legacy sitewide
-   anchor rule (a, a:visited, a:hover, a:active in the base styles) wins
-   on any property a new class does not itself set.
+   The --link modifier restates margin-top and font-style on every state.
    ============================================================ */
-/* .repair-card is estimate.html's script-built task card. A script, not the
-   markup, creates it, so it cannot carry .mp-card and takes the same box here. */
+/* .repair-card is the script-built task card; it takes the same box as .mp-card. */
 .mp-card,
 .repair-card{
   background:var(--chrome-paper-card);border:1px solid var(--chrome-paper-line);
@@ -5111,10 +4698,9 @@ body,
 .mp-card-text{font-size:.88rem;line-height:1.6;color:var(--chrome-ink-600);margin:0 0 1.25rem;}
 .mp-card-text--tight{margin-bottom:0;}
 
-/* .mp-panel: the dark callout box (ink-950 fill, white text, rounded), shared
-   by the Home Pro panel, the Calculators call-to-action, the Services
-   estimator panel and the About expertise card. --roomy is the large Home Pro
-   panel; on phones the panel tightens by .25rem and --roomy drops to 1.75rem. */
+/* .mp-panel: the dark callout box (ink-950 fill, white text, rounded). --roomy is
+   the large panel variant; on phones the panel tightens by .25rem and --roomy
+   drops to 1.75rem. */
 .mp-panel{
   background:var(--chrome-ink-950);border-radius:16px;padding:1.75rem;color:#ffffff;
 }
@@ -5124,12 +4710,9 @@ body,
   .mp-panel--roomy{padding:1.75rem;}
 }
 
-/* .mp-panel-title: the shared title for the dark .mp-panel boxes (Home Pro
-   panel, About expertise card, Calculators and Trello-setup call-to-action
-   boxes, Services estimator panel, Contact service area). Extra bold, amber,
-   1.3rem at every width. text-wrap:balance evens out the lines of a wrapped
-   title so it does not end on one lone word (a browser without support just
-   wraps normally). It does not depend on the heading tag; h2 and h5 both
+/* .mp-panel-title: the shared title for the dark .mp-panel boxes. Extra bold,
+   amber, 1.3rem at every width, with text-wrap:balance evening out the lines
+   of a wrapped title. It does not depend on the heading tag; h2 and h5 both
    use it. */
 .mp-panel-title{
   font-family:var(--chrome-font-sans);font-size:1.3rem;font-weight:800;
@@ -5139,28 +4722,18 @@ body,
 
 /* ============================================================
    SHARED SITE COMPONENTS -- BUTTONS
-   One pill button shared by the Home, Calculators index, Services, About,
-   and Kits pages.
-
-   Usage: class="mp-btn mp-btn--primary". Color variants: --primary
-   (amber fill), --ghost (outline on a dark background), --outline
-   (sea-green outline on a light background). Size: --sm, --lg.
-   Placement: --stick pins the button to the bottom-left of a stacked
-   card (margin-top:auto plus align-self:flex-start).
+   One pill button. Color variants: --primary (amber fill), --ghost
+   (outline on a dark background), --outline (sea-green outline on a light
+   background). Size: --sm, --lg. Placement: --stick pins the button to the
+   bottom-left of a stacked card (margin-top:auto plus
+   align-self:flex-start).
 
    Every variant restates margin-top, font-style, font-size, and
-   font-weight across :visited, :hover, and :active. The legacy sitewide
-   anchor rule (a, a:visited, a:hover, a:active in the base styles) wins
-   on any property a new class does not itself set, so size and placement
-   modifiers carry their own copies of those state overrides rather than
-   relying on the base rule.
+   font-weight across :visited, :hover, and :active; size and placement
+   modifiers carry their own copies of those state overrides.
 
    State rules are written in link, visited, hover, active order, and
-   every color variant sets its text color on :active too: without an
-   :active color the legacy anchor rule turns a pressed button's text light
-   blue, and a :visited rule placed after :hover at equal strength would
-   show a visited outline button's sea-green text on its own sea-green
-   hover fill.
+   every color variant sets its text color on :active too.
    ============================================================ */
 .mp-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
@@ -5205,14 +4778,13 @@ body,
    .mp-hero--photo is the one hero background (a left-to-right dark
    gradient over a photo) used by .calc-hero, .services-hero,
    .about-hero, and .kits-hero; only the image and its vertical crop
-   change per page. A page supplies its photo with two custom properties:
-     .about-hero{--mp-hero-image:url("images/x.jpg");--mp-hero-position:center 52%;}
-   and puts both classes on the hero: class="mp-hero mp-hero--photo about-hero".
+   change per page. A page supplies its photo with the custom properties
+   --mp-hero-image and --mp-hero-position, and puts both classes on the
+   hero (class="mp-hero mp-hero--photo about-hero").
 
-   The left-to-right gradient keeps .mp-hero-title and .mp-hero-copy
-   (left-aligned) fully legible over the dark end while the photo shows
-   through on the right, where the panel would otherwise be empty. A
-   page with no photo just uses plain .mp-hero (the dark panel).
+   The gradient keeps .mp-hero-title and .mp-hero-copy (left-aligned)
+   fully legible over the dark end while the photo shows through on the
+   right. A page with no photo uses plain .mp-hero (the dark panel).
    ============================================================ */
 .mp-hero--photo{
   background:
@@ -5226,23 +4798,18 @@ body,
    .mp-split: a stacked grid that becomes two columns at 992px. It is the
    grid behind .home-solutions-grid, .about-grid, and .legal-doc-layout;
    .home-hero-inner and .services-estimator-grid use it centered with a
-   wider gap (--center). A page sets its column ratio with one custom
-   property:
-     .about-grid{--mp-split-cols:7fr 5fr;}
+   wider gap (--center). A page sets its column ratio with the
+   --mp-split-cols custom property.
 
    .mp-prose: long-form text inside a card -- headings, paragraphs,
    lists, and links, with the type scale shared by the About story card
-   and the legal documents (1.3rem headings, .95rem / 1.65 body). Wrap
-   each block in .mp-prose-section; consecutive sections get a divider.
-   Headings and body copy are plain elements, so the markup needs no
-   per-element classes. Body text inherits the page font, the same as
-   every other card on the site; only headings set Inter explicitly.
+   and the legal documents (1.3rem headings, .95rem / 1.65 body). Each
+   block is wrapped in .mp-prose-section; consecutive sections get a
+   divider. Headings and body copy are plain elements. Body text inherits
+   the page font; only headings set Inter explicitly.
 
    Links inside .mp-prose restate margin-top, font-style, font-size, and
-   font-weight on every state (plus color), for the same reason the
-   button and card-link classes do: the legacy sitewide anchor rule
-   (a, a:visited, a:hover, a:active in the base styles) wins on any
-   property a new class does not itself set.
+   font-weight on every state (plus color).
    ============================================================ */
 .mp-split{
   display:grid;gap:1.5rem;align-items:start;
@@ -5252,9 +4819,7 @@ body,
   .mp-split{grid-template-columns:var(--mp-split-cols,1fr 1fr);}
 }
 .mp-split--center{gap:2.5rem;align-items:center;}
-/* Grid items may shrink below their content's intrinsic width. Without this a
-   wide <select> (the Awlgrip paint-type menu) holds the single phone column
-   open past the screen edge. */
+/* Grid items may shrink below their content's intrinsic width. */
 .mp-split > *{min-width:0;}
 
 /* .mp-card-grid: a grid of cards -- one column, two from 768px, and three
@@ -5272,13 +4837,11 @@ body,
 }
 
 /* .mp-measure: a readable column for short text pages -- caps the width at
-   48rem and centers it, so a few short paragraphs do not stretch across the
-   full 1280px content width (the safety guideline pages). */
+   48rem and centers it (the safety guideline pages). */
 .mp-measure{max-width:48rem;margin-left:auto;margin-right:auto;}
 
 /* .mp-page-back: the centered "Back to ..." action under a document. The
-   button itself is .mp-btn .mp-btn--outline, which reads on the light
-   page. */
+   button itself is .mp-btn .mp-btn--outline. */
 .mp-page-back{margin-top:1.5rem;text-align:center;}
 
 .mp-prose p{
@@ -5363,16 +4926,11 @@ body,
 
 /* ============================================================
    HOME PAGE-SPECIFIC STYLES (index.html)
-   Built on the same --chrome-* token system as every other page-specific
-   section in this file. index.html has no calculator math or Supabase
-   data of its own, so these rules are visual only. Namespaced under
-   .home-* so nothing here can leak onto other pages.
+   Built on the --chrome-* token system. Namespaced under .home-*.
    ============================================================ */
 
 /* ---------- Shared home-* primitives (container) ---------- */
 .home-container{max-width:1200px;margin:0 auto;padding:0 1.5rem;}
-
-/* Buttons on this page are .mp-btn (SHARED SITE COMPONENTS -- BUTTONS). */
 
 /* ---------- Hero ---------- */
 .home-hero{background:var(--chrome-ink-950);padding:3.5rem 0;}
@@ -5419,12 +4977,11 @@ body,
 
 /* ---------- Solutions section ---------- */
 .home-solutions{background:var(--chrome-paper);padding:4rem 0;}
-/* Section title and lead are .mp-section-title and .mp-section-lead. */
 
 .home-solutions-grid{--mp-split-cols:11fr 9fr;}
 
-/* Icon-led card title: .mp-card-title (SHARED SITE COMPONENTS above)
-   supplies the type; this only adds the inline icon row. */
+/* Icon-led card title: .mp-card-title supplies the type; this only adds the
+   inline icon row. */
 .home-card-title{display:flex;align-items:center;gap:.6rem;}
 .home-card-title svg{width:1.15rem;height:1.15rem;flex:none;color:var(--chrome-signal-500);}
 
@@ -5458,8 +5015,7 @@ body,
 .home-card-link svg{width:.95rem;height:.95rem;}
 
 /* ---------- Pro-tier panel (same outer container as the Solutions
-   grid above -- see home-container usage in index.html) ---------- */
-/* The box is .mp-panel .mp-panel--roomy (SHARED SITE COMPONENTS). */
+   grid above) ---------- */
 .home-pro-panel{margin-top:2.5rem;}
 .home-pro-eyebrow{
   display:block;font-family:var(--chrome-font-mono);font-size:.8rem;font-weight:600;
@@ -5482,33 +5038,23 @@ body,
 
 /* ============================================================
    CALCULATORS INDEX PAGE-SPECIFIC STYLES (calculators.html)
-   This page has no calculator math of its own, just links out to the five
-   calculator pages.
-
-   Reuses .mp-hero/.mp-hero-title/.mp-hero-tagline/.mp-hero-copy
-   verbatim (SHARED CALCULATOR COMPONENTS section above) for the
-   title band. The icon badge is .mp-card-icon (background:ink-900,
-   color:signal-400), the same treatment as .home-calc-row-icon on
-   index.html's Solutions list, so the two places that list the same
-   five calculators match -- including reusing icon-beaker for all
-   five (the shared sprite has no distinct spray-can/paintbrush/layers
-   icons).
-
-   Namespaced under .calc-index-* so nothing here can leak onto other
-   pages -- same discipline as .home-*. The call-to-action button is
-   .mp-btn .mp-btn--primary; .calc-index-cta-btn only adds flex:none.
+   Links out to the five calculator pages. Reuses
+   .mp-hero/.mp-hero-title/.mp-hero-tagline/.mp-hero-copy for the title
+   band. The icon badge is .mp-card-icon (background:ink-900,
+   color:signal-400), with icon-beaker for all five. Namespaced under
+   .calc-index-*. The call-to-action button is .mp-btn .mp-btn--primary;
+   .calc-index-cta-btn only adds flex:none.
    ============================================================ */
 
 /* ---------- Hero photo (calc-hero) ----------
-   The background itself is .mp-hero--photo (SHARED SITE COMPONENTS --
-   PHOTO HERO); this page only supplies its photo and crop. */
+   This page supplies its photo and crop to .mp-hero--photo. */
 .calc-hero{
   --mp-hero-image:url("images/hero-image-calculators.jpg");
   --mp-hero-position:center 50%;
 }
 
-/* The grid is .mp-card-grid (SHARED SITE COMPONENTS); this class stays as
-   the hook for the mobile clearance rule below. */
+/* The grid is .mp-card-grid; this class is the hook for the mobile clearance
+   rule below. */
 
 .calc-index-card-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.25rem;}
 .calc-index-card-icon svg{width:1.2rem;height:1.2rem;}
@@ -5524,8 +5070,7 @@ body,
 .calc-index-card-arrow{width:1rem;height:1rem;transition:transform .15s var(--chrome-ease-smooth);}
 .mp-card--link:hover .calc-index-card-arrow{transform:translateX(2px);}
 
-/* The box is .mp-panel (SHARED SITE COMPONENTS); this adds the row layout
-   and its wider side padding. */
+/* The box is .mp-panel; this adds the row layout and its wider side padding. */
 .calc-index-cta{
   margin-top:1.5rem;padding:1.75rem 2rem;
   display:flex;flex-wrap:wrap;gap:1.25rem;align-items:center;justify-content:space-between;
@@ -5539,49 +5084,30 @@ body,
 
 @media (max-width:575.98px){
   .calc-index-cta{padding:1.5rem;}
-  /* The first (MEKP) card's real height ends close enough to the fixed
-     floating cluster's occupied band (#chemcalc-chatbot, at
-     --chrome-fab-bottom-chat and --chrome-fab-size tall) that the Awlgrip
-     card's tag pill would land inside it at initial paint (scroll 0). Extra
-     clearance after the first card only, so the rest of the stack's spacing
-     is unchanged. */
+  /* Extra clearance after the first (MEKP) card only, keeping the Awlgrip
+     card's tag pill clear of the fixed floating cluster's band. */
   .calc-index-grid > .mp-card:first-child{margin-bottom:3.5rem;}
 }
 
 /* ============================================================
    SERVICES PAGE-SPECIFIC STYLES (services.html)
-   Same .mp-hero reuse as the Calculators index (CALCULATORS INDEX
-   PAGE-SPECIFIC STYLES, above), with the service cards, project
-   showcase, and Custom Estimator rows laid out by .mp-card-grid and
-   .mp-split. This page has no calculator math of its own, just service
-   listings, a real-photo project showcase (with Facebook links), and
-   the Custom Estimator pitch section.
-
-   Namespaced under .services-* so nothing here can leak onto other
-   pages -- same discipline as .home-* and .calc-index-*. Every button is
-   .mp-btn (SHARED SITE COMPONENTS -- BUTTONS), which restates
-   margin-top/font-style/font-size/font-weight in :hover/:visited/:active
-   because the legacy sitewide anchor rule `a, a:visited, a:hover,
-   a:active` wins on any property a new class doesn't itself set, so
-   partial coverage produces a state-to-state size/position jump instead
-   of no coverage at all.
+   Same .mp-hero reuse as the Calculators index, with the service cards,
+   project showcase, and Custom Estimator rows laid out by .mp-card-grid
+   and .mp-split. Namespaced under .services-*. Every button is .mp-btn.
    ============================================================ */
 
 /* ---------- Hero photo (services-hero) ----------
-   The background itself is .mp-hero--photo (SHARED SITE COMPONENTS --
-   PHOTO HERO); this page only supplies its photo and crop. */
+   This page supplies its photo and crop to .mp-hero--photo. */
 .services-hero{
   --mp-hero-image:url("images/Paint repairs - cover image.jpg");
   --mp-hero-position:center 35%;
 }
 
 /* ---------- Section heading/lead (centered) ---------- */
-/* Section title and lead are .mp-section-title and .mp-section-lead. */
 
 /* ---------- Service cards grid ----------
    The grid is .mp-card-grid .mp-card-grid--three and each card is
-   .mp-card .mp-card--stack (SHARED SITE COMPONENTS); this page adds no
-   rules of its own for it. */
+   .mp-card .mp-card--stack. */
 /* ---------- Project showcase grid ---------- */
 .services-showcase-img{width:100%;height:12rem;object-fit:cover;display:block;}
 .services-showcase-title{
@@ -5603,7 +5129,7 @@ body,
 .services-estimator-copy-text{font-size:.95rem;line-height:1.6;color:var(--chrome-ink-600);margin:0 0 1.5rem;}
 
 /* The list is .mp-checklist; this adds the room under it and darkens the
-   text, because this column sits on the light page and not in a panel. */
+   text for the light page. */
 .services-estimator-features{margin:0 0 1.75rem;}
 .services-estimator-features li{color:var(--chrome-ink-700);}
 
@@ -5625,24 +5151,15 @@ body,
 
 /* ============================================================
    ABOUT PAGE-SPECIFIC STYLES (about.html)
-   Reuses .mp-hero and .mp-hero-title verbatim for the H1 band (no
-   tagline, no copy paragraph on this page). The two-column grid below it
-   (.about-grid) is .mp-split, which is one column and becomes two at
-   min-width:992px; .about-grid only sets the column ratio.
-
-   Namespaced under .about-* so nothing here can leak onto other pages
-   -- same discipline as .home-*, .calc-index-*, .services-*. The
-   buttons are .mp-btn (SHARED SITE COMPONENTS -- BUTTONS), which
-   restates margin-top, font-style, font-size, and font-weight on
-   :hover, :visited, and :active because the legacy sitewide anchor rule
-   `a, a:visited, a:hover, a:active` wins on any property a new class
-   doesn't itself set. Button spacing uses a flex gap wrapper
-   (.about-cta-list) rather than sibling margins.
+   Reuses .mp-hero and .mp-hero-title for the H1 band (no tagline or copy
+   paragraph). The two-column grid below it (.about-grid) is .mp-split;
+   .about-grid only sets the column ratio. Namespaced under .about-*. The
+   buttons are .mp-btn; button spacing uses a flex gap wrapper
+   (.about-cta-list).
    ============================================================ */
 
 /* ---------- Hero photo (about-hero) ----------
-   The background itself is .mp-hero--photo (SHARED SITE COMPONENTS --
-   PHOTO HERO); this page only supplies its photo and crop. */
+   This page supplies its photo and crop to .mp-hero--photo. */
 .about-hero{
   --mp-hero-image:url("images/IMG_20230306_131440.jpg");
   --mp-hero-position:center 52%;
@@ -5652,15 +5169,13 @@ body,
 
 /* ---------- Story card (left column) ----------
    The card is .mp-card .mp-card--roomy .mp-prose and each block is an
-   .mp-prose-section (SHARED SITE COMPONENTS). */
+   .mp-prose-section. */
 
 /* ---------- Sidebar (right column) ---------- */
 .about-sidebar{display:flex;flex-direction:column;gap:1.5rem;}
 
-/* The list is .mp-checklist. */
-
-/* The card itself is .mp-card .mp-card--flat; this class stays only as the
-   hook for the heading below. */
+/* The card itself is .mp-card .mp-card--flat; this class is the hook for the
+   heading below. */
 .about-explore-card h2{
   font-family:var(--chrome-font-sans);font-size:1.2rem;font-weight:700;
   color:var(--chrome-ink-900);margin:0 0 1.1rem;
@@ -5673,20 +5188,15 @@ body,
 /* ============================================================
    TRELLO-SETUP PAGE-SPECIFIC STYLES (trello-setup.html)
 
-   What is shared (SHARED SITE COMPONENTS above): the hero (.mp-hero), the
-   .mp-split grid on the light canvas, the dark box (.mp-panel), the paper
-   box (.mp-card, with --roomy and --flush), the check-mark list
-   (.mp-checklist), the divided list (.mp-resource-links), the step number
-   badge (.mp-card-icon), the pill button (.mp-btn), and .sr-only. What is
-   here is what only this page has: the example Trello card, the checkbox
-   rows in "What you will need", the jump rail, the numbered step list with
-   its connecting line, the lettered sub-steps, the notes, the code-chip
-   links, and the troubleshooting table.
+   Page-specific parts: the example Trello card, the checkbox rows in
+   "What you will need", the jump rail, the numbered step list with its
+   connecting line, the lettered sub-steps, the notes, the code-chip
+   links, and the troubleshooting table. The rest uses the shared hero,
+   .mp-split grid, .mp-panel, .mp-card, .mp-checklist, .mp-resource-links,
+   .mp-card-icon, .mp-btn and .sr-only.
 
    Every link styled here restates margin-top, font-style, font-size,
-   font-weight, and color on :visited, :hover, and :active, because the
-   legacy sitewide anchor rule `a, a:visited, a:hover, a:active` wins on
-   any property a new class does not itself set.
+   font-weight, and color on :visited, :hover, and :active.
    ============================================================ */
 
 /* The heading in the two light boxes ("What you will need" and
@@ -5901,38 +5411,21 @@ h2.trello-setup-title{
 
 /* ============================================================
    KITS PAGE-SPECIFIC STYLES (kits.html)
-   Reuses .mp-hero/.mp-hero-title/.mp-hero-tagline/.mp-hero-copy verbatim
-   for the H1 band. The "Need a Custom Solution?" 2-card row is an
-   .mp-card-grid of .mp-card boxes inside the .kits-custom-section
-   wrapper.
+   Reuses .mp-hero/.mp-hero-title/.mp-hero-tagline/.mp-hero-copy for the
+   H1 band. The "Need a Custom Solution?" 2-card row is an .mp-card-grid
+   of .mp-card boxes inside the .kits-custom-section wrapper.
 
-   main.js's Supabase-backed product list (#product-list-container,
-   #search-input, #filter-buttons/.filter-btn, .collapsible/.content,
-   .star-toggle) depends on those exact ids/classes and DOM structure, so
-   they are styled in place, with no markup changes. #search-input, .collapsible/.content/
-   .star-toggle and .filter-btn also have older rules higher up this file
-   (the "Filter Buttons" through "Search Input" blocks, plus "Quick Wins
-   Touch-spacing"); kits.html is the only page that references any of
-   them. #search-input is an ID selector, so this section's override is
-   also written as #search-input (equal specificity, later source order
-   wins) rather than a class, which an ID would beat regardless of source
-   order. .filter-btn/.collapsible/.content/.star-toggle are plain
-   classes, so same specificity + later order is enough. The custom-kit
-   wrapper is a plain .kits-custom-section class (no ID), so there is no
-   ID-vs-class specificity fight there either.
+   The product list (#product-list-container, #search-input,
+   #filter-buttons/.filter-btn, .collapsible/.content, .star-toggle) is
+   styled in place. #search-input, .collapsible/.content/.star-toggle and
+   .filter-btn also have rules higher up this file (the "Filter Buttons"
+   through "Search Input" blocks, plus "Quick Wins Touch-spacing").
 
-   Namespaced under .kits-* so nothing here can leak onto other pages
-   -- same discipline as .home-*, .calc-index-*, .services-*, .about-*.
-   The buttons are .mp-btn (SHARED SITE COMPONENTS -- BUTTONS), which
-   restates margin-top, font-style, font-size, and font-weight on
-   :hover/:visited/:active because the legacy sitewide anchor rule
-   `a, a:visited, a:hover, a:active` wins on any property a new class
-   doesn't itself set.
+   Namespaced under .kits-*. The buttons are .mp-btn.
    ============================================================ */
 
 /* ---------- Hero photo (kits-hero) ----------
-   The background itself is .mp-hero--photo (SHARED SITE COMPONENTS --
-   PHOTO HERO); this page only supplies its photo and crop. */
+   This page supplies its photo and crop to .mp-hero--photo. */
 .kits-hero{
   --mp-hero-image:url("images/IMG_20230802_190851.jpg");
   --mp-hero-position:center 50%;
@@ -5950,9 +5443,7 @@ h2.trello-setup-title{
 
 .kits-custom-footnote{font-size:.85rem;color:var(--chrome-ink-500);text-align:center;margin:1.5rem 0 0;}
 
-/* ---------- Search + filter toolbar (sticky) ----------
-   .header is position:relative (not fixed; see the legacy .header rule
-   under "Header & Nav"), so top:0 needs no offset for a fixed header. */
+/* ---------- Search + filter toolbar (sticky) ---------- */
 .kits-toolbar{
   position:sticky;top:0;z-index:40;
   max-width:1100px;margin:0 auto 1.5rem;padding:1rem 1.5rem;
@@ -5995,7 +5486,6 @@ h2.trello-setup-title{
 .kits-product-panel{
   max-width:1100px;margin:0 auto 3rem;padding:0 1.5rem;
 }
-/* The title is .mp-section-title .mp-section-title--small. */
 .kits-product-disclosure{font-size:.8rem;color:var(--chrome-ink-500);text-align:center;margin:0 0 .5rem;}
 .kits-product-intro{font-size:.9rem;color:var(--chrome-ink-600);text-align:center;margin:0 0 1.5rem;}
 
@@ -6006,29 +5496,18 @@ h2.trello-setup-title{
   box-shadow:var(--chrome-shadow-panel);
   text-transform:uppercase;
 }
-/* Section names come straight from affiliate_materials.section and their case
-   varies ("Mask Filter Kits" is stored title-case, unlike the other 6
-   sections' all-caps values), so the case is evened out at the CSS layer and
-   works for any future section name. text-transform is inherited by ::after,
-   so it is explicitly reset here to keep the collapse/expand chevron's own
-   content ("v"/">") unchanged: text-transform:uppercase would otherwise turn
-   its lowercase "v" into "V", a different glyph shape. */
+/* Section names are uppercased with text-transform; the ::after chevron
+   resets text-transform and keeps its own "v"/">" content. */
 .collapsible::after{color:var(--chrome-ink-600);text-transform:none;}
 .content{
   background:var(--chrome-paper-card);border:1px solid var(--chrome-paper-line);border-top:none;
 }
-/* .content's own padding is 0 (see the legacy .content rule higher up) so
-   .content's overflow:hidden actually clips this <ul> (its own padding) when
-   max-height is 0 -- padding on .content itself would stay visible as a solid
-   band regardless of max-height, since overflow:hidden clips a box's
-   CHILDREN, not its own padding. main.js renders exactly one <ul> per
-   .content, never nested, so .content > ul can't double-apply. */
+/* .content's own padding is 0; its overflow:hidden clips this <ul> (which
+   carries the padding) when max-height is 0. There is one <ul> per .content. */
 .content > ul{padding:1em;margin:0;}
-/* Zeroes the last item's bottom margin so the gap above the first item and
-   below the last item are equal (the ul's own padding is 1em top and bottom);
-   without it, the legacy "Quick Wins Touch-spacing" rule's margin-bottom on
-   EVERY li (including the last) stacks on top of the ul's padding-bottom,
-   roughly doubling the bottom gap vs. the top. */
+/* Zeroes the last item's bottom margin, making the gap above the first item
+   and below the last item equal (the ul's own padding is 1em top and
+   bottom). */
 .content ul li:last-child{margin-bottom:0;}
 .content ul li a{color:var(--chrome-ink-900);}
 .content ul li a:hover{color:var(--chrome-signal-600);}
@@ -6044,33 +5523,22 @@ h2.trello-setup-title{
   .kits-filter-clear:not([hidden]){display:inline-block;min-height:44px;}
   .kits-filter-buttons:not(.is-open){display:none;}
   .kits-toolbar:has(.kits-filter-buttons.is-open){position:static;}
-  /* The first custom-services card renders high enough in the initial
-     viewport (scroll 0, 375px) that its right edge would sit under the fixed
-     floating cluster's column (#chemcalc-chatbot/.fab-donate/.help-float-btn,
-     right:var(--chrome-fab-right), --chrome-fab-size wide): without this rule
-     the card's right edge is flush with the cluster's right edge, so the
-     cluster's full column covers it. 5.5rem of extra right clearance on the
-     section wrapper (not the grid/card itself, so the desktop/tablet 2-col
-     layout is unchanged) keeps card content clear of that column. */
+  /* 5.5rem of extra right clearance on the section wrapper (not the grid/card
+     itself), keeping card content clear of the fixed floating cluster's
+     column (#chemcalc-chatbot/.fab-donate/.help-float-btn). */
   .kits-custom-section{padding-right:5.5rem;}
 }
 
 /* ============================================================
    PRINT-ONLY CONTRAST -- SERVICES AND KITS PANEL TEXT
-   The Services and Kits pages color their text dark teal for the light
-   screen canvas (<body class="mp-canvas">). That canvas is screen-only,
-   so in print these two pages still render the legacy dark .container
-   background (#2c2c2e), and dark text would be unreadable against it.
-   The rules below set each element's light (white-based) value for print
-   only; screen rendering is untouched. Each rule keeps at least 4.5:1
-   contrast against that background (.kits-product-disclosure is the
-   tightest).
+   In print, these two pages set each element's light (white-based) text
+   value over the dark .container background (#2c2c2e); screen rendering is
+   untouched. Each rule keeps at least 4.5:1 contrast against that
+   background.
 
-   .mp-section-title and .mp-section-lead are shared with the Home page
-   (a light section with dark text), so those rules are scoped to each
-   page: Services by the hero that sits right before <main>, Kits by
-   .kits-page-main. Every other selector here is used only by these two
-   pages.
+   The .mp-section-title and .mp-section-lead rules are scoped to each page:
+   Services by the hero that sits right before <main>, Kits by
+   .kits-page-main.
    ============================================================ */
 @media print{
   .services-estimator-title{color:var(--chrome-paper-card);}
@@ -6089,21 +5557,17 @@ h2.trello-setup-title{
 
 /* ============================================================
    ESTIMATE HISTORY PAGE-SPECIFIC STYLES (history.html)
-   Everything shareable is shared: .mp-hero (--overlap), .mp-card
-   (--flush), .mp-card-icon (the gate's lock badge), .mp-select (the
-   search field), .mp-btn. What is here is what only this page has.
-   Namespaced .history-*.
+   Shared parts used here: .mp-hero (--overlap), .mp-card (--flush),
+   .mp-card-icon (the gate's lock badge), .mp-select (the search field),
+   .mp-btn. Namespaced .history-*.
 
-   The status control is the real native <select> (history.js still calls
-   updateStatus() on change and writes to Supabase), styled as a colored
-   chip: appearance:none, a per-status color, and a chevron. There are
-   seven statuses; in progress, completed and invoiced follow the existing
-   palette (amber and teal steps).
+   The status control is the native <select>, styled as a colored chip:
+   appearance:none, a per-status color, and a chevron. There are seven
+   statuses; in progress, completed and invoiced use the amber and teal
+   steps.
 
    Links and buttons restate margin-top, font-style, font-size, font-weight,
-   and color on :visited, :hover, and :active, because the legacy sitewide
-   anchor rule `a, a:visited, a:hover, a:active` wins on any property a new
-   class does not itself set.
+   and color on :visited, :hover, and :active.
    ============================================================ */
 
 /* ---------- Hero: title + New Estimate on the left, plan pill on the right ---------- */
@@ -6204,7 +5668,7 @@ h2.trello-setup-title{
 .history-search-input{padding:.625rem .875rem .625rem 2.5rem;font-size:.875rem;font-weight:400;}
 
 /* ---------- Desktop table (md and up) ---------- */
-/* position:relative so the buttons' absolutely-positioned .sr-only labels are clipped by the scroll area, not the page */
+/* position:relative on the scroll area, which clips the buttons' absolutely-positioned .sr-only labels */
 .history-table-wrap{position:relative;display:none;overflow-x:auto;}
 @media (min-width:768px){.history-table-wrap{display:block;}}
 .history-table{width:100%;margin:0;border-collapse:collapse;text-align:left;}
@@ -6252,8 +5716,7 @@ h2.trello-setup-title{
 }
 .history-status option{background:#ffffff;color:var(--chrome-ink-900);text-decoration:none;}
 .history-status--draft{background-color:var(--chrome-paper-muted);color:var(--chrome-ink-600);border-color:var(--chrome-paper-line);}
-/* Dark ink text keeps the pale-amber chip above 4.5:1 contrast (signal-600
-   text measures only 3.78:1 on signal-50 at 12px). */
+/* Dark ink text on the pale-amber chip, above 4.5:1 contrast. */
 .history-status--sent{background-color:var(--chrome-signal-50);color:var(--chrome-ink-800);border-color:var(--chrome-signal-200);}
 .history-status--approved{background-color:rgba(15,122,133,.1);color:var(--chrome-sea-600);border-color:rgba(15,122,133,.2);}
 .history-status--in-progress{background-color:var(--chrome-signal-200);color:var(--chrome-ink-900);border-color:var(--chrome-signal-400);}
@@ -6324,34 +5787,23 @@ h2.trello-setup-title{
 
 /* ============================================================
    LEGAL DOCUMENT PAGE STYLES (privacy.html / terms.html / cookie.html / legal.html)
-   One shared "legal document" layout applied to all four pages: the
-   title band reuses .mp-hero, .mp-hero-title, and .mp-hero-tagline
-   verbatim (the tagline carries each page's own "Effective date" line,
-   which differs between pages and is not synced; legal.html has no
+   One shared legal document layout for all four pages: the title band
+   reuses .mp-hero, .mp-hero-title, and .mp-hero-tagline (legal.html has no
    tagline), then a two-column layout (.legal-doc-layout) with the
    document card on the left (.legal-doc-article) and a small sticky card
    on the right (.legal-doc-sidebar) listing all four legal documents with
-   the current one marked via aria-current="page". There is no client-side
-   router, so each page is its own static HTML file and its sidebar links
-   to the other three real .html files. The two-column split is .mp-split
-   (one column, two from min-width:992px); .legal-doc-layout only sets the
-   column ratio.
+   the current one marked via aria-current="page". The two-column split is
+   .mp-split; .legal-doc-layout only sets the column ratio.
 
-   Namespaced under .legal-doc-* so nothing here can leak onto other
-   pages, same discipline as .home-, .calc-index-, .services-, .about-,
-   and .kits- classes. .legal-doc-nav-link declares margin-top,
-   font-style, font-size, and font-weight explicitly in its base rule AND
-   replicates them across :hover, :visited, and :active -- the legacy
-   sitewide anchor rule `a, a:visited, a:hover, a:active` wins on any
-   property a new class doesn't itself set. Colors are repeated on
-   :visited for the same reason. Links inside the document text are
-   .mp-prose a (SHARED SITE COMPONENTS).
+   Namespaced under .legal-doc-*. .legal-doc-nav-link declares margin-top,
+   font-style, font-size, and font-weight in its base rule and repeats them
+   across :hover, :visited, and :active; colors are repeated on :visited.
+   Links inside the document text are .mp-prose a.
    ============================================================ */
 
 /* The page is <body class="mp-canvas">, the two columns are .mp-split,
-   and the document text is .mp-card .mp-card--roomy .mp-prose (SHARED
-   SITE COMPONENTS above); this page keeps only its column widths and the
-   document switcher below. */
+   and the document text is .mp-card .mp-card--roomy .mp-prose; this page
+   keeps only its column widths and the document switcher below. */
 .legal-doc-layout{--mp-split-cols:minmax(0,1fr) 17rem;}
 .legal-doc-article{min-width:0;}
 
@@ -6386,9 +5838,8 @@ h2.trello-setup-title{
 }
 .legal-doc-nav-link:active{background:var(--chrome-paper-muted);color:var(--chrome-sea-600);}
 
-/* Current document: solid dark chip plus the amber accent bar, so it
-   reads as "you are here" without relying on color alone (the dark fill
-   and the inset bar both differ from the idle links). */
+/* Current document: solid dark chip plus the amber accent bar, both
+   different from the idle links. */
 .legal-doc-nav-link[aria-current="page"],
 .legal-doc-nav-link[aria-current="page"]:hover,
 .legal-doc-nav-link[aria-current="page"]:visited,
@@ -6400,13 +5851,11 @@ h2.trello-setup-title{
 
 /* ============================================================
    HOW WE COMPARE (.cmp-*) -- compare.html and the per-calculator dialog
-   The charts, the jump cards, the trust panel and the dialog are drawn by
-   compare.js from one set of copy; this section only styles them.
-   Reused as-is: .mp-hero / .mp-hero-split / .mp-hero-aside (the title band
-   and its box), .mp-card .mp-card--link (the jump cards), .mp-panel and
-   .mp-panel-title (the dark trust panel, the same family as the Calculators
-   index call-to-action), .mp-btn (the buttons). Namespaced under .cmp-* so
-   nothing here leaks onto other pages.
+   Styles the charts, the jump cards, the trust panel and the dialog.
+   Reuses .mp-hero / .mp-hero-split / .mp-hero-aside (the title band and
+   its box), .mp-card .mp-card--link (the jump cards), .mp-panel and
+   .mp-panel-title (the dark trust panel), .mp-btn (the buttons).
+   Namespaced under .cmp-*.
    ============================================================ */
 
 /* A row of buttons under a title band's copy. Used by calculators.html
@@ -6473,8 +5922,7 @@ h2.trello-setup-title{
 .cmp-note-row{margin-top:1rem;}
 
 /* The teal text links ("Open the calculator", "See all comparisons"). Every
-   state restates color, weight, margin and style: the legacy sitewide anchor
-   rule (a, a:visited, a:hover, a:active) otherwise wins on each one. */
+   state restates color, weight, margin and style. */
 .cmp-open-link,
 .cmp-open-link:visited,
 .cmp-open-link:active{
@@ -6648,8 +6096,8 @@ h2.trello-setup-title{
    CALCULATOR "HOW IT WORKS" CARD (.calc-howto)
    The visible copy of each calculator's "How to Use" help text, between the
    calculator and the Tips/Other Calculators cards. The card itself is .mp-card
-   .mp-card--roomy .mp-prose (SHARED SITE COMPONENTS); this only spaces it like
-   the .mp-resources-grid that follows it.
+   .mp-card--roomy .mp-prose; this only spaces it like the .mp-resources-grid
+   that follows it.
    ============================================================ */
 .calc-howto{margin-top:2rem;}
 .calc-howto > p{max-width:48rem;}
@@ -6687,18 +6135,38 @@ h2.trello-setup-title{
 .form-error{margin:0;font-size:.85rem;font-weight:600;color:#b42318;}
 
 /* ---------- Amazon Associates statement: chatbot product suggestions, estimator Buy links, products list ---------- */
-/* Small but readable on the light surfaces it sits on (white card, chatbot bubble): --chrome-ink-600 is well above 4.5:1 there. */
+/* Small text on the light surfaces it sits on (white card, chatbot bubble), in --chrome-ink-600. */
 .amazon-disclosure-note{margin:.5rem 0 0;font-size:.75rem;line-height:1.4;color:var(--chrome-ink-600);}
 .chatbot-message p.amazon-disclosure-note{margin:.5rem 0 0;color:var(--chrome-ink-600);}
-/* kits.html already carries the sentence in its own disclosure paragraphs; products.html is also injected there as the fallback list. */
+/* Hides the direct disclosure in the products list. */
 #product-list-container .products-direct-disclosure{display:none;}
 
 /* ============================================================
-   ADD TO TRELLO: WHICH VERSION (popup in estimate.html, buttons made by trello.js _pdfAskView)
-   Uses the shared .modal-overlay / .modal-box / .btn-modal-* rules; only what they do not cover is here.
+   ADD TO TRELLO: WHICH VERSION (popup in estimate.html)
+   Builds on the shared .modal-overlay / .modal-box / .btn-modal-* rules.
    ============================================================ */
 .trello-pdf-choice-box { max-width: 460px; }
 .trello-pdf-warning { color: #c0392b; font-weight: 600; font-size: 0.9rem; line-height: 1.4; margin: 0 0 1rem; }
 .trello-pdf-choice-buttons { display: flex; flex-direction: column; gap: 0.6rem; }
 .trello-pdf-choice-btn { width: 100%; padding: 0.6rem 0.9rem; font-size: 0.95rem; text-align: center; }
 .trello-pdf-choice-btn.btn-modal-secondary { font-size: 0.95rem; }
+
+/* ============================================================
+   TRAINING PAGE (training.html) AND THE LINKS TO IT
+   .training-lines: the price lines of a booking card (a .mp-checklist on a light card).
+   .training-actions: the booking buttons at the bottom of a card.
+   .training-faq: the questions card; its first question starts at the top edge.
+   .mp-inline-link: a text link inside a card or the Help dialog.
+   ============================================================ */
+.training-lines{margin:0 0 1.25rem;}
+.training-faq > h3:first-child{margin-top:0;}
+.training-lines li{color:var(--chrome-ink-600);font-size:.88rem;}
+.training-actions{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;margin-top:auto;}
+.training-actions .mp-btn:hover,.training-actions .mp-btn:active,.training-actions .mp-btn:visited{margin-top:0;}
+.mp-inline-link,.mp-inline-link:visited{
+  color:var(--chrome-sea-600);margin-top:0;font-size:1em;font-weight:600;font-style:normal;
+  text-decoration:underline;text-underline-offset:2px;
+}
+.mp-inline-link:hover,.mp-inline-link:active{
+  color:var(--chrome-ink-950);margin-top:0;font-size:1em;font-weight:600;font-style:normal;text-decoration:underline;
+}

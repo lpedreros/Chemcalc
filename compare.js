@@ -1,28 +1,19 @@
 /* ============================================================
-   compare.js -- "How We Compare": the comparison copy (single source) and the
-   code that draws it.
+   compare.js -- "How We Compare": the comparison copy and the code that
+   draws it.
 
-   Used in two places, both reading the same data below so the copy cannot
-   drift between them:
+   Used in two places, both reading the same data below:
      1. compare.html -- the full index: hero numbers, a jump card per
         calculator, one chart section per calculator, the trust panel.
-        The page is shipped PRE-RENDERED: tools/build_compare.mjs runs this
+        The page is pre-rendered by tools/build_compare.mjs, which runs this
         file against a small DOM stand-in and writes the result into
-        compare.html between <!-- cmp-prerender:... --> markers (so crawlers
-        that do not run JavaScript read the full page). After editing the
-        copy below, run `node tools/build_compare.mjs`; `--check` fails if
-        compare.html is out of date. In the browser, a container that already
-        has content is not redrawn.
-     2. Each calculator page -- a hero button
-        <button class="mp-btn mp-btn--ghost" data-compare-open="SLUG"> opens a
-        dialog showing that one calculator's chart. The dialog is built on
-        first use; there is no page navigation.
+        compare.html. In the browser, a container that already has content
+        is not redrawn.
+     2. Each calculator page -- a hero button carrying a data-compare-open
+        attribute (the calculator slug) opens a dialog showing that one
+        calculator's chart. The dialog is built on first use.
 
-   The copy is the Editor-reviewed final text (2026-10-19). Do not reword it
-   here; change it in this one place.
-
-   Everything is built with createElement/textContent (no innerHTML), so the
-   copy can contain "&", "<" or quotes without escaping.
+   Everything is built with createElement/textContent (no innerHTML).
    ============================================================ */
 (function () {
   'use strict';
@@ -155,7 +146,7 @@
     return node;
   }
 
-  // Lucide-style 24x24 stroke icons (the site sprite has no check, minus or arrow glyphs).
+  // Lucide-style 24x24 stroke icons.
   var ICONS = {
     check: ['M20 6 9 17l-5-5'],
     minus: ['M5 12h14'],
@@ -279,10 +270,9 @@
   }
 
   /* ---------- compare.html ---------- */
-  // Fills the three containers of compare.html. A container that already has content is left alone: the page is
-  // shipped pre-rendered by tools/build_compare.mjs (which runs this very function), so crawlers that do not run
-  // JavaScript see the full page; this only fills a container that was shipped empty.
-  // `targets` ({jump, sections, trust}) lets tests render into detached containers.
+  // Fills the three containers of compare.html. A container that already has content is left alone; this only
+  // fills a container that was shipped empty.
+  // `targets` (an object with jump, sections and trust containers) replaces the page's own containers.
   function renderIndexPage(targets) {
     var jump = targets ? targets.jump : document.getElementById('cmpJump');
     var sections = targets ? targets.sections : document.getElementById('cmpSections');
@@ -352,7 +342,7 @@
       });
     }
 
-    // The sections did not exist when the browser first tried to follow a #mekp style link.
+    // Scrolls to the section named in the URL hash.
     if (!targets && location.hash.length > 1) {
       var target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
       if (target) target.scrollIntoView();
@@ -419,7 +409,7 @@
     document.addEventListener('keydown', onKeydown, true);
     document.addEventListener('focusin', onFocusin, true);
     closeBtn.focus();
-    // next frame, so the opening transition runs
+    // next frame
     window.requestAnimationFrame(function () { if (modal) modal.root.classList.add('is-open'); });
   }
 
@@ -452,7 +442,7 @@
     else if (!e.shiftKey && (active === last || !modal.dialog.contains(active))) { e.preventDefault(); first.focus(); }
   }
 
-  // Catches focus that gets out by other routes (a click on the floating help/chat buttons, a screen reader cursor).
+  // Returns focus to the close button when it moves outside the dialog.
   function onFocusin(e) {
     if (modal && !modal.dialog.contains(e.target)) modal.closeBtn.focus();
   }
@@ -472,6 +462,6 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  // For tests and debugging.
+  // Exposes the module on window.
   window.ChemCalcCompare = { comparisons: COMPARISONS, trust: TRUST, lastChecked: LAST_CHECKED, open: openModal, close: closeModal, renderInto: renderIndexPage };
 }());

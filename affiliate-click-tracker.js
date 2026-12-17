@@ -12,8 +12,6 @@
 //
 // DEPENDENCIES:
 //   - Requires _sb (supabase-client.js) only at click time, not at load.
-//   - Load order vs. the Supabase CDN + supabase-client.js does not matter.
-//   - Safe to load before or after affiliate_links.js / main.js.
 // ============================================================
 
 (function () {

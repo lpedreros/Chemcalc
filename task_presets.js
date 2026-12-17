@@ -37,7 +37,6 @@ var TASK_PRESETS = [];
 
   } catch (err) {
     console.error("Failed to load task presets from Supabase:", err.message);
-    // No fallback — Supabase is the single source of truth.
-    // TASK_PRESETS remains empty; the UI should handle this gracefully.
+    // On failure TASK_PRESETS stays empty.
   }
 })();

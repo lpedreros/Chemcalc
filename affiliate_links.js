@@ -1,13 +1,10 @@
 /* ============================================================
    affiliate_links.js
    Loads affiliate product links from Supabase 'affiliate_materials' table.
-   Source of truth: Supabase. No hardcoded fallback.
+   No hardcoded fallback.
 
    Populates: affiliateLinksData = { aff_key: { id, name, url, tags, grit }, ... }
-   Used by: estimate.js → getAffiliateLink(key); material-selection.js's
-   getCandidateRows() (tags/grit added for its tag-driven selection --
-   MEKP/ClothCalc/Awlgrip's own materials suggestions, reusing this same
-   fetch rather than opening a second one against the same table).
+   Used by: estimate.js getAffiliateLink(key) and material-selection.js getCandidateRows().
    ============================================================ */
 
 var affiliateLinksData = {};
@@ -40,7 +37,6 @@ var affiliateLinksData = {};
 
   } catch (err) {
     console.error("Failed to load affiliate links from Supabase:", err.message);
-    // No fallback — Supabase is the single source of truth.
-    // affiliateLinksData remains empty; affiliate link buttons will be hidden.
+    // On failure affiliateLinksData stays empty and affiliate link buttons are hidden.
   }
 })();

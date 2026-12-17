@@ -5,9 +5,8 @@
    The statuses an estimate can have, the chip-styled <select> that shows
    and changes one, and the save. history.html (history.js) and the Estimate
    History preview on estimate.html (estimate.js) both draw and save a status
-   through this file, so a status is defined and written in one place. The
-   chip colors are the .history-status--* rules in style.css. The save needs
-   supabase-client.js (_sb) loaded first.
+   through this file. The chip colors are the .history-status--* rules in
+   style.css. The save uses the supabase-client.js client (_sb).
    ============================================================ */
 
 var STATUS_LABELS = {
@@ -42,8 +41,7 @@ function estimateStatusSelectHtml(id, status, num, handler) {
 /* Save the status chosen in selectEl. Only once Supabase confirms the row was updated are the colors changed: every copy of that
    estimate's select on the page is recolored (history.html draws the same estimate twice: desktop table and mobile list) and its
    data-prev is moved to the new status; the new status is returned and the caller updates its own cache. On any failure (no client,
-   an error, or no row updated, which is what a blocked update looks like) every copy goes back to the previous status and null is
-   returned: the caller must then leave its cache alone. */
+   an error, or no row updated) every copy goes back to the previous status and null is returned. */
 async function saveEstimateStatus(id, selectEl) {
   var newStatus = selectEl.value;
   var prev = selectEl.getAttribute('data-prev') || 'draft';

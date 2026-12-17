@@ -153,7 +153,7 @@ async function _trelloOnTokenReceived(token) {
   _trelloKey = '';
   _trelloConnected = true;
   var live = (typeof getProfile === 'function') ? getProfile() : null;
-  if (live) live.trello_connected = true; // so reopening the modal still shows it connected
+  if (live) live.trello_connected = true; // the profile held in memory shows it connected
   var keyEl = document.getElementById('trelloApiKey');
   if (keyEl) keyEl.value = '';
   _trelloShowConnectedUI(true);
@@ -264,8 +264,7 @@ function _trelloSetListOption(id, name) {
 
 /* -- Collect Trello settings from modal (called by saveBusinessInfo) */
 function trelloCollectSettings() {
-  // Only the board/list choice. The key and token are written by the server when Trello is connected; the database does not
-  // let the browser read or write them, so they are never part of a profile save.
+  // Only the board/list choice; the key and token are not part of a profile save.
   var boardSel = document.getElementById('trelloBoardSelect');
   var listSel  = document.getElementById('trelloListSelect');
 
@@ -283,7 +282,7 @@ function trelloCollectSettings() {
 }
 
 /* -- Disconnect Trello ----------------------------------------
-   The server clears the six Trello columns on the user's own profile row (the browser may no longer write the key and token)
+   The server clears the six Trello columns on the user's own profile row
    and revokes the token at Trello. Only when that succeeds is the page state cleared and the "not connected" look shown.
    A failure leaves everything as it was and says so. */
 async function trelloDisconnect() {
@@ -310,7 +309,7 @@ async function trelloDisconnect() {
       return;
     }
     var live = (typeof getProfile === 'function') ? getProfile() : null;
-    if (live) Object.assign(live, cleared); // so reopening the modal shows the disconnected state
+    if (live) Object.assign(live, cleared); // the profile held in memory shows the disconnected state
   }
 
   _trelloConnected = false;
@@ -327,10 +326,10 @@ async function trelloDisconnect() {
 
 /* -- Auto-save the board/list choice ---------------------------
    Fires from the list picker's onchange, once a board AND a list are both chosen, and writes the four board/list columns
-   straight to the user's own profile row (the browser may still write these; the key and token are server-only). Changing
-   only the board does not save: the old list belongs to the old board, so saving would store a mismatched pair. The board
+   straight to the user's own profile row. Changing
+   only the board does not save: the board
    change just loads that board's lists ("Select a list."), and the pair is saved when a list is picked. Business > Save
-   Business Info still merges trelloCollectSettings() and does the same write, so the two never disagree. */
+   Business Info also merges trelloCollectSettings() and does the same write. */
 async function trelloSaveBoardList() {
   var boardSel = document.getElementById('trelloBoardSelect');
   var listSel  = document.getElementById('trelloListSelect');
@@ -357,9 +356,8 @@ async function trelloSaveBoardList() {
   var live = (typeof getProfile === 'function') ? getProfile() : null;
   if (failure) {
     console.warn('Trello board/list save error:', failure);
-    // Nothing was saved, so fall back to what is saved: Add to Trello reads these four values, and it must not use a choice that
-    // never reached the account. The list picker goes back to its placeholder because choosing the same list again fires no
-    // change event, so "try again" would otherwise do nothing; picking the list again saves it.
+    // Nothing was saved: fall back to what is saved (Add to Trello reads these four values).
+    // The list picker goes back to its placeholder; picking the list again saves it.
     _trelloBoardId   = (live && live.trello_board_id)   || '';
     _trelloBoardName = (live && live.trello_board_name) || '';
     _trelloListId    = (live && live.trello_list_id)    || '';
@@ -368,14 +366,13 @@ async function trelloSaveBoardList() {
     _trelloSetStatus('Couldn\u2019t save board and list (' + failure + '). Choose the list again to retry.', true);
     return;
   }
-  if (live) Object.assign(live, settings); // so reopening the modal still shows the saved choice
+  if (live) Object.assign(live, settings); // the profile held in memory takes the saved choice
   _trelloSetStatus('Board and list saved.', false);
 }
 
 /* -- Main: Add to Trello -----------------------------------
-   Order (Stage 3): guard on, the choice popup (Itemized and Internal only), save the estimate, collect the data, make the PDF
-   on the server, THEN create the card, THEN attach. The PDF is made before the card exists, so a failed render never leaves a
-   card behind without the user's say. A second card is never created: if the PDF cannot be made the user is asked, and if the
+   Order: guard on, the choice popup (Itemized and Internal only), save the estimate, collect the data, make the PDF
+   on the server, then create the card, then attach. If the PDF cannot be made the user is asked, and if the
    attach fails after the card exists the user is told and nothing is retried.
    An estimate that is already on a card asks first: update that card (see _trelloUpdateCard), create a new one, or cancel. */
 var _trelloAddBusy = false;   // the in-flight guard: set at the first press, cleared in a finally on every way out
@@ -413,11 +410,13 @@ async function addToTrello() {
 
 var _logoCatchUpTried = {};   // addresses already tried on this page load (memory only, no browser storage)
 
-/* The amounts on screen, read the way updateSummary() reads them: each repair's Labor Subtotal (in the order of data.tasks),
-   the Materials subtotal with markup, and the hourly rate those prices were worked out with. */
+/* The amounts on screen, read the way updateSummary() reads them: each repair's Labor Subtotal and data-task-id (in the order
+   of data.tasks), the Materials subtotal with markup, and the hourly rate those prices were worked out with. */
 function _cardMoney() {
+  var cards = document.querySelectorAll('.repair-card');
   return {
-    taskPrices: Array.prototype.map.call(document.querySelectorAll('.repair-card'), function (card) {
+    taskIds: Array.prototype.map.call(cards, function (card) { return card.getAttribute('data-task-id'); }),
+    taskPrices: Array.prototype.map.call(cards, function (card) {
       var subtotal = document.getElementById('taskSubtotal' + card.getAttribute('data-task-id'));
       return subtotal ? parseCurrency(subtotal.textContent) : 0;
     }),
@@ -439,6 +438,11 @@ async function _addToTrelloRun() {
   var statusEl = document.getElementById('trelloSendStatus');
   function setStatus(msg) { if (statusEl) statusEl.textContent = msg; }
 
+  // 0. The amounts are checked to add up before anything is asked, saved or sent
+  var firstData = (typeof collectEstimateData === 'function') ? collectEstimateData() : {};
+  var firstProblem = _cardSumProblem(firstData, _cardMoney());
+  if (firstProblem) { alert(firstProblem); return; }
+
   // 1. Which version goes on the card: the view the user is on; Itemized and Internal ask first, Summary does not
   var current = _snapView(window.currentPrintStyle);
   var view = await _pdfAskView(current);
@@ -450,7 +454,7 @@ async function _addToTrelloRun() {
   var estimateUUID = null;
   try {
     if (typeof window.saveCurrentEstimate === 'function' || typeof saveEstimateToSupabase === 'function') {
-      // saveCurrentEstimate updates the saved estimate on screen (no duplicate row); the old call is only a fallback
+      // saveCurrentEstimate updates the saved estimate on screen (no duplicate row)
       var saveResult = (typeof window.saveCurrentEstimate === 'function')
         ? await window.saveCurrentEstimate()
         : await saveEstimateToSupabase((typeof collectEstimateData === 'function') ? collectEstimateData() : {});
@@ -472,14 +476,10 @@ async function _addToTrelloRun() {
     ? 'https://chemcalc.co/estimate.html?draft=' + estimateUUID
     : 'https://chemcalc.co/estimate.html';
 
-  // Nothing goes to Trello unless the task prices the card will list and the materials add up to the total
-  var sumProblem = _cardSumProblem(data, money);
-  if (sumProblem) { setStatus(''); alert(sumProblem); return; }
-
   var desc = _cardDescription(data, money, estimateLink);
 
   // 3a. Is this estimate already on a card? The user decides what happens before anything is rendered.
-  var existing = null, cardNotice = '';
+  var existing = null, mergedDesc = '', cardNotice = '';
   var linkedId = await _trelloLinkedCard(estimateUUID);
   if (linkedId === null && !confirm('Could not check whether this estimate is already on a Trello card. Create a new card?')) { setStatus(''); return; }
   if (linkedId) {
@@ -500,13 +500,22 @@ async function _addToTrelloRun() {
     if (state && state.found) {
       var choice = await _trelloAskUpdate(state.card);
       if (!choice) { setStatus(''); return; }   // Cancel: the estimate stays saved, Trello is untouched
-      if (choice === 'update') existing = state;
+      if (choice === 'update') {
+        existing = state;
+        mergedDesc = _cardMerge(state.card.desc, desc);
+        if (mergedDesc.length > _CARD_DESC_MAX) {
+          setStatus('');
+          alert('The Trello card was not changed: its description would be ' + mergedDesc.length + ' characters, and Trello allows ' + _CARD_DESC_MAX +
+            '. Nothing was uploaded. The estimate is saved. Shorten the notes on the card, then press Add to Trello again.');
+          return;
+        }
+      }
     }
   }
 
-  // 3b. A logo saved before the copy existed is copied now, once per address per page load (kept in memory only: a failure is not retried
+  // 3b. A logo saved without a copy is copied now, once per address per page load (kept in memory only: a failure is not retried
   //     until the page is reloaded). The answer is ignored: a failure changes nothing, the logo-omitted sentence still applies.
-  //     logoImportCopy redraws the page header, so the live #printLogoImg holds the copy's address before the snapshot clones the page.
+  //     logoImportCopy redraws the page header; the live #printLogoImg holds the copy's address before the snapshot clones the page.
   if (typeof logoCopyNeeded === 'function' && typeof logoImportCopy === 'function') {
     try {
       var logoProfile = (typeof getProfile === 'function') ? getProfile() : null;
@@ -545,7 +554,7 @@ async function _addToTrelloRun() {
   }
 
   if (existing) {
-    await _trelloUpdateCard(existing, { data: data, view: view, cardName: cardName, desc: desc, pdfBase64: pdfBase64, logoNote: logoNote, estimateId: estimateUUID, setStatus: setStatus });
+    await _trelloUpdateCard(existing, { data: data, view: view, desc: desc, mergedDesc: mergedDesc, pdfBase64: pdfBase64, logoNote: logoNote, estimateId: estimateUUID, setStatus: setStatus });
     return;
   }
 
@@ -555,9 +564,9 @@ async function _addToTrelloRun() {
     var cardRes = await _trelloCall({ action: 'card', idList: _trelloListId, name: cardName, desc: desc });
     var card = cardRes.card;
 
-    // Save the new card's id back onto the estimate row, so history.html can show its "in Trello" badge.
-    // The card already exists at this point, so a failed write here only logs a warning and never
-    // changes the alert below. (Supabase returns errors instead of throwing, hence the .error check.)
+    // Save the new card's id back onto the estimate row.
+    // The card already exists at this point; a failed write here only logs a warning and does not
+    // change the alert below.
     if (estimateUUID && card && card.id) {
       try {
         var linkResult = await _sb.from('estimates').update({
@@ -570,7 +579,7 @@ async function _addToTrelloRun() {
       }
     }
 
-    // Attach the PDF made above. The card already exists, so a failure here is reported and never creates another card.
+    // Attach the PDF made above. A failure here is reported and never creates another card.
     var attachError = '';
     if (pdfBase64) {
       setStatus('Attaching estimate PDF…');
@@ -579,7 +588,7 @@ async function _addToTrelloRun() {
         await _trelloCall({
           action: 'attach',
           idCard: card.id,
-          filename: estimateFileName(data, _pdfFileLabel(view)),
+          filename: _cardPdfName(estimateFileName(data, _pdfFileLabel(view)), 1),
           pdfBase64: pdfBase64
         });
       } catch (e) {
@@ -604,12 +613,21 @@ async function _addToTrelloRun() {
 }
 
 /* -- Updating the card an estimate is already on: pure helpers -----------------------------------------------------
-   The card's description and whether its amounts add up; which PDFs on the card are earlier copies of this estimate and
-   what they are renamed to; what changed since the card was last written (read from its description); and the note left
-   on the card. Tested in node: tools/verify/trello_card_update.test.mjs. */
+   The card's description and whether its amounts add up; where ChemCalc's own lines sit in a description and how a new block
+   replaces them; which PDFs on the card are earlier copies of this estimate and what they are named; what changed since the
+   card was last written (read from its description); and the note left on the card. */
 
-/* The card's description, for a new card and for an update. The DMG Clock app builds bills from this text: keep each
-   task's price, the rate and the materials total on their own lines. money: _cardMoney(). */
+var _CARD_DESC_MAX = 16384;   // the longest description the trello function accepts
+
+/* Hours on a task line: two decimals, or one when the second decimal is 0 (8.75, 9.0, 1.3). */
+function _cardHours(hours) {
+  var text = (Number(hours) || 0).toFixed(2);
+  return text.charAt(text.length - 1) === '0' ? text.slice(0, -1) : text;
+}
+
+/* The card's description, for a new card and for an update. Each task's price, the rate and the
+   materials total are on their own lines. money: _cardMoney(). A task with no name is listed under
+   the name the estimate shows for it, "Repair Task <its id>". */
 function _cardDescription(data, money, estimateLink) {
   var contactName = [data.clientFirst, data.clientLast].map(function (v) { return String(v || '').trim(); }).filter(Boolean).join(' ');
   var lines = [
@@ -640,40 +658,61 @@ function _cardDescription(data, money, estimateLink) {
     data.scopeNotes || ''
   ]);
   (data.tasks || []).forEach(function (t, i) {
-    if (!t.name) return;
     var hrs = (t.rows || []).reduce(function (s, r) { return s + (r.hours || 0); }, 0);
-    lines.push('- ' + t.name + ' (' + hrs.toFixed(1) + ' hrs): ' + fmtCurrency(money.taskPrices[i]));
+    var name = t.name || 'Repair Task ' + (money.taskIds ? money.taskIds[i] : i + 1);
+    lines.push('- ' + name + ' (' + _cardHours(hrs) + ' hrs): ' + fmtCurrency(money.taskPrices[i]));
   });
   lines.push('');
   lines.push('[View Estimate on ChemCalc](' + estimateLink + ')');
   return lines.join('\n');
 }
 
-/* '' when the listed task prices plus the materials total equal the estimate total to the cent; otherwise the message.
-   A task with no name is not listed on the card, so a price on one leaves the card short and is named in the message. */
+/* '' when the task prices plus the materials total equal the estimate total to the cent; otherwise the message. */
 function _cardSumProblem(data, money) {
   function cents(v) { return Math.round((v || 0) * 100); }
-  var listed = 0, unnamed = 0;
-  (data.tasks || []).forEach(function (t, i) {
-    if (t.name) listed += cents(money.taskPrices[i]);
-    else unnamed += cents(money.taskPrices[i]);
-  });
+  var listed = 0;
+  (data.tasks || []).forEach(function (t, i) { listed += cents(money.taskPrices[i]); });
   var difference = cents(data.grandTotal) - listed - cents(money.materials);
-  if (difference === 0 && unnamed === 0) return '';
-  return 'Nothing was sent to Trello: the amounts on the card would not add up.\n' +
+  if (difference === 0) return '';
+  return 'Nothing was saved or sent to Trello: the amounts on the card would not add up.\n' +
     '\nTask prices: ' + fmtCurrency(listed / 100) +
     '\nMaterials: ' + fmtCurrency(money.materials) +
     '\nEstimate total: ' + fmtCurrency(data.grandTotal) +
     '\nDifference: ' + fmtCurrency(Math.abs(difference) / 100) +
-    (unnamed ? '\n\nA task with no name holds ' + fmtCurrency(unnamed / 100) + ': type a name in that repair’s name box.' : '') +
     '\n\nFix the estimate, then press Add to Trello again.';
 }
 
-/* Who the update comment names: the name the page greets the user with, else the business name, else (as the greeting
-   does) the start of the email. */
-function _cardWho(profile, user) {
+/* Who the update comment names: the name the page greets the user with, else the business name, else nobody. */
+function _cardWho(profile) {
   var first = String((profile && profile.full_name) || '').trim().split(/\s+/)[0];
-  return first || String((profile && profile.biz_name) || '').trim() || String((user && user.email) || '').split('@')[0];
+  return first || String((profile && profile.biz_name) || '').trim();
+}
+
+/* ChemCalc's own lines in a card description: from the first line that starts "**Estimate:** " through the first line after it
+   that starts "[View Estimate on ChemCalc](". {start, end} (end is before that line's line break), or null. */
+function _cardSpan(desc) {
+  var text = String(desc == null ? '' : desc);
+  var from = /(^|\n)\*\*Estimate:\*\* /.exec(text);
+  if (!from) return null;
+  var start = from.index + from[1].length;
+  var last = /\n\[View Estimate on ChemCalc\]\([^\n]*/.exec(text.slice(start));
+  if (!last) return null;
+  var end = start + last.index + last[0].length;
+  if (text.charAt(end - 1) === '\r') end--;
+  return { start: start, end: end };
+}
+
+/* The description to write on an existing card: the new block in place of ChemCalc's own lines, everything above and below
+   untouched; with no such lines, the new block first, a blank line, then the whole old description. */
+function _cardMerge(oldDesc, block) {
+  var old = String(oldDesc == null ? '' : oldDesc), span = _cardSpan(old);
+  if (span) return old.slice(0, span.start) + block + old.slice(span.end);
+  return old === '' ? block : block + '\n\n' + old;
+}
+
+/* A PDF name with its version: "Ada.pdf" -> "Ada V<n>.pdf". */
+function _cardPdfName(fileName, version) {
+  return String(fileName).replace(/\.pdf$/i, ' V' + version + '.pdf');
 }
 
 /* "2:41 PM" in the user's own time zone, with plain spaces so it stays readable when copied. */
@@ -681,26 +720,31 @@ function _cardTime(date) {
   return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[\u00a0\u202f]/g, ' ');
 }
 
-/* attachments: [{id, name, date}] from cardState. ownNames: the file names this estimate would be sent under; they catch
-   a long title whose estimate number was cut off the file name. */
+/* attachments: [{id, name, date}] from cardState. ownNames: the file names this estimate would be sent under (plain, Itemized,
+   Internal). A PDF is this estimate's when its name, without a " V<n>", is one of those, or ends with the estimate number
+   (alone, or followed by " (Itemized)" or " (Internal)"). Returns the plain-named ones with the names they are renamed to (oldest
+   gets the lowest number, after the highest version already there), the number of the copy about to be uploaded, and the names
+   of this estimate's earlier PDFs by version. */
 function _cardVersionPlan(attachments, estimateNumber, ownNames) {
   var number = String(estimateNumber || '').trim();
-  var numberRe = number ? new RegExp('(^|[^A-Za-z0-9])' + number.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])') : null;
-  var versionRe = / V(\d+)\.pdf$/i, highest = 0, plain = [];
+  var numberRe = number ? new RegExp('(^|[^A-Za-z0-9])' + number.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?: \\((?:Itemized|Internal)\\))?\\.pdf$') : null;
+  var versionRe = / V(\d+)\.pdf$/i, highest = 0, plain = [], earlier = [];
   (attachments || []).forEach(function (a) {
     var name = String((a && a.name) || '');
     if (!/\.pdf$/i.test(name)) return;
     var v = versionRe.exec(name);
     var unversioned = v ? name.replace(versionRe, '.pdf') : name;
     if (!((numberRe && numberRe.test(unversioned)) || (ownNames || []).indexOf(unversioned) !== -1)) return;
-    if (v) highest = Math.max(highest, parseInt(v[1], 10));
+    if (v) { highest = Math.max(highest, parseInt(v[1], 10)); earlier.push({ name: name, version: parseInt(v[1], 10) }); }
     else plain.push(a);
   });
-  plain.sort(function (x, y) { return String(x.date || '').localeCompare(String(y.date || '')); });   // oldest gets the lower number
+  plain.sort(function (x, y) { return String(x.date || '').localeCompare(String(y.date || '')); });
   var renames = plain.map(function (a, i) {
-    return { id: a.id, from: a.name, to: String(a.name).replace(/\.pdf$/i, ' V' + (highest + 1 + i) + '.pdf') };
+    return { id: a.id, from: a.name, to: _cardPdfName(a.name, highest + 1 + i) };
   });
-  return { renames: renames, version: highest + renames.length + 1 };   // version: the number of the copy about to be uploaded
+  renames.forEach(function (r, i) { earlier.push({ name: r.to, version: highest + 1 + i }); });
+  earlier.sort(function (x, y) { return x.version - y.version; });
+  return { renames: renames, version: highest + renames.length + 1, previous: earlier.map(function (e) { return e.name; }) };
 }
 
 function _cardDescParse(desc) {
@@ -713,12 +757,18 @@ function _cardDescParse(desc) {
   }
   var body = start === -1 ? [] : lines.slice(start), tasks = [], m;
   while (body.length && (body[body.length - 1] === '' || /^\[View Estimate on ChemCalc\]/.test(body[body.length - 1]))) body.pop();
-  // task lines: "- Name (x hrs): $price"; cards written before the price was added have no ": $price"
+  // task lines: "- Name (x hrs): $price"
   while (body.length && (m = /^- (.*) \((-?\d+(?:\.\d+)?) hrs\)(?:: (\$-?[\d,]+\.\d\d))?$/.exec(body[body.length - 1]))) { tasks.unshift({ name: m[1], hours: m[2], price: m[3] || '' }); body.pop(); }
   return { known: start !== -1 && Object.prototype.hasOwnProperty.call(fields, 'Total'), fields: fields, scope: body.join('\n').trim(), tasks: tasks };
 }
 
-/* One line per difference between the card's description as it was and as it is about to be. */
+/* Hours as written on a card: equal, or the same to one decimal. */
+function _cardSameHours(was, now) {
+  var decimals = (String(was).split('.')[1] || '').length;
+  return Number(was) === Number(now) || (decimals <= 1 && Math.abs(Number(was) - Number(now)) <= 0.05 + 1e-9);
+}
+
+/* One line per difference between ChemCalc's lines on the card as they were and as they are about to be. */
 function _cardChanges(oldDesc, newDesc) {
   var a = _cardDescParse(oldDesc), b = _cardDescParse(newDesc), out = [];
   if (!a.known) return ['The card’s earlier description could not be read, so the changes are not listed.'];
@@ -727,14 +777,14 @@ function _cardChanges(oldDesc, newDesc) {
     if (x !== y) out.push(label + ': ' + (x || '(blank)') + ' → ' + (y || '(blank)'));
   }
   field('Total', 'Total');
-  // a card written before these lines existed has no old rate or materials figure to compare
+  // a card with no old rate or materials figure has nothing to compare for them
   ['Rate', 'Materials'].forEach(function (key) { if (Object.prototype.hasOwnProperty.call(a.fields, key)) field(key, key); });
   // tasks are matched by name; two with the same name are matched in the order listed
   var before = a.tasks.slice();
   b.tasks.forEach(function (t) {
     for (var i = 0; i < before.length; i++) {
       if (before[i].name === t.name) {
-        if (before[i].hours !== t.hours) out.push('Task hours: ' + t.name + ' ' + before[i].hours + ' → ' + t.hours);
+        if (!_cardSameHours(before[i].hours, t.hours)) out.push('Task hours: ' + t.name + ' ' + before[i].hours + ' → ' + t.hours);
         if (before[i].price && t.price && before[i].price !== t.price) out.push('Task price: ' + t.name + ' ' + before[i].price + ' → ' + t.price);
         before.splice(i, 1);
         return;
@@ -757,7 +807,7 @@ function _cardComment(dateText, timeText, who, version, fileName, previousNames,
   return [head].concat(lines).join('\n').slice(0, 16384);
 }
 
-/* The Edge Function that is deployed does not know the card actions yet (it answers 400 "Unknown action."). */
+/* True when the Edge Function answers 400 "Unknown action." for a card action. */
 function _trelloUpdatesOff(err) {
   return !!err && err.status === 400 && /unknown action|cardState|versionAttachment|updateCard|\bcomment action/i.test(String(err.message || ''));
 }
@@ -790,14 +840,24 @@ function _trelloAskUpdate(card) {
   });
 }
 
-/* Rename the earlier PDF(s), upload the new one, rewrite the card, leave a note. It never creates a card. Stops at the first
-   step that would leave the card wrong; a failure after the upload is only reported. */
+/* Upload the new PDF, rename the earlier plain-named ones, rewrite ChemCalc's lines on the card, leave a note. It never creates a
+   card and never renames it. A failure before the upload leaves the card as it was; after the upload, each failure is only reported. */
 async function _trelloUpdateCard(state, o) {
-  var card = state.card, fileName = estimateFileName(o.data, _pdfFileLabel(o.view));
+  var card = state.card, plainName = estimateFileName(o.data, _pdfFileLabel(o.view));
   var own = ['', 'Itemized', 'Internal'].map(function (s) { return estimateFileName(o.data, s); });
   var plan = _cardVersionPlan(state.attachments, o.data.estimateNumber, own);
-  var renamed = [], extra = [];
+  var fileName = _cardPdfName(plainName, plan.version);
+  var renamed = [], previous = plan.previous.slice(), extra = [];
   var renamedSentence = function () { return renamed.length ? ' The earlier PDF is now named ' + renamed.join('; ') + '.' : ''; };
+
+  o.setStatus('Attaching estimate PDF…');
+  try {
+    await _trelloCall({ action: 'attach', idCard: card.id, filename: fileName, pdfBase64: o.pdfBase64 });
+  } catch (e) {
+    o.setStatus('');
+    alert('The new estimate PDF could not be attached to "' + card.name + '" (' + e.message + '). Nothing on the card was changed. Print the estimate to PDF and attach it on the card by hand.');
+    return;
+  }
 
   for (var i = 0; i < plan.renames.length; i++) {
     var r = plan.renames[i];
@@ -807,33 +867,23 @@ async function _trelloUpdateCard(state, o) {
       renamed.push(r.to);
       if (out.originalRemoved === false) extra.push('A copy is named ' + r.to + ', but the original "' + r.from + '" could not be removed.');
     } catch (e) {
-      o.setStatus('');
-      alert('The Trello card was not updated: renaming the earlier PDF "' + r.from + '" failed (' + e.message + '). Nothing new was uploaded.' + renamedSentence());
-      return;
+      previous[previous.indexOf(r.to)] = r.from;
+      extra.push('The earlier PDF "' + r.from + '" could not be renamed (' + e.message + '); rename it to "' + r.to + '" by hand.');
     }
-  }
-
-  o.setStatus('Attaching estimate PDF…');
-  try {
-    await _trelloCall({ action: 'attach', idCard: card.id, filename: fileName, pdfBase64: o.pdfBase64 });
-  } catch (e) {
-    o.setStatus('');
-    alert('The new estimate PDF could not be attached to "' + card.name + '" (' + e.message + ').' + renamedSentence() +
-      ' Print the estimate to PDF and attach it on the card by hand.');
-    return;
   }
 
   o.setStatus('Updating the Trello card…');
   try {
-    await _trelloCall({ action: 'updateCard', idCard: card.id, name: o.cardName, desc: o.desc });
+    await _trelloCall({ action: 'updateCard', idCard: card.id, name: card.name, desc: o.mergedDesc });
   } catch (e) {
-    extra.push('The card’s name and description could not be updated (' + e.message + ').');
+    extra.push('The card’s description could not be updated (' + e.message + ').');
   }
   try {
     var now = new Date();
     var today = now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-    var who = _cardWho((typeof getProfile === 'function') ? getProfile() : null, (typeof getUser === 'function') ? getUser() : null);
-    await _trelloCall({ action: 'comment', idCard: card.id, text: _cardComment(today, _cardTime(now), who, plan.version, fileName, renamed, _cardChanges(card.desc, o.desc)) });
+    var who = _cardWho((typeof getProfile === 'function') ? getProfile() : null);
+    var span = _cardSpan(card.desc), oldBlock = span ? String(card.desc).slice(span.start, span.end) : '';
+    await _trelloCall({ action: 'comment', idCard: card.id, text: _cardComment(today, _cardTime(now), who, plan.version, fileName, previous, _cardChanges(oldBlock, o.desc)) });
   } catch (e) {
     extra.push('The note listing the changes could not be added (' + e.message + ').');
   }
@@ -845,35 +895,33 @@ async function _trelloUpdateCard(state, o) {
   }
 
   o.setStatus('');
-  alert('Trello card updated: "' + o.cardName + '", with the new estimate PDF attached.' + renamedSentence() +
+  alert('Trello card updated: "' + card.name + '", with the new estimate PDF attached as ' + fileName + '.' + renamedSentence() +
     (extra.length ? ' ' + extra.join(' ') : ' A comment on the card lists the changes.') +
     (card.closed ? ' The card is still archived.' : '') +
     (o.logoNote ? ' Your logo could not be included in the PDF (' + o.logoNote + ').' : ''));
 }
 
 /* ============================================================================================================================
-   SERVER-MADE PDF (Stage 3): a clean copy of the estimate page (the SNAPSHOT) goes to the `estimate-pdf` Edge Function, which
-   has Cloudflare print it with the real print layout and sends the PDF back. The function REFUSES, and never repairs, a page
-   that breaks its rules (supabase/functions/estimate-pdf/handler.ts, SNAPSHOT_CONTRACT.md), so everything below makes the page
-   clean BEFORE it is sent. Pure helpers (_snapRewriteCss, _snapMediaQuery, _snapLogoKind, _pdfReasonText, _pdfChoices ...) are
-   tested in node (tools/verify/estimate_snapshot_client.test.mjs); the DOM work is tested in a real browser
-   (tools/verify/estimate_snapshot_browser_check.py).
+   SERVER-MADE PDF: a clean copy of the estimate page (the SNAPSHOT) goes to the `estimate-pdf` Edge Function, which
+   has Cloudflare print it with the real print layout and sends the PDF back. The function refuses a page that breaks its
+   rules; everything below makes the page clean before it is sent. Pure helpers (_snapRewriteCss, _snapMediaQuery, _snapLogoKind, _pdfReasonText, _pdfChoices ...) do the
+   text work; the DOM work follows.
    ============================================================================================================================ */
 
 var _PDF_FUNCTION = 'estimate-pdf';
-var _PDF_ABORT_MS = 130000;            // the function can legitimately take about 116 s; Supabase cuts at 150 s
+var _PDF_ABORT_MS = 130000;            // how long to wait for the function (it can take about 116 s)
 var _SNAP_MAX_BYTES = 2500000;         // the server's cap on the whole request body, in UTF-8 bytes
 var _SNAP_MAX_DATA_URI = 400000;       // the server's cap on one embedded image (characters of the data URI)
 var _SNAP_PAGE_W = 720;                // 7.5in, the printable width of a Letter page with 0.5in margins, in CSS px
 
-/* ---- the server's allowlists, kept in ONE place here and checked against handler.ts by the node test ---- */
+/* ---- the server's allowlists ---- */
 var _SNAP_TAGS = ['html', 'head', 'meta', 'title', 'style', 'body', 'div', 'span', 'p', 'label', 'strong', 'b', 'em', 'i', 'u', 'small', 'sub', 'sup',
   'br', 'hr', 'a', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'colgroup', 'col', 'caption',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'section', 'header', 'footer', 'main', 'aside', 'img', 'input', 'select', 'option', 'textarea',
   'svg', 'g', 'path', 'line', 'circle', 'rect', 'polyline', 'polygon', 'symbol', 'use'];
 var _SNAP_SVG_TAGS = ['svg', 'g', 'path', 'line', 'circle', 'rect', 'polyline', 'polygon', 'symbol', 'use'];
 var _SNAP_SVG_ATTRS = ['viewbox', 'width', 'height', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'd', 'points', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'transform'];
-// 'hidden' is the one global attribute of the server that is NOT sent: a node that carries it is deleted, and the server refuses it
+// 'hidden' is the one global attribute of the server that is NOT sent: a node that carries it is deleted
 var _SNAP_GLOBAL_ATTRS = ['class', 'id', 'style', 'lang', 'dir', 'role', 'title', 'aria-hidden', 'aria-label'];
 var _SNAP_TAG_ATTRS = {
   meta: ['charset'], a: ['href'], img: ['src', 'alt', 'width', 'height'],
@@ -892,14 +940,14 @@ var _SNAP_DELETE_TAGS = ['script', 'noscript', 'link', 'base', 'template', 'ifra
 var _SNAP_LEAK_CLASSES = ['col-cost', 'col-markup', 'col-retail', 'markup-control', 'markup-input', 'cost-input', 'markup-row-input', 'internal-summary', 'internal-label'];
 var _SNAP_LEAK_IDS = ['internalsummary', 'sumcostmaterials', 'grossprofit', 'marginpct', 'materialsmarkup'];
 var _SNAP_COST_COLUMNS = ['col-cost', 'col-markup', 'col-retail'];
-// the exact inline box of an emptied cost cell (SNAPSHOT_CONTRACT.md): the print CSS keeps those columns in the grid at zero width
+// the exact inline box of an emptied cost cell: the print CSS keeps those columns in the grid at zero width
 var _SNAP_ZERO_BOX = 'display:table-cell !important; width:0 !important; min-width:0 !important; max-width:0 !important; padding:0 !important; border:0 !important; font-size:0 !important; line-height:0 !important; overflow:hidden !important';
 
 function _snapHas(list, v) { return list.indexOf(v) !== -1; }
 
 /* ---------------------------------------------------------------------------------------------------------------------
-   CSS: the text of the page's stylesheets, rewritten so that the server accepts it and Cloudflare (which evaluates width
-   media queries at about 816 px, while the PDF page is 720 px wide) lays the page out as the real print does.
+   CSS: the text of the page's stylesheets, rewritten to be accepted by the server and to lay out on Cloudflare (which evaluates width
+   media queries at about 816 px, while the PDF page is 720 px wide) as the real print does.
    --------------------------------------------------------------------------------------------------------------------- */
 
 /* Truth of one width condition at 720 px: true, false, or null when it is not a width condition this code understands. */
@@ -1230,7 +1278,7 @@ function _snapCleanInlineStyle(value) {
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------
-   Logo (Leo's decision 12): only PNG, JPEG, GIF and WebP go in; the type comes from the first bytes, not from a header.
+   Logo: only PNG, JPEG, GIF and WebP go in; the type comes from the first bytes, not from a header.
    --------------------------------------------------------------------------------------------------------------------- */
 function _snapLogoKind(bytes) {
   var b = bytes;
@@ -1249,8 +1297,7 @@ function _snapBytesToBase64(bytes) {
 }
 
 /* A logo whose data address is over the server's cap (_SNAP_MAX_DATA_URI) is drawn smaller: longest side 900, then 600, then 400 pixels (never enlarged).
-   PNG stays PNG (keeps transparency); GIF, JPEG and WebP become JPEG at quality 0.85 on a WHITE background. The bytes are already in hand,
-   so the canvas is never tainted. Resolves { src } or { omit }. Never rejects. The server still re-checks every embedded image. */
+   PNG stays PNG (keeps transparency); GIF, JPEG and WebP become JPEG at quality 0.85 on a WHITE background. Resolves { src } or { omit }. Never rejects. The server still re-checks every embedded image. */
 var _SNAP_SHRINK_SIDES = [900, 600, 400];
 var _SNAP_SHRINK_JPEG_QUALITY = 0.85;
 async function _snapShrink(bytes, kind) {
@@ -1264,7 +1311,7 @@ async function _snapShrink(bytes, kind) {
       var canvas = document.createElement('canvas');
       canvas.width = w; canvas.height = h;
       var cx = canvas.getContext('2d');
-      if (!keepPng) { cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h); }   // transparent areas must not turn black in a JPEG
+      if (!keepPng) { cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h); }   // transparent areas become white in a JPEG
       cx.drawImage(bmp, 0, 0, w, h);
       var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, keepPng ? 'image/png' : 'image/jpeg', _SNAP_SHRINK_JPEG_QUALITY); });
       if (!blob) continue;
@@ -1324,8 +1371,7 @@ async function _snapLogo(src) {
 
 function _snapView(v) { return v === 'itemized' || v === 'internal' ? v : 'summary'; }
 
-/* A copy of the real page showing view T. The page is switched to T, copied, and switched back in one synchronous block, so
-   the browser never paints the other view. The form values are written into the copy (cloneNode does not copy them). */
+/* A copy of the real page showing view T. The page is switched to T, copied, and switched back in one synchronous block. The form values are written into the copy (cloneNode does not copy them). */
 function _snapCloneLive(T) {
   var F = _snapView(typeof window.currentFormat === 'string' ? window.currentFormat : window.currentPrintStyle);
   if (typeof populatePrintHeader === 'function') populatePrintHeader();
@@ -1364,7 +1410,7 @@ function _snapRemoveToken(el, token) {
   if (left.length) el.setAttribute('class', left.join(' ')); else el.removeAttribute('class');
 }
 
-/* A cost cell of a customer view: emptied and given the zero-width box, NOT deleted (see the contract, finding 2). */
+/* A cost cell of a customer view: emptied and given the zero-width box, not deleted. */
 function _snapEmptyCostCell(el) {
   while (el.firstChild) el.removeChild(el.firstChild);
   var keep = {}, names = ['colspan', 'rowspan'];
@@ -1374,7 +1420,7 @@ function _snapEmptyCostCell(el) {
   el.setAttribute('style', _SNAP_ZERO_BOX);
 }
 
-/* The rules of dispatch decision D14 b to e, applied to the clone. Returns counts for the report. */
+/* The clean-up rules, applied to the clone. Returns counts for the report. */
 function _snapCleanTree(root, T, counts) {
   var customer = T !== 'internal';
   var deleted = 0, unwrapped = 0, emptied = 0, tokensRemoved = 0;
@@ -1384,7 +1430,7 @@ function _snapCleanTree(root, T, counts) {
     var tag = el.localName.toLowerCase();
     var classes = _snapTokens(el);
     var id = (el.getAttribute('id') || '').toLowerCase();
-    // the chat block is not part of the estimate: its text must never leave the browser (every view)
+    // the chat block is not part of the estimate and is deleted in every view
     if (id === 'chemcalc-chatbot') { remove(el); return; }
     // the two nodes print shows although they carry d-none
     if (classes.indexOf('print-header-block') !== -1) {
@@ -1433,7 +1479,7 @@ function _snapCleanAttributes(el, tag) {
     var lname = name.toLowerCase();
     if (!_snapHas(_SNAP_GLOBAL_ATTRS, lname) && !_snapHas(perTag, lname)) { el.removeAttribute(name); return; }
     var value = el.getAttribute(name);
-    var plainValue = value.replace(_SNAP_CTRL_RE, '');   // control characters out (the global regex is only used with replace)
+    var plainValue = value.replace(_SNAP_CTRL_RE, '');   // control characters out
     if (plainValue !== value) { value = plainValue; el.setAttribute(name, value); }
     if (lname === 'style') {
       var cleaned;
@@ -1545,7 +1591,7 @@ function _pdfReasonText(status, detail, networkName) {
   function clean(t) {
     return String(t || '').replace(/https?:\/\/\S+/gi, '').replace(/\b[A-Za-z0-9_-]{32,}\b/g, '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '').slice(0, 160);
   }
-  // lower-case the first letter so the sentence fits inside the brackets, but leave an acronym (PDF) alone
+  // lower-case the first letter, but leave an acronym (PDF) alone
   function lowerFirst(t) { return /^[A-Z][A-Z]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }
   if (networkName === 'AbortError' || networkName === 'timeout') return 'it took too long';
   if (detail && typeof detail === 'object' && typeof detail.error === 'string') {
@@ -1623,7 +1669,7 @@ function _pdfAskView(current) {
 /* The popup itself. ask: { title?, sub?, warning?, choices: [{value, label}] }; without a title the popup keeps its own wording. */
 function _trelloAsk(ask) {
   var modal = document.getElementById('trelloPdfChoiceModal');
-  if (!modal) return Promise.resolve(null);   // no popup markup: a choice cannot be made, so cancel (never attach a copy without the warning)
+  if (!modal) return Promise.resolve(null);   // no popup markup: a choice cannot be made, so cancel
   return new Promise(function (resolve) {
     var list = document.getElementById('trelloPdfChoiceButtons'), warn = document.getElementById('trelloPdfChoiceWarning');
     var title = document.getElementById('trelloPdfChoiceTitle'), sub = modal.querySelector('.modal-sub');
@@ -1671,7 +1717,7 @@ function _trelloAsk(ask) {
   });
 }
 
-/* -- Blob to base64, in chunks so a large PDF cannot overflow the call stack -- */
+/* -- Blob to base64, in chunks -- */
 async function _blobToBase64(blob) {
   var bytes = new Uint8Array(await blob.arrayBuffer());
   var parts = [];
@@ -1693,7 +1739,7 @@ var _PRINT_TARGET_BYTES = 1200000;  // the capture tries to stay at or under thi
 var _PRINT_FORBIDDEN_RE = /\b(cost|markup|profit|margin|wholesale|internal)\b/gi;
 
 /* Stylesheet text in which the print rules apply on screen: "@media print" becomes "@media all" and "@media screen" can
-   never match, so the cascade is the one the browser uses when printing. */
+   never match. */
 function _printCssAsScreen(css) {
   return String(css).replace(/@media\s+([^{};*]*)\{/gi, function (all, query) {
     var queries = query.split(',').map(function (q) {
@@ -1706,7 +1752,7 @@ function _printCssAsScreen(css) {
   });
 }
 
-/* The whole words that must never appear on a customer PDF, each once, with a little of the text around it. */
+/* The whole words that are not allowed on a customer PDF, each once, with a little of the text around it. */
 function _forbiddenWords(text) {
   var seen = {}, found = [], m;
   _PRINT_FORBIDDEN_RE.lastIndex = 0;
@@ -1807,8 +1853,7 @@ function _materializePseudoElements(doc) {
   doc.head.appendChild(hide);
 }
 
-/* Each visible input, select and textarea in the copy becomes a div with the same box, font and text, so the picture
-   shows the whole value however the browser would have clipped the control. */
+/* Each visible input, select and textarea in the copy becomes a div with the same box, font and text. */
 function _flattenFormControls(doc) {
   var view = doc.defaultView;
   var copied = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'textTransform', 'textAlign', 'color', 'backgroundColor',
@@ -1911,7 +1956,7 @@ async function _capturePrintPDF(printStyle) {
     sheetCss.push({ el: el, css: /@media\s+(only\s+)?(print|screen)\b/i.test(css) ? _printCssAsScreen(css) : null });
   }
 
-  // The Pro logo as a data URL, so it can be drawn without a cross-origin image
+  // The Pro logo as a data URL
   var logoSrc = '';
   var liveLogo = pro ? document.getElementById('printLogoImg') : null;
   if (liveLogo && liveLogo.getAttribute('src')) {
@@ -1946,14 +1991,14 @@ async function _capturePrintPDF(printStyle) {
         await _waitForImages(doc);
         if (doc.fonts && doc.fonts.ready) await doc.fonts.ready;
 
-        // Nothing about cost, markup or profit may be on the page that is about to be drawn
+        // Find the cost, markup and profit elements that are shown on the page about to be drawn
         var shown = function (el) { return el.getClientRects().length > 0; };
         var leaks = Array.prototype.filter.call(doc.querySelectorAll('.col-cost, .col-markup, #internalSummary, .internal-summary, .markup-control'), shown);
         if (leaks.length) throw new Error('the cost columns would be on the PDF');
         var values = Array.prototype.filter.call(doc.querySelectorAll('input, textarea, select'), function (el) {
           return shown(el) && !/^(hidden|checkbox|radio|button|submit)$/i.test(el.type || '');
         }).map(function (el) { return el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].text : '') : el.value; });
-        // The standard Terms paragraph says "billed at cost", so it is left out of the text check. A business's own terms are checked.
+        // The standard Terms paragraph is left out of the text check. A business's own terms are checked.
         var terms = doc.getElementById('legalText');
         var standardTerms = terms && !terms.classList.contains('legal-text--custom') ? terms : null;
         var termsDisplay = standardTerms ? standardTerms.style.display : '';
@@ -1963,7 +2008,7 @@ async function _capturePrintPDF(printStyle) {
         var bad = _forbiddenWords(pageText + '\n' + values.join('\n'));
         if (bad.length) throw new Error('the word "' + bad[0].word + '" is on the page ("' + bad[0].context + '")');
 
-        // Form controls become plain text boxes of the same size, so the picture shows every value whole
+        // Form controls become plain text boxes of the same size
         _flattenFormControls(doc);
 
         layout.width = Math.max(_PRINT_PX_W, Math.ceil(Math.max(doc.documentElement.scrollWidth, doc.body.scrollWidth)));
@@ -1980,7 +2025,7 @@ async function _capturePrintPDF(printStyle) {
     var fit = Math.min(2, Math.sqrt(16000000 / (layout.width * layout.totalHeight)), 16000 / layout.totalHeight);
     if (fit < 1.99) canvas = await renderPage(fit);
   } finally {
-    // html2canvas leaves its hidden copy of the page behind when a capture fails
+    // remove the hidden copy of the page that html2canvas leaves behind when a capture fails
     Array.prototype.forEach.call(document.querySelectorAll('.html2canvas-container'), function (el) { el.remove(); });
   }
   if (!canvas || !canvas.width || !canvas.height) throw new Error('the page could not be drawn');
@@ -2011,399 +2056,4 @@ async function _capturePrintPDF(printStyle) {
     if (blob.size <= _PRINT_TARGET_BYTES) return blob;
   }
   throw new Error('the PDF is too large');
-}
-
-/* -- Generate formatted PDF blob using jsPDF --------------- */
-async function _generateEstimatePDF(printStyle) {
-  if (typeof window.jspdf === 'undefined' && typeof window.jsPDF === 'undefined') {
-    return null;
-  }
-
-  var jsPDF = window.jspdf ? window.jspdf.jsPDF : window.jsPDF;
-  var d = (typeof collectEstimateData === 'function') ? collectEstimateData() : {};
-  var biz = (typeof loadBusinessInfo === 'function') ? loadBusinessInfo() : null;
-  var isPro = (typeof window.isPro === 'function') ? window.isPro() : false;
-  var isItemized = isPro && (printStyle === 'itemized');
-
-  var pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter' });
-  var PW = pdf.internal.pageSize.getWidth();   // 612
-  var PH = pdf.internal.pageSize.getHeight();  // 792
-  var ML = 36, MR = 36, MT = 36;               // margins
-  var CW = PW - ML - MR;                       // content width = 540
-  var y = MT;
-
-  // -- Helpers -----------------------------------------------
-  function fmt(v) {
-    var n = parseFloat(v) || 0;
-    return '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  }
-  function checkPage(needed) {
-    if (y + needed > PH - 36) { pdf.addPage(); y = MT; }
-  }
-  // One line at a time, with a page check before each: a single pdf.text(lines) call cannot break across
-  // pages, so any block taller than the space left drew its tail off the bottom edge and lost it.
-  function drawParagraph(lines, lineHeight) {
-    lines.forEach(function (line) {
-      checkPage(lineHeight);
-      pdf.text(line, ML, y);
-      y += lineHeight;
-    });
-  }
-  function hline(lw, color) {
-    pdf.setLineWidth(lw || 0.5);
-    pdf.setDrawColor(color || '#cccccc');
-    pdf.line(ML, y, ML + CW, y);
-  }
-  function sectionTitle(title) {
-    checkPage(18);
-    pdf.setFontSize(7); pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(85, 85, 85);
-    pdf.text(title.toUpperCase(), ML, y);
-    y += 2;
-    hline(0.5, '#dddddd');
-    y += 5;
-    pdf.setTextColor(17, 17, 17);
-  }
-
-  // -- HEADER ------------------------------------------------
-  // Left: company name (pro) or ChemCalc brand (free)
-  var headerY = y;
-  if (isPro && biz && biz.name) {
-    pdf.setFontSize(13); pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(17, 17, 17);
-    pdf.text(biz.name, ML, headerY + 12);
-    var infoY = headerY + 24;
-    pdf.setFontSize(8); pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(68, 68, 68);
-    if (biz.tagline)  { pdf.text(biz.tagline,  ML, infoY); infoY += 10; }
-    if (biz.phone)    { pdf.text(biz.phone,    ML, infoY); infoY += 10; }
-    if (biz.email)    { pdf.text(biz.email,    ML, infoY); infoY += 10; }
-    if (biz.website)  { pdf.text(biz.website,  ML, infoY); infoY += 10; }
-    if (biz.address)  { pdf.text(biz.address,  ML, infoY); infoY += 10; }
-  } else {
-    pdf.setFontSize(18); pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(17, 17, 17);
-    pdf.text('ChemCalc', ML, headerY + 14);
-    pdf.setFontSize(8); pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(85, 85, 85);
-    pdf.text('MARINE REPAIR ESTIMATOR', ML, headerY + 26);
-  }
-
-  // Center: REPAIR ESTIMATE title
-  pdf.setFontSize(20); pdf.setFont('helvetica', 'bold');
-  pdf.setTextColor(17, 17, 17);
-  var titleText = 'REPAIR ESTIMATE';
-  var titleW = pdf.getTextWidth(titleText);
-  pdf.text(titleText, ML + CW / 2 - titleW / 2, headerY + 14);
-  pdf.setFontSize(8); pdf.setFont('helvetica', 'normal');
-  pdf.setTextColor(68, 68, 68);
-  var metaX = ML + CW / 2;
-  var metaY = headerY + 26;
-  if (d.estimateNumber) {
-    var mw = pdf.getTextWidth('Est #: ' + d.estimateNumber);
-    pdf.text('Est #: ' + d.estimateNumber, metaX - mw / 2, metaY); metaY += 10;
-  }
-  if (d.estimateDate) {
-    var mw2 = pdf.getTextWidth('Date: ' + d.estimateDate);
-    pdf.text('Date: ' + d.estimateDate, metaX - mw2 / 2, metaY); metaY += 10;
-  }
-  if (d.estimateValidUntil) {
-    var mw3 = pdf.getTextWidth('Valid Until: ' + d.estimateValidUntil);
-    pdf.text('Valid Until: ' + d.estimateValidUntil, metaX - mw3 / 2, metaY);
-  }
-
-  // Right: chemcalc.co (free) — pro side already done on left
-  if (!isPro || !biz || !biz.name) {
-    pdf.setFontSize(9); pdf.setFont('helvetica', 'italic');
-    pdf.setTextColor(85, 85, 85);
-    var urlW = pdf.getTextWidth('chemcalc.co');
-    pdf.text('chemcalc.co', ML + CW - urlW, headerY + 14);
-  }
-
-  y = Math.max(infoY || (headerY + 50), metaY + 10, headerY + 54);
-  pdf.setLineWidth(2); pdf.setDrawColor('#111111');
-  pdf.line(ML, y, ML + CW, y);
-  y += 10;
-  pdf.setTextColor(17, 17, 17);
-
-  // -- ESTIMATE INFO -----------------------------------------
-  sectionTitle('Estimate Information');
-  var cols4 = CW / 4;
-  pdf.setFontSize(7); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(136, 136, 136);
-  pdf.text('Estimate #',  ML,              y);
-  pdf.text('Date',        ML + cols4,      y);
-  pdf.text('Valid Until', ML + cols4 * 2,  y);
-  pdf.text('Hourly Rate', ML + cols4 * 3,  y);
-  y += 9;
-  pdf.setFontSize(9); pdf.setFont('helvetica', 'bold'); pdf.setTextColor(17, 17, 17);
-  pdf.text(d.estimateNumber   || '-', ML,             y);
-  pdf.text(d.estimateDate     || '-', ML + cols4,     y);
-  pdf.text(d.estimateValidUntil || '-', ML + cols4*2, y);
-  pdf.text('$' + (d.hourlyRate || '0') + '/hr', ML + cols4*3, y);
-  y += 12;
-
-  // -- CLIENT INFO -------------------------------------------
-  sectionTitle('Client Information');
-  var clientName = ((d.clientFirst || '') + ' ' + (d.clientLast || '')).trim() || '-';
-  var cols2 = CW / 2;
-  // Company Name first, as on the page (optional: no company, no line). Wrapped, so a long name stays inside the margins.
-  if ((d.clientCompany || '').trim()) {
-    pdf.setFontSize(7); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(136, 136, 136);
-    pdf.text('Company Name', ML, y);
-    y += 9;
-    pdf.setFontSize(9); pdf.setFont('helvetica', 'bold'); pdf.setTextColor(17, 17, 17);
-    drawParagraph(pdf.splitTextToSize(d.clientCompany.trim(), CW), 9);
-  }
-  pdf.setFontSize(7); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(136, 136, 136);
-  pdf.text('Name',  ML,         y);
-  pdf.text('Phone', ML + cols2, y);
-  y += 9;
-  pdf.setFontSize(9); pdf.setFont('helvetica', 'bold'); pdf.setTextColor(17, 17, 17);
-  pdf.text(clientName,         ML,         y);
-  pdf.text(d.clientPhone || '-', ML + cols2, y);
-  y += 9;
-  pdf.setFontSize(7); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(136, 136, 136);
-  pdf.text('Email', ML, y);
-  y += 9;
-  pdf.setFontSize(9); pdf.setFont('helvetica', 'bold'); pdf.setTextColor(17, 17, 17);
-  drawParagraph(pdf.splitTextToSize(d.clientEmail || '-', CW), 9);
-  y += 3;
-
-  // -- VESSEL INFO -------------------------------------------
-  sectionTitle('Vessel Information');
-  var vessel = [d.boatYear, d.boatMake, d.boatModel].filter(Boolean).join(' ') || '-';
-  var cols3 = CW / 3;
-  pdf.setFontSize(7); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(136, 136, 136);
-  pdf.text('Vessel',     ML,          y);
-  pdf.text('Boat Name',  ML + cols3,  y);
-  pdf.text('HIN',        ML + cols3*2, y);
-  y += 9;
-  pdf.setFontSize(9); pdf.setFont('helvetica', 'bold'); pdf.setTextColor(17, 17, 17);
-  pdf.text(vessel,              ML,           y);
-  pdf.text(d.boatName  || '-',  ML + cols3,   y);
-  pdf.text(d.boatHIN   || '-',  ML + cols3*2, y);
-  y += 14;
-  // Boat # (optional: none entered, no lines). Wrapped, so a long value stays inside the margins.
-  var boatNumber = String(d.boatNumber || '').trim();
-  if (boatNumber) {
-    pdf.setFontSize(7); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(136, 136, 136);
-    pdf.text('Boat #', ML, y);
-    y += 9;
-    pdf.setFontSize(9); pdf.setFont('helvetica', 'bold'); pdf.setTextColor(17, 17, 17);
-    drawParagraph(pdf.splitTextToSize(boatNumber, CW), 9);
-    y += 5;
-  }
-
-  // -- TABLE HELPER ------------------------------------------
-  function drawTable(headers, colWidths, rows, subtotalLabel, subtotalVal) {
-    checkPage(30);
-    // Header row
-    var rowH = 14;
-    pdf.setFillColor(244, 244, 244);
-    pdf.rect(ML, y, CW, rowH, 'F');
-    pdf.setFontSize(7); pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(51, 51, 51);
-    var cx = ML + 4;
-    headers.forEach(function (h, i) {
-      pdf.text(h.toUpperCase(), cx, y + 9);
-      cx += colWidths[i];
-    });
-    pdf.setLineWidth(0.5); pdf.setDrawColor('#cccccc');
-    pdf.line(ML, y + rowH, ML + CW, y + rowH);
-    y += rowH;
-
-    // Data rows
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5);
-    pdf.setTextColor(17, 17, 17);
-    rows.forEach(function (row) {
-      checkPage(14);
-      cx = ML + 4;
-      row.forEach(function (cell, i) {
-        var txt = String(cell || '');
-        // Truncate if too wide
-        var maxW = colWidths[i] - 6;
-        while (pdf.getTextWidth(txt) > maxW && txt.length > 1) txt = txt.slice(0, -1);
-        pdf.text(txt, cx, y + 9);
-        cx += colWidths[i];
-      });
-      pdf.setLineWidth(0.3); pdf.setDrawColor('#eeeeee');
-      pdf.line(ML, y + 13, ML + CW, y + 13);
-      y += 13;
-    });
-
-    // Subtotal row
-    if (subtotalLabel) {
-      checkPage(16);
-      pdf.setLineWidth(0.8); pdf.setDrawColor('#cccccc');
-      pdf.line(ML, y + 2, ML + CW, y + 2);
-      y += 6;
-      pdf.setFontSize(8); pdf.setFont('helvetica', 'bold');
-      pdf.setTextColor(51, 51, 51);
-      pdf.text(subtotalLabel, ML + 4, y + 8);
-      pdf.setTextColor(17, 17, 17);
-      var svW = pdf.getTextWidth(subtotalVal);
-      pdf.text(subtotalVal, ML + CW - svW - 4, y + 8);
-      y += 16;
-    }
-  }
-
-  // -- MATERIALS TABLE ---------------------------------------
-  if (isItemized && d.materials && d.materials.some(function(r){ return r.name; })) {
-    sectionTitle('Hard Materials & Chemicals');
-    var matRows = d.materials
-      .filter(function(r){ return r.name; })
-      .map(function(r){
-        var retail = r.cost * (1 + (r.markup || 0) / 100);
-        var total  = retail * (r.qty || 1);
-        return [r.name, fmt(retail), String(r.qty || 1), fmt(total)];
-      });
-    var matSubtotal = d.materials.reduce(function(s, r){
-      return s + (r.cost * (1 + (r.markup||0)/100) * (r.qty||1));
-    }, 0);
-    drawTable(
-      ['Item', 'Retail', 'Qty', 'Total'],
-      [270, 90, 60, 120],
-      matRows,
-      'Materials Subtotal', fmt(matSubtotal)
-    );
-  }
-
-  // -- REPAIR TASKS ------------------------------------------
-  if (d.tasks && d.tasks.length) {
-    d.tasks.forEach(function (task) {
-      if (!task.name && (!task.rows || !task.rows.some(function(r){ return r.name; }))) return;
-      checkPage(30);
-      // Task name as mini-header
-      pdf.setFontSize(10); pdf.setFont('helvetica', 'bold');
-      pdf.setTextColor(17, 17, 17);
-      pdf.text(task.name || 'Repair Task', ML, y);
-      y += 4;
-      hline(0.5, '#dddddd');
-      y += 5;
-
-      if (isItemized && task.rows && task.rows.some(function(r){ return r.name; })) {
-        var rate = hourlyRateOrDefault(d.hourlyRate);
-        var taskRows = task.rows
-          .filter(function(r){ return r.name; })
-          .map(function(r){
-            return [r.name, r.hours.toFixed(1) + ' hrs', fmt(r.hours * rate)];
-          });
-        var taskTotal = task.rows.reduce(function(s, r){ return s + (r.hours * rate); }, 0);
-        drawTable(
-          ['Task', 'Hours', 'Total'],
-          [340, 90, 110],
-          taskRows,
-          'Labor Subtotal', fmt(taskTotal)
-        );
-      } else {
-        // Summary: just show total hours and cost
-        var rate2 = hourlyRateOrDefault(d.hourlyRate);
-        var totalHrs = (task.rows || []).reduce(function(s, r){ return s + (r.hours || 0); }, 0);
-        pdf.setFontSize(9); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(68, 68, 68);
-        pdf.text(totalHrs.toFixed(1) + ' hrs  x  $' + rate2 + '/hr  =  ' + fmt(totalHrs * rate2), ML, y);
-        y += 14;
-      }
-
-      // Per-task scope note
-      if (task.scope) {
-        checkPage(16);
-        pdf.setFontSize(8); pdf.setFont('helvetica', 'italic'); pdf.setTextColor(85, 85, 85);
-        var scopeLines = pdf.splitTextToSize(task.scope, CW);
-        drawParagraph(scopeLines, 10);
-        y += 4;
-      }
-      y += 4;
-    });
-  }
-
-  // -- SCOPE OF WORK -----------------------------------------
-  if (isPro && d.scopeNotes) { // scope always shown for pro regardless of print style
-    checkPage(51); // the title and at least three lines stay together
-    sectionTitle('Scope of Work / Notes');
-    pdf.setFontSize(8.5); pdf.setFont('helvetica', 'italic'); pdf.setTextColor(51, 51, 51);
-    var scopeLines2 = pdf.splitTextToSize(d.scopeNotes, CW);
-    drawParagraph(scopeLines2, 11);
-    y += 8;
-  }
-
-  // -- SUMMARY -----------------------------------------------
-  checkPage(80);
-  pdf.setLineWidth(1.5); pdf.setDrawColor('#111111');
-  pdf.line(ML, y, ML + CW, y);
-  y += 8;
-  pdf.setFontSize(8.5); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(17, 17, 17);
-
-  function summaryRow(label, val) {
-    checkPage(14);
-    pdf.text(label, ML, y);
-    var vw = pdf.getTextWidth(val);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text(val, ML + CW - vw, y);
-    pdf.setFont('helvetica', 'normal');
-    y += 12;
-  }
-
-  if (isItemized) {
-    var matTotal  = (d.materials || []).reduce(function(s,r){ return s + r.cost*(1+(r.markup||0)/100)*(r.qty||1); }, 0);
-    var laborTotal = (d.tasks || []).reduce(function(s, task){
-      var rate = hourlyRateOrDefault(d.hourlyRate);
-      return s + (task.rows || []).reduce(function(ts, r){ return ts + (r.hours || 0) * rate; }, 0);
-    }, 0);
-    if (matTotal  > 0) summaryRow('Materials',      fmt(matTotal));
-    if (laborTotal > 0) summaryRow('Labor',           fmt(laborTotal));
-    pdf.setLineWidth(0.5); pdf.setDrawColor('#bbbbbb');
-    pdf.line(ML, y, ML + CW, y); y += 6;
-  } else {
-    // Customer summary: per-task lines
-    (d.tasks || []).forEach(function(task){
-      if (!task.name) return;
-      var rate = hourlyRateOrDefault(d.hourlyRate);
-      var total = (task.rows || []).reduce(function(s,r){ return s + (r.hours||0)*rate; }, 0);
-      summaryRow(task.name, fmt(total));
-    });
-    pdf.setLineWidth(0.5); pdf.setDrawColor('#bbbbbb');
-    pdf.line(ML, y, ML + CW, y); y += 6;
-  }
-
-  // Grand total
-  pdf.setFontSize(13); pdf.setFont('helvetica', 'bold'); pdf.setTextColor(17, 17, 17);
-  pdf.text('ESTIMATE TOTAL', ML, y + 10);
-  var gtW = pdf.getTextWidth(fmt(d.grandTotal));
-  pdf.setFontSize(14);
-  pdf.text(fmt(d.grandTotal), ML + CW - gtW, y + 10);
-  y += 22;
-
-  // -- LEGAL -------------------------------------------------
-  checkPage(80);
-  y += 6;
-  pdf.setLineWidth(0.5); pdf.setDrawColor('#dddddd');
-  pdf.line(ML, y, ML + CW, y); y += 6;
-  pdf.setFontSize(6.5); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(102, 102, 102);
-  var legalText = (isPro && biz && biz.customTerms) ? biz.customTerms : 'THIS PROPOSAL INCLUDES THE CONDITIONS NOTED BELOW. Perfect color match is not guaranteed on repairs. This estimate is valid for 10 days from the date of issue. Actual costs may vary based on conditions discovered during the repair process. Any changes to the scope of work require written approval before proceeding. Client is responsible for the cost of materials, shown on the Materials line and included in the estimate total. Materials may be billed separately and upfront. A signed estimate constitutes authorization to proceed with the described work. The contractor is not liable for pre-existing damage, hidden defects, or conditions not visible at the time of estimate. For contracts exceeding $1,000, a deposit on the estimate total, materials included, is required prior to commencement of work. The remaining balance is due upon completion of work.';
-  var legalLines = pdf.splitTextToSize(legalText, CW);
-  // Short terms stay on one page with the signature lines; long ones (a business's own text) flow, drawParagraph pages them
-  checkPage((legalLines.length <= 12 ? legalLines.length : 4) * 8 + 50);
-  drawParagraph(legalLines, 8);
-  y += 10;
-
-  // -- SIGNATURE LINES ---------------------------------------
-  checkPage(40);
-  var sigW = (CW - 40) / 3;
-  var sigLabels = ['Client Signature', 'Date', (isPro && biz && biz.name) ? ('Authorized Representative, ' + biz.name) : 'Authorized Representative'];
-  var sigX = ML;
-  pdf.setLineWidth(0.8); pdf.setDrawColor('#333333');
-  sigLabels.forEach(function (lbl, i) {
-    var sw = i === 1 ? sigW * 0.6 : sigW;
-    pdf.line(sigX, y + 18, sigX + sw - 10, y + 18);
-    pdf.setFontSize(6.5); pdf.setFont('helvetica', 'normal'); pdf.setTextColor(102, 102, 102);
-    pdf.text(lbl, sigX, y + 26);
-    sigX += sw + (i === 1 ? sigW * 0.4 + 10 : 20);
-  });
-  y += 36;
-
-  // -- FOOTER ------------------------------------------------
-  pdf.setFontSize(7); pdf.setFont('helvetica', 'italic'); pdf.setTextColor(170, 170, 170);
-  pdf.text('Generated by ChemCalc Marine Repair Estimator  |  chemcalc.co', ML + CW / 2 - 90, PH - 18);
-
-  return pdf.output('blob');
 }

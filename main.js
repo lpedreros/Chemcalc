@@ -14,16 +14,7 @@ document.addEventListener("DOMContentLoaded", function() {
         return t.replace(/\s+/g, "-");
     }
 
-    // Mobile menu toggle: bound by Library/global-scripts.lbi (guarded by a
-    // data-bound check to avoid double-binding). A second, unguarded copy
-    // used to live here too -- with both listeners firing on the same
-    // click, classList.toggle('active') ran twice and canceled itself out,
-    // so the mobile nav never actually opened. Removed rather than fixed
-    // in place since global-scripts.lbi's copy already covers this
-    // correctly and sitewide (Phase 0 fix while rebuilding the header --
-    // see Library/nav.lbi).
-
-    // Escape HTML to prevent XSS
+    // Escapes HTML special characters
     function escapeHtml(str) {
         if (!str) return '';
         return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -243,7 +234,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     function updateItemVisibility() {
         updateFilterUI();
-        if (!productListContainer.querySelector(".content ul li")) return; // Don't run if no items loaded
+        if (!productListContainer.querySelector(".content ul li")) return; // Returns if no items are loaded
 
         const items = productListContainer.querySelectorAll(".content ul li");
         const sections = productListContainer.querySelectorAll(".collapsible");
@@ -269,7 +260,6 @@ document.addEventListener("DOMContentLoaded", function() {
             } else {
                 item.style.opacity = "0";
                 item.style.transform = "scale(0.95)";
-                // Delay display none for transition effect if desired, but direct is simpler
                 item.style.display = "none"; 
             }
         });
@@ -283,13 +273,13 @@ document.addEventListener("DOMContentLoaded", function() {
                 
                 if (visibleItemsInSection.length > 0) {
                     if (!button.classList.contains("active")) {
-                        // Only auto-expand if search/filter is active, not on initial load (unless user wants this)
+                        // Auto-expands only when a search or filter is active
                         if(searchQuery !== "" || activeFilters.length > 0){
                             button.classList.add("active");
                             content.style.maxHeight = content.scrollHeight + "px";
                         }
                     } else {
-                         // If already active, ensure maxHeight is correct (e.g. if items were added/removed dynamically affecting scrollHeight)
+                         // If already active, sets maxHeight to the current scrollHeight
                          content.style.maxHeight = content.scrollHeight + "px";
                     }
                 } else {
@@ -302,49 +292,20 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // Per-account favorites: the star exists and shows for every visitor
-    // regardless of tier (2026-10-02; superseded 55db6d2's "no star at all
-    // for non-Pro" approach per Leo's visual feedback -- a mix of rows
-    // with and without a star read as broken, not tier-gated). Only the
-    // CLICK behavior forks by tier: Pro toggles and persists (table for
-    // material-id items, localStorage for fallback-path items with none);
-    // non-Pro does nothing to the star itself and instead opens the
-    // existing upgrade/login nudge (openModal('loginModal'), the same
-    // global function kits.html's own help-modal CTA already calls
-    // inline). A Pro user logging out mid-session gets their interactive
-    // stars reset to unfavorited rather than left showing a stale ★ with
-    // no session backing it. This is unrelated to affiliate_materials.
-    // is_favorite (the "favorite" tag / the .my-favorite star below) -- that
-    // sitewide editorial star is untouched, unconditional, same for every
-    // visitor regardless of tier.
+    // Per-account favorites: the star shows for every visitor. Only the click
+    // behavior depends on tier: Pro toggles and persists (user_favorites table
+    // for material-id items, localStorage for fallback-path items with none);
+    // non-Pro opens the login modal. A Pro user logging out has the
+    // interactive stars reset to unfavorited. Separate from
+    // affiliate_materials.is_favorite (the "favorite" tag / the .my-favorite
+    // star below), which shows the same for every visitor.
     let favoritesAuthListenerBound = false;
 
-    // Race fix (2026-10-02): an already-favorited item couldn't be
-    // un-favorited, because a resync's SELECT -- already in flight from
-    // page load or an auth event -- could resolve AFTER a fast DELETE
-    // completed and reassert the star from its now-stale snapshot.
-    //
-    // A plain "pending while the write is in flight" set isn't enough on
-    // its own: verified by a manual timing test (slow mocked SELECT,
-    // fast mocked DELETE, both run through the real functions below) that
-    // a pending-only guard still loses the race, because the DELETE
-    // finishes and clears its own pending entry well before the slower,
-    // already-in-flight SELECT ever resolves and checks it -- the key is
-    // long gone by the time the stale read needs to see it.
-    //
-    // Fix: keep favoritesPendingMaterialIds for the in-flight write
-    // itself (keyed by material_id for table-backed items, href for
-    // fallback-path items -- same priority as createInteractiveStar()'s
-    // own pendingKey), AND remember WHEN each write last completed in
-    // favoritesLastWriteCompletedAt. Every resync captures its own
-    // syncStartedAt before it does anything else (including the Pro
-    // check, so it's at least as early as the real network fetch it's
-    // about to issue) and skips any item with either an in-flight write
-    // or a completed one at/after that timestamp -- a write that
-    // completed no earlier than when this resync's snapshot was taken is
-    // strictly more recent than that snapshot, so the local DOM state
-    // wins. Confirmed via the same manual test that this closes the gap
-    // the pending-only version didn't.
+    // favoritesPendingMaterialIds holds the key of each favorite write in
+    // flight (material_id for table-backed items, href for fallback-path
+    // items). favoritesLastWriteCompletedAt holds when each write last
+    // completed. A resync skips any item with a write in flight or a write
+    // completed at or after the resync's start time.
     const favoritesPendingMaterialIds = new Set();
     const favoritesLastWriteCompletedAt = new Map();
 
@@ -355,37 +316,25 @@ document.addEventListener("DOMContentLoaded", function() {
         return lastWrite !== undefined && lastWrite >= syncStartedAt;
     }
 
-    // Reads the shared auth-state broadcast by global-account-modal.js
-    // (2026-10-02 consolidation) instead of running an independent
-    // getSession() call -- this file was one of four places on the page
-    // doing that independently, which the login-indicator bug (commit
-    // 4b6f080) and this file's own favorites race (commit 421da99) both
-    // trace back to. Returns a session-shaped object ({user: {...}}) so
-    // existing call sites (session.user.id) didn't need to change, even
-    // though the shared source only tracks the user object, not a full
-    // Supabase session. No longer async -- window.getAuthState() is
-    // synchronous, there's no network call left to await.
+    // Reads the shared auth state and returns an object holding the user,
+    // or null when signed out.
     function getCurrentSession() {
         if (typeof window.getAuthState !== 'function') return null;
         const state = window.getAuthState();
         return state.user ? { user: state.user } : null;
     }
 
-    // Per-account favorites are Pro-only. Pure synchronous function over
-    // the shared profile now (no network call of its own) -- same
-    // tier/subscription_status pattern as global-auth.js's own inline Pro
-    // check. No longer async, for the same reason as getCurrentSession().
+    // Per-account favorites are Pro-only. Pro means tier is 'pro' or
+    // subscription_status is 'active' in the shared profile.
     function isCurrentUserPro() {
         if (typeof window.getAuthState !== 'function') return false;
         const profile = window.getAuthState().profile;
         return !!(profile && (profile.tier === 'pro' || profile.subscription_status === 'active'));
     }
 
-    // Fallback-path-item source of truth: localStorage, matched by href --
-    // same read this function replaces used to do inline. Only called from
-    // applyFavoritesProGate()'s Pro branch (logout and non-Pro go through
-    // resetInteractiveStarsToUnfavorited()), but it still sets BOTH
-    // directions (★ and ☆), not only add stars for matches.
+    // Fallback-path items: localStorage is the source of truth, matched by
+    // href. Sets both directions (★ and ☆). Called from the Pro branch of
+    // applyFavoritesProGate().
     function syncFavoriteStarsFromLocalStorage(syncStartedAt) {
         if (syncStartedAt === undefined) syncStartedAt = Date.now();
         const savedFavorites = JSON.parse(localStorage.getItem("userFavoritesChemCalc")) || [];
@@ -435,12 +384,7 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     // Creates the interactive (non-editorial) star on one item and wires
-    // its click handler. Created unconditionally for every non-editorial
-    // item regardless of tier (see initializeFavorites()) -- only the
-    // click behavior forks by tier, re-checked here at click time (not
-    // cached from init) as defense in depth: the localStorage write path
-    // below has no server-side protection the way the user_favorites
-    // table's RLS does.
+    // its click handler. The tier is checked at click time.
     function createInteractiveStar(item) {
         const star = document.createElement("span");
         star.classList.add("star-toggle");
@@ -448,14 +392,11 @@ document.addEventListener("DOMContentLoaded", function() {
         item.insertBefore(star, item.firstChild);
 
         star.addEventListener("click", async function(e) {
-            e.stopPropagation(); // Prevent li click if any
+            e.stopPropagation(); // Stops the click from reaching the li
 
             const pro = isCurrentUserPro();
             if (!pro) {
-                // Non-Pro: no toggle, no write -- nudge toward the
-                // existing upgrade/login flow instead. Don't touch
-                // classList/innerHTML at all, so there's no flicker of a
-                // change that's about to not happen.
+                // Non-Pro: no toggle and no write; opens the login modal.
                 openModal('loginModal');
                 return;
             }
@@ -487,9 +428,7 @@ document.addEventListener("DOMContentLoaded", function() {
                         this.innerHTML = this.classList.contains("user-favorite") ? "★" : "☆";
                     }
                 } else if (link) {
-                    // Pro user, fallback-path item (no data-material-id, i.e.
-                    // loadFallbackProductList()): localStorage, unchanged --
-                    // there's still no id to key a table row on.
+                    // Pro user, fallback-path item (no data-material-id): localStorage.
                     let favorites = JSON.parse(localStorage.getItem("userFavoritesChemCalc")) || [];
                     if (nowFavorited) {
                         if (!favorites.includes(link)) favorites.push(link);
@@ -499,14 +438,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     localStorage.setItem("userFavoritesChemCalc", JSON.stringify(favorites));
                 }
             } finally {
-                // Clears even on an unexpected throw, not just the normal
-                // success/revert paths above -- a pending key must never
-                // get stuck set, or every future resync for that item
-                // would be silently skipped forever. Recording the
-                // completion time (not just clearing "in flight") is what
-                // still protects against a resync that was already in
-                // flight before this write started and only resolves
-                // after it -- see favoritesSyncShouldSkip()'s own comment.
+                // Clears the pending key and records the completion time.
                 if (pendingKey) {
                     favoritesPendingMaterialIds.delete(pendingKey);
                     favoritesLastWriteCompletedAt.set(pendingKey, Date.now());
@@ -515,13 +447,8 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // Resets every interactive star to unfavorited -- the star element
-    // itself is never removed (it always exists now, regardless of
-    // tier), only its favorited display. Used when the current user
-    // isn't Pro, including a Pro user logging out mid-session, so a
-    // previously-favorited star doesn't linger showing ★ with no
-    // session/subscription backing it. Editorial .my-favorite stars are
-    // untouched, this selector explicitly excludes them.
+    // Resets every interactive star to unfavorited. Editorial .my-favorite
+    // stars are excluded by the selector.
     function resetInteractiveStarsToUnfavorited() {
         productListContainer.querySelectorAll(".star-toggle:not(.my-favorite)").forEach(star => {
             star.classList.remove("user-favorite");
@@ -529,21 +456,12 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // Syncs the interactive stars' VISUAL favorited state based on Pro
-    // status -- the star itself always exists for every visitor (see
-    // initializeFavorites()); only its favorited/unfavorited display (and
-    // the click behavior, in createInteractiveStar()) fork by tier. Pro:
-    // sync from localStorage then the table, same as before this rework.
-    // Not Pro: reset every interactive star to unfavorited rather than
-    // leaving a stale ★ around. Called once on init and again on every
-    // chemcalc:authchange event. No longer async: isCurrentUserPro()/
-    // getCurrentSession() are now synchronous reads of the shared auth
-    // state, and syncFavoriteStarsFromTable()'s own fetch is already
-    // fire-and-forget here (not awaited) exactly as before this change.
+    // Syncs the interactive stars' favorited display with Pro status. Pro:
+    // sync from localStorage then the table. Not Pro: reset every
+    // interactive star to unfavorited. Called once on init and on every
+    // chemcalc:authchange event.
     function applyFavoritesProGate() {
-        // Captured before anything else (even the Pro check), so it's at
-        // least as early as the real network fetch syncFavoriteStarsFromTable()
-        // is about to issue -- see favoritesSyncShouldSkip().
+        // Start time of this sync, passed to the sync functions.
         const syncStartedAt = Date.now();
         const pro = isCurrentUserPro();
         if (!pro) {
@@ -556,12 +474,8 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     function initializeFavorites() {
-        // Every item gets its star unconditionally, regardless of tier --
-        // visual consistency across visitors was the whole point of this
-        // rework. Editorial (.my-favorite) items get the non-interactive
-        // filled star, same as always; everything else gets the
-        // interactive one. Only the click behavior forks by tier (see
-        // createInteractiveStar()), never whether the star exists.
+        // Every item gets a star. Editorial (.my-favorite) items get the
+        // non-interactive filled star; everything else gets the interactive one.
         const listItems = productListContainer.querySelectorAll(".content ul li");
         listItems.forEach(item => {
             const tags = item.getAttribute("data-tags") ? item.getAttribute("data-tags").toLowerCase() : "";
@@ -576,27 +490,13 @@ document.addEventListener("DOMContentLoaded", function() {
         });
 
         // Sync the interactive stars' visual favorited state for the
-        // current user (or reset them if not Pro) -- see
-        // applyFavoritesProGate()'s own comment.
+        // current user (or reset them if not Pro).
         applyFavoritesProGate();
 
         if (!favoritesAuthListenerBound) {
             favoritesAuthListenerBound = true;
-            // Re-sync visual state (never existence -- the star always
-            // exists) on login/logout, without a page reload. Listens for
-            // the shared chemcalc:authchange event (2026-10-02
-            // consolidation) instead of registering its own independent
-            // _sb.auth.onAuthStateChange() -- this was one of four places
-            // on the page doing that independently, which this file's own
-            // favorites race (fixed in commit 421da99, but only by working
-            // around the duplication) traces back to. The previous
-            // SIGNED_IN/SIGNED_OUT-only event filter is dropped: the
-            // broadcast event's detail doesn't carry the raw Supabase
-            // event name, only {user, profile}, and the 421da99 timestamp
-            // guard (favoritesSyncShouldSkip) already prevents the race
-            // regardless of how often a resync fires -- so a resync on
-            // every chemcalc:authchange (including a token refresh) is at
-            // most a few extra queries, not a correctness regression.
+            // Re-syncs the visual state on login/logout, without a page
+            // reload, on the shared chemcalc:authchange event.
             window.addEventListener('chemcalc:authchange', function () {
                 applyFavoritesProGate();
             });

@@ -1,4 +1,4 @@
-// Unit conversions used by more than one calculator. One copy of each factor: do not repeat these in a page script.
+// Unit conversions used by more than one calculator.
 (function () {
   'use strict';
   window.CC_CONVERT = Object.freeze({

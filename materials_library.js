@@ -5,7 +5,7 @@
    ============================================================ */
 var _matLib = [];          // in-memory cache
 var _matLibLoaded = false;
-/* Self-contained HTML escaping so this file doesn't depend on estimate.js */
+/* HTML escaping */
 function _libEscHtml(str) {
   if (!str) return '';
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -22,7 +22,7 @@ async function loadMaterialsLibrary() {
   (data || []).forEach(function(item) { _matLib.push(item); });
   _matLibLoaded = true;
   renderLibraryTable();
-  // Re-attach typeahead on all existing rows now that _matLib is populated
+  // Re-attach typeahead on all existing rows
   document.querySelectorAll('#materialsBody .item-name-input, #paintBody .item-name-input')
     .forEach(function(input) {
       delete input.dataset.typeaheadAttached;

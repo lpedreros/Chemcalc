@@ -1,34 +1,20 @@
 // mekpcalc-ui.js
 //
-// MEKP Calculator — Phase 1 re-platform (ChemCalc_FullSite_Blueprint.md).
-// Page-scoped presentation logic plus two small compatibility shims (the
-// temperature-unit and measurement-system toggles), all built strictly on
-// top of calculateMEKP()'s existing output. Nothing here performs MEKP
-// math, and nothing here touches mekscript.js.
+// MEKP Calculator page-scoped presentation logic plus two small compatibility shims (the
+// temperature-unit and measurement-system toggles), all built on top of calculateMEKP()'s
+// output. Nothing here performs MEKP math.
 //
-// Replaced mekpcalc-enhance.js (since deleted). Same behavior,
-// re-platformed onto Phase 0's sitewide --chrome-* tokens instead of that
-// file's page-scoped --mekp-* duplicate — the temperature bands and
-// on-target threshold below are the real site's own (unchanged), not MP's
-// fabricated ones.
-//
-//   1. Temperature-unit toggle shim — mekscript.js reads
-//      document.getElementById('tempUnit').value to know the current
-//      unit ("fahrenheit" | "celsius"). The visible control is a
-//      two-button toggle; a hidden <input id="tempUnit"> keeps that
-//      exact element/value contract so calculateMEKP() runs completely
-//      unmodified.
-//   1b. Measurement-system toggle shim — same pattern, for
-//      document.getElementById('unitSystem').value ("imperial" |
-//      "metric"). Site owner's explicit instruction; the approved
-//      mockup itself still uses a <select> here.
+//   1. Temperature-unit toggle shim — a two-button toggle drives a hidden <input id="tempUnit">
+//      whose value is "fahrenheit" or "celsius".
+//   1b. Measurement-system toggle shim — same pattern, for the hidden unitSystem select
+//      ("imperial" | "metric").
 //   2. Ambient-temperature advisory — reads the temp field + unit,
 //      renders one of six fixed messages. Presentation only.
 //   3. Results panel — hero cc value, drops sub-line, comparison grid,
 //      status pill, and on/off-recommendation color coding on the
-//      catalyst numbers themselves — all parsed from the real
+//      catalyst numbers themselves — all parsed from the
 //      #mekpRecommended / #mekpPercentage / #mekpCcs / #mekpDrops
-//      strings calculateMEKP() already writes.
+//      strings calculateMEKP() writes.
 //   4. Slider fill gradient — a CSS custom property set from the
 //      slider's own value/min/max.
 //   5. Duratec-locked message — shown only while the checkbox is
@@ -36,14 +22,10 @@
 //   6. Slider auto-sync — snaps #customPercentage to the recommended %
 //      whenever ambientTemp/tempUnit changes (skipped while Duratec is
 //      checked), overriding any value the user had set manually.
-//   7. Default pre-fill — 32oz / 72°F on load, fed through the exact
-//      same input/change events a real user typing would fire, so
-//      calculateMEKP() is never called directly from here.
+//   7. Default pre-fill — 32oz / 72°F on load, fed through the same
+//      input/change events a real user typing would fire.
 //
-// Loads after mekscript.js (see mekpcalc.html) so this file's
-// DOMContentLoaded handler always registers — and therefore always
-// fires — after mekscript.js's. Every read below happens after
-// calculateMEKP() has already run for that same event.
+// Loads after mekscript.js; every read below happens after calculateMEKP() has run for that event.
 (function () {
   'use strict';
 
@@ -67,12 +49,7 @@
     return m ? m[1] : fallback;
   }
 
-  // Mirrors clothcalc.js's celsiusToFahrenheit/fahrenheitToCelsius exactly
-  // (same formulas, same .toFixed(1) rounding) -- used below to keep
-  // #ambientTemp's number correct whenever either toggle changes which
-  // unit it's interpreted in. mekpcalc-ui.js has no other reason to share
-  // code with clothcalc.js, so this is a small parallel copy, not an
-  // import.
+  // Temperature conversions (.toFixed(1) rounding), used to convert #ambientTemp's number whenever either toggle changes the unit it is read in.
   function celsiusToFahrenheit(celsius) {
     return window.CC_CONVERT.cToF(celsius);
   }
@@ -89,12 +66,7 @@
     if (!hidden || !buttons.length) return;
 
     function setUnit(unit) {
-      // Fix: this toggle used to only relabel the unit, never convert the
-      // number already in #ambientTemp -- e.g. "20" typed as °C, then
-      // clicking °F left the field showing "20" (now misread as 20°F)
-      // instead of updating it to 68. Convert BEFORE the hidden value/
-      // change event fire, so calculateMEKP() sees the new unit and the
-      // already-converted number together in one pass.
+      // Converts the number in #ambientTemp to the new unit before the hidden value and change event fire.
       if (unit !== hidden.value) {
         var tempInput = document.getElementById('ambientTemp');
         var currentTempValue = tempInput ? parseFloat(tempInput.value) : NaN;
@@ -110,8 +82,7 @@
         var active = btn.getAttribute('data-unit') === unit;
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
-      // mekscript.js's own "change" listener on this exact element
-      // (registered via its inputsToWatch loop) re-runs calculateMEKP().
+      // The change event re-runs calculateMEKP() via mekscript.js's listener on this element.
       hidden.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
@@ -124,12 +95,7 @@
   }
 
   // ---------- 1b. Measurement-system toggle ----------
-  // Same safe pattern as the temperature-unit toggle above: mekscript.js
-  // reads document.getElementById('unitSystem').value ("imperial" |
-  // "metric") to drive updateVolumeUnits()/calculateMEKP(). The visible
-  // control is a two-button toggle; the hidden <select id="unitSystem">
-  // keeps that exact element/value contract so both functions run
-  // completely unmodified.
+  // A two-button toggle drives the hidden <select id="unitSystem"> ("imperial" | "metric"), which updateVolumeUnits()/calculateMEKP() read.
   function initUnitSystemToggle() {
     var hidden = document.getElementById('unitSystem');
     var buttons = Array.prototype.slice.call(
@@ -138,15 +104,8 @@
     if (!hidden || !buttons.length) return;
 
     function setSystem(system) {
-      // Keep the temperature-unit toggle paired with the measurement
-      // system (imperial<->fahrenheit, metric<->celsius), same fix as
-      // setUnit() above. Update the temp toggle's hidden value + button
-      // states directly, WITHOUT dispatching its own "change" event --
-      // that would run calculateMEKP() a second time (once here, once
-      // via unitSystem's own change below), including a second
-      // logCalculation() analytics call. One dispatch below, on
-      // unitSystem, reads the fully-updated, consistent state (new
-      // system + new temp unit + converted number) in a single pass.
+      // Also sets the temperature-unit toggle to match the measurement system (imperial<->fahrenheit, metric<->celsius):
+      // its hidden value and button states are updated directly, without dispatching its own "change" event.
       var pairedUnit = (system === 'metric') ? 'celsius' : 'fahrenheit';
       var tempUnitHidden = document.getElementById('tempUnit');
       if (tempUnitHidden && tempUnitHidden.value !== pairedUnit) {
@@ -170,8 +129,7 @@
         var active = btn.getAttribute('data-system') === system;
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
-      // mekscript.js's own "change" listener on this exact element
-      // re-runs updateVolumeUnits() (which itself calls calculateMEKP()).
+      // The change event re-runs updateVolumeUnits() (which itself calls calculateMEKP()).
       hidden.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
@@ -184,10 +142,7 @@
   }
 
   // ---------- 2. Ambient-temperature advisory ----------
-  // Breakpoints are the LIVE SITE's own (60 / 65 / 75 / 85 / 95°F), not MP's
-  // fabricated ones (60/70/80/90 in useMekpCalculator.ts) — frozen math,
-  // never ported. Input is converted to °F first when the toggle is set
-  // to Celsius.
+  // Breakpoints are 60 / 65 / 75 / 85 / 95°F. Input is converted to °F first when the toggle is set to Celsius.
   function computeAdvisory(rawTemp, unit) {
     if (rawTemp === '' || rawTemp === null || isNaN(rawTemp)) return null;
     var f = unit === 'celsius' ? (rawTemp * 9) / 5 + 32 : rawTemp;
@@ -222,9 +177,8 @@
   }
 
   // ---------- 3. Results panel ----------
-  // On/off-recommendation coloring targets: the status pill (text +
-  // class) plus the numeric values themselves (class only). Both read
-  // off ONE comparison below -- not duplicated per target.
+  // On/off-recommendation coloring targets: the status pill (text + class) plus the numeric values themselves (class only),
+  // both read off one comparison below.
   var COLOR_CODED_IDS = ['mekpHeroValue', 'mekpHeroDrops', 'mekpCompareUsed'];
 
   function updateResultsPanel() {
@@ -252,8 +206,7 @@
     var isOn = !isDuratec && !isNaN(recommendedNum) && usedPct !== null && Math.abs(recommendedNum - usedPct) < 0.05;
     var isOff = !isDuratec && !isOn;
 
-    // Duratec-locked keeps its own neutral/locked treatment on these
-    // values -- neither class gets added in that state.
+    // Duratec-locked keeps its own neutral/locked treatment on these values; neither class is added in that state.
     COLOR_CODED_IDS.forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;
@@ -298,7 +251,7 @@
   }
 
   // ---------- 5b. Screen-reader announcement of the amount ----------
-  // The status pill is a live region, but the cc and drop amounts are not. #mekpAnnounce is a visually
+  // #mekpAnnounce is a visually
   // hidden polite live region: once inputs have settled (600 ms), it is given "Add <cc> cc of MEKP
   // catalyst, about <drops> drops." read from the rendered hero values, and only when that text changed.
   // The text at page load is the baseline, so nothing is announced on load.
@@ -332,16 +285,9 @@
   }
 
   // ---------- 6. Slider auto-sync to recommended % ----------
-  // On every ambientTemp/tempUnit change, snap the custom-percentage
-  // slider to the freshly-computed recommended value -- reusing the same
-  // #mekpRecommended parsing updateResultsPanel() already does for the
-  // status pill (afterLastColon + parseFloat), so there's one source of
-  // truth for "what did calculateMEKP() recommend." Skipped while
-  // Duratec is checked (that already locks/disables the slider).
-  // Confirmed with Leo: this always overrides a value the user set
-  // manually on the slider -- simplest behavior. The user can still
-  // nudge the slider again afterward; it just won't fight them unless
-  // temperature changes again.
+  // On every ambientTemp/tempUnit change, snap the custom-percentage slider to the freshly computed recommended value,
+  // parsed from #mekpRecommended the same way updateResultsPanel() parses it for the status pill.
+  // Skipped while Duratec is checked. Always overrides a value the user set manually on the slider.
   function syncSliderToRecommended() {
     var duratecChk = document.getElementById('usingDuratec');
     if (duratecChk && duratecChk.checked) return;
@@ -353,18 +299,11 @@
     var recommendedNum = recommendedTail ? parseFloat(recommendedTail) : NaN;
     if (isNaN(recommendedNum)) return;
 
-    // Skip the no-op case: a pure F<->C toggle (or any change that
-    // doesn't move the recommended %) leaves the slider already sitting
-    // on recommendedNum -- re-dispatching here would still re-run
-    // calculateMEKP() a second and third time (mekscript.js wires both
-    // "input" and "change" on this element) for zero actual change.
-    // Only move/re-dispatch when the value is genuinely different.
+    // Skip the no-op case: only move the slider and fire its events when the value differs from the recommended one.
     if (Math.abs(parseFloat(slider.value) - recommendedNum) < 0.01) return;
 
     slider.value = recommendedNum;
-    // Same events applyDefaults() already uses -- this is what runs
-    // calculateMEKP() (via mekscript.js's own listener on this element);
-    // it is never called directly from here.
+    // Dispatches the same events applyDefaults() uses; they run calculateMEKP() via mekscript.js's listener on this element.
     slider.dispatchEvent(new Event('input', { bubbles: true }));
     slider.dispatchEvent(new Event('change', { bubbles: true }));
   }
@@ -385,8 +324,7 @@
     }
     if (!changed) return;
 
-    // Same events a real user typing + tabbing away would fire — this is
-    // what runs calculateMEKP(); it is never called directly from here.
+    // Dispatches the same events a real user typing and tabbing away would fire; they run calculateMEKP().
     [resinVolumeInput, ambientTempInput].forEach(function (el) {
       if (!el) return;
       el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -398,9 +336,7 @@
     initTempUnitToggle();
     initUnitSystemToggle();
 
-    // Re-render after every input mekscript.js's own calculateMEKP()
-    // listens on. Attached here — after mekscript.js's own listeners on
-    // these same elements — so this always runs after that calculation.
+    // Re-renders after every input that calculateMEKP() listens on.
     [
       'unitSystem',
       'resinVolume',
@@ -416,9 +352,7 @@
       el.addEventListener('change', renderAll);
     });
 
-    // Slider auto-sync: only on temperature-driving inputs, never on
-    // customPercentage/resinVolume/etc. -- otherwise dragging the slider
-    // would immediately get overridden back to the recommended value.
+    // Slider auto-sync: only on temperature-driving inputs.
     ['ambientTemp', 'tempUnit'].forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;

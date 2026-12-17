@@ -3,8 +3,6 @@
    Supabase email + Google OAuth, session management, profile
    ============================================================ */
 
-// Supabase client _sb is now initialized globally in supabase-client.js
-// Ensure supabase-client.js is loaded before auth.js
 
 // Current session state
 let currentUser    = null;
@@ -36,17 +34,14 @@ async function authInit() {
 }
 
 /* ── Load profile from Supabase ──────────────────────────── */
-// Every profiles column the browser may read. NOT select('*'): the database hides trello_api_key and trello_token from the
-// browser (only the `trello` Edge Function reads them) and refuses any select that includes a hidden column. A new profiles
-// column the page needs must be added here AND get its own GRANT SELECT (column) in the migration that adds it.
+// Every profiles column the browser may read.
 const PROFILE_COLUMNS = 'id, created_at, email, full_name, company_name, estimate_prefix, logo_url, tier, ' +
   'stripe_customer_id, stripe_subscription_id, subscription_status, ' +
   'trello_board_id, trello_board_name, trello_list_id, trello_list_name, ' +
   'biz_name, biz_tagline, biz_phone, biz_email, biz_website, biz_address, biz_prefix, biz_logo_url, ' +
   'biz_logo_copy_url, biz_logo_copy_source, biz_logo_copied_at, ' +
   'beta_tester, biz_custom_terms, trello_connected';
-// The three logo-copy columns (written only by the logo-import function, readable here). A page that reaches a database without them
-// (42703 column missing, 42501 no grant) must still read the profile, or every Pro user would look like a free user.
+// The three logo-copy columns.
 const PROFILE_LOGO_COPY_COLUMNS = ', biz_logo_copy_url, biz_logo_copy_source, biz_logo_copied_at';
 
 async function loadProfile() {
@@ -56,9 +51,8 @@ async function loadProfile() {
     .select(PROFILE_COLUMNS)
     .eq('id', currentUser.id)
     .single();
-  // TRANSITIONAL: until migration add_profiles_trello_connected is applied, that column does not exist (42703) and the whole
-  // select fails, which would make every Pro user look like a free user. Retry without it. Delete this once the migration is live.
-  // The same retry also drops the three logo-copy columns, and on 42501 (no grant) drops only those: ONE retry, then the answer is used.
+  // On a missing column (42703) the select is retried once without trello_connected and the three logo-copy columns;
+  // on a missing grant (42501) it is retried once without the three logo-copy columns only.
   if (error && (error.code === '42703' || error.code === '42501')) {
     let retryColumns = PROFILE_COLUMNS.replace(PROFILE_LOGO_COPY_COLUMNS, '');
     if (error.code === '42703') retryColumns = retryColumns.replace(', trello_connected', '');
@@ -184,15 +178,15 @@ async function doSignup() {
 
 /* ── Logout ──────────────────────────────────────────────── */
 async function doLogout() {
-  // supabase-js 2.119.0 and later keeps the session when the server does not confirm a sign-out. Log Out must still sign this device out.
+  // Sign out; if the server does not confirm, sign this device out.
   const { error } = await _sb.auth.signOut();
   if (error) await _sb.auth.signOut({ scope: 'local' });
 }
 
 /* ── Save estimate to Supabase ───────────────────────────── */
 /* Saves an estimate. With no existingId it inserts a new row. With an existingId it updates that row instead (never
-   touching user_id, status or the Trello link); if no row matched (deleted elsewhere) it inserts a new one, and a real
-   update error is returned as is so it can never turn into a duplicate. Returns { data: row, error } either way. */
+   touching user_id, status or the Trello link); if no row matched it inserts a new one, and a real update error is
+   returned as is. Returns { data: row, error } either way. */
 /* Hourly rate: a typed 0 is a real rate; only a blank or non-numeric value falls back to 100. */
 function hourlyRateOrDefault(v) {
   var n = parseFloat(v);
@@ -204,8 +198,8 @@ async function saveEstimateToSupabase(payload, existingId) {
 
   var matTotal  = (payload.materials || []).reduce(function(s, r) { return s + ((r.qty || 1) * (r.cost || 0) * (1 + (r.markup || 0) / 100)); }, 0);
   var paintTotal = (payload.paint || []).reduce(function(s, r) { return s + ((r.qty || 1) * (r.cost || 0) * (1 + (r.markup || 0) / 100)); }, 0);
-  // Labor is hours x hourly rate over every row of every task, summed per task like calcTaskTotal() in estimate.js.
-  // A blank or non-numeric rate bills at 100; a rate of 0 stays 0 (hourlyRateOrDefault, the same fallback the page uses).
+  // Labor is hours x hourly rate over every row of every task, summed per task.
+  // A blank or non-numeric rate bills at 100; a rate of 0 stays 0 (hourlyRateOrDefault).
   var laborRate  = hourlyRateOrDefault(payload.hourlyRate);
   var laborTotal = (payload.tasks || []).reduce(function(s, t) {
     var taskTotal = 0;
@@ -244,7 +238,7 @@ async function saveEstimateToSupabase(payload, existingId) {
     var upd = await _sb.from('estimates').update(updateRow).eq('id', existingId).eq('user_id', currentUser.id).select();
     if (upd.error) return { data: null, error: upd.error };
     if (upd.data && upd.data.length) return { data: upd.data[0], error: null };
-    // no row matched (deleted in another tab, or not this user's): fall through to a normal insert
+    // no row matched: fall through to a normal insert
   }
   return await _sb.from('estimates').insert(row).select().single();
 }
@@ -274,14 +268,24 @@ function estimateTitle(d) {
 }
 
 function estimateFileName(d, suffix) {
-  var base = estimateTitle(d)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^A-Za-z0-9 ._()&,'+-]/g, ' ')
-    .replace(/ {2,}/g, ' ')
-    .replace(/^[ .]+|[ .]+$/g, '')
-    .slice(0, 100)
-    .replace(/^[ .]+|[ .]+$/g, '');
+  var clean = function (text) {
+    return String(text)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9 ._()&,'+-]/g, ' ')
+      .replace(/ {2,}/g, ' ')
+      .replace(/^[ .]+|[ .]+$/g, '');
+  };
+  var base = clean(estimateTitle(d));
+  if (base.length > 100) {
+    // a long title is shortened before " - <estimate number>"
+    var number = clean(String((d && d.estimateNumber) == null ? '' : d.estimateNumber).trim());
+    var tail = number ? ' - ' + number : '';
+    if (tail && tail.length <= 90 && base.slice(-tail.length) === tail) {
+      base = base.slice(0, 100 - tail.length).replace(/^[ .]+|[ .]+$/g, '') + tail;
+    }
+  }
+  base = base.slice(0, 100).replace(/^[ .]+|[ .]+$/g, '');
   if (!base) base = 'Estimate';
   var tag = String(suffix == null ? '' : suffix).trim();
   return base + (tag ? ' (' + tag + ')' : '') + '.pdf';
