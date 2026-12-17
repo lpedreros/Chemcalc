@@ -6,3 +6,4 @@
 *.ts text eol=lf
 *.mjs text eol=lf
 *.sql text eol=lf
+testing/icons/chemcalc-icon*.svg -text
