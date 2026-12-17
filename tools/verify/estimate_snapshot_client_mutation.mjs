@@ -2,8 +2,8 @@
 //   node tools/verify/estimate_snapshot_client_mutation.mjs        (needs the same environment as estimate_snapshot_browser_check.py)
 // Each mutant is written to a temporary file, served as /trello.js by the browser harness (ESTIMATE_TRELLO_JS) and the fast `chat` mode must FAIL.
 // The unmutated file must pass first. A mutant the tests do not notice is a SURVIVOR and the script exits 1. One DevTools browser at a time: mutants run in turn.
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { workDir, removeTree } from './checks_dir.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +28,7 @@ function run(file) {
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'trello-mut-'));
+const dir = workDir('trello-mut-');
 let survivors = 0, errors = 0;
 try {
   const base = join(dir, 'base.js'); writeFileSync(base, SRC);
@@ -43,6 +43,6 @@ try {
     if (r.code !== 0) console.log('killed    ' + name + '  (' + ((/(\d+) of (\d+) checks passed/.exec(r.out) || [])[0] || 'exit ' + r.code) + ')');
     else { console.log('SURVIVOR  ' + name); survivors++; }
   }
-} finally { rmSync(dir, { recursive: true, force: true }); }
+} finally { removeTree(dir); }
 console.log(`\n${mutants.length} mutants, ${mutants.length - survivors - errors} killed, ${survivors} survivors, ${errors} errors`);
 process.exit(survivors || errors ? 1 : 0);

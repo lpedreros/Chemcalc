@@ -9,8 +9,8 @@
 // All logo test files run for every mutant. A mutant the tests do not notice is a SURVIVOR and the script exits 1. Errors (the mutant could not be built or the test run failed to load) also exit 1.
 // A mutant that hangs the tests is killed by the timeout; one that crashes the test process is killed (crash). Both are counted as killed and listed.
 // KNOWN_EQUIVALENT lists mutants that cannot change behaviour (each with the reason); they are reported separately, never as survivors.
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { workDir, removeTree } from './checks_dir.mjs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -146,7 +146,7 @@ for (let idx = from; idx < to; idx++) {
 }
 
 /* ---- run ---- */
-const dir = mkdtempSync(join(tmpdir(), 'logo-mut-'));
+const dir = workDir('logo-mut-');
 const NL = String.fromCharCode(10);
 const run = (m, n) => new Promise((resolve) => {
   let mutated; try { mutated = m.apply(src); } catch (e) { return resolve({ m, status: 'error', note: e.message }); }
@@ -172,7 +172,7 @@ const results = []; let next = 0;
 await Promise.all(Array.from({ length: jobs }, async () => {
   while (next < todo.length) { const i = next++; const r = await run(todo[i], i); results.push(r); process.stderr.write(`${r.status === 'SURVIVED' ? '!!' : '..'} ${r.m.name} ${r.status}${r.by?.length ? ' by ' + r.by.slice(0, 2).join(' / ') : ''}\n`); }
 }));
-rmSync(dir, { recursive: true, force: true });
+removeTree(dir);
 
 results.sort((a, b) => a.m.name.localeCompare(b.m.name));
 for (const r of results) if (r.status === 'SURVIVED' && KNOWN_EQUIVALENT[r.m.name]) { r.status = 'equivalent'; r.note = KNOWN_EQUIVALENT[r.m.name]; }

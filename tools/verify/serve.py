@@ -4,10 +4,12 @@
 
   GET  /__harness.html          computed-style snapshot page (harness.html here)
   GET  /__func.html             calculator behavior page (func.html here)
-  POST /__snap/<label>/<name>   saved to snaps/<label>/<name>.json
+  POST /__snap/<label>/<name>   saved to <checks folder>/snaps/<label>/<name>.json
   anything else                 served from --root (default: the site folder),
                                 with Cache-Control: no-store
 """
+import sys
+sys.dont_write_bytecode = True
 import argparse
 import http.server
 import re

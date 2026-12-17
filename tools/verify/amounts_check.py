@@ -9,6 +9,8 @@ percent and accelerator; Epifanes every product, method, volume unit and area un
 temperature sweep in °F and °C, including what the °F/°C switch turns a typed temperature into. CHEMCALC_SITE points it
 at another tree. --only awlgrip,mekpcalc runs some pages. DevTools port 9379.
 """
+import sys
+sys.dont_write_bytecode = True
 import http.server, json, sys, threading, time
 from pathlib import Path
 

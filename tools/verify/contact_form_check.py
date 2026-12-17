@@ -6,6 +6,8 @@ browser blocks that host, every submit is cancelled in the page, and the check r
 Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Serves the site folder itself; DevTools port 9372.
 Exit code 0 only if every case passes.
 """
+import sys
+sys.dont_write_bytecode = True
 import http.server, json, re, sys, threading, time
 from urllib.parse import quote
 

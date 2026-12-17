@@ -6,18 +6,25 @@ load from an outside code host, "retried once: <reason>" is printed and the whol
 run's lines indented above it. The second run decides the result. An error with a message of its own, as the site's
 scripts give, is never retried.
 """
+import sys
+sys.dont_write_bytecode = True
 import ast, os, re, subprocess, sys
+import urllib.parse
+
+import common
 
 HOSTS = ("cdn.jsdelivr.net", "code.jquery.com", "stackpath.bootstrapcdn.com", "cdnjs.cloudflare.com")
 BARE = re.compile(r"(error: |console\.error: |Uncaught )?Script error\.?")
 LOAD = re.compile(r"failed to load|net::ERR_", re.I)
+URL = re.compile(r"https?://[^\s'\"<>)\]]+", re.I)
 
 
 def outside(entry):
     """True if one recorded error can only have come from outside the site."""
     if BARE.fullmatch(entry.strip()):
         return True
-    return bool(LOAD.search(entry)) and any("//" + host in entry for host in HOSTS)
+    hosts = [(urllib.parse.urlsplit(url).hostname or "").lower() for url in URL.findall(entry)]
+    return bool(LOAD.search(entry)) and bool(hosts) and all(host in HOSTS for host in hosts)
 
 
 def reason(output):
@@ -42,11 +49,10 @@ def guard(script):
     if os.environ.get("CHEMCALC_ATTEMPT") == script:
         return
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    env = dict(os.environ, CHEMCALC_ATTEMPT=script, PYTHONIOENCODING="utf-8")
 
     def attempt():
-        return subprocess.run([sys.executable, script] + sys.argv[1:], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              encoding="utf-8", errors="replace")
+        return subprocess.run([sys.executable, script] + sys.argv[1:], env=common.child_env(CHEMCALC_ATTEMPT=script, PYTHONIOENCODING="utf-8"),
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
 
     run = attempt()
     why = reason(run.stdout) if run.returncode else None

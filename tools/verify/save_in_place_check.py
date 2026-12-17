@@ -6,10 +6,13 @@ against a fake Supabase client that records every call. Nothing touches a live d
 Stdlib only. Needs Chrome or Edge (set CHEMCALC_BROWSER to the executable if it is not in a default location).
 Serves the site folder itself on a free local port. Exit code 0 only if every check passes.
 """
-import base64, datetime, http.server, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
+import sys
+sys.dont_write_bytecode = True
+import base64, datetime, http.server, json, os, re, socket, struct, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 
-from common import SITE
+import common
+from common import SITE, listening
 
 PORT = 9372  # DevTools port
 BROWSERS = [os.environ.get("CHEMCALC_BROWSER", ""),
@@ -75,15 +78,6 @@ class WS:
             elif op == 0x8: raise RuntimeError("websocket closed")
 
 
-def listening(port):
-    """True if a browser answers on this DevTools port."""
-    try:
-        urllib.request.urlopen("http://127.0.0.1:%d/json/version" % port, timeout=1).close()
-        return True
-    except OSError:
-        return False
-
-
 class Browser:
     def __init__(self, width=1280, height=900):
         exe = next((b for b in BROWSERS if b and os.path.exists(b)), None)
@@ -91,11 +85,16 @@ class Browser:
         # each run needs its own browser: one already on the port would be driven in place of the new one
         self.port = PORT
         if listening(self.port): raise SystemExit("a browser is already listening on DevTools port %d; close it first" % self.port)
-        self.prof = tempfile.mkdtemp(prefix="savecheck-")
-        self.proc = subprocess.Popen([exe, "--headless=" + os.environ.get("CHEMCALC_HEADLESS", "new"), "--disable-gpu", "--disable-extensions",
-                                      # keeps the fresh profile from signing in and opening a sync dialog
-                                      "--no-first-run", "--disable-sync", "--disable-features=msImplicitSignin", "--remote-debugging-port=%d" % PORT, "--remote-allow-origins=*",
-                                      "--user-data-dir=" + self.prof, "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.prof = common.make_dir("profiles", "edge-")
+        self.closed = False
+        self.proc = common.start([exe, "--headless=" + os.environ.get("CHEMCALC_HEADLESS", "new"), "--disable-gpu", "--disable-extensions",
+                                  # keeps the fresh profile from signing in and opening a sync dialog
+                                  "--no-first-run", "--disable-sync", "--disable-features=msImplicitSignin", "--remote-debugging-port=%d" % PORT, "--remote-allow-origins=*",
+                                  # keeps the profile small: no component downloads, no background services, a 1 MB cache
+                                  "--disable-component-update", "--disable-background-networking", "--disable-breakpad", "--disable-domain-reliability",
+                                  "--disk-cache-size=1048576", "--media-cache-size=1048576",
+                                  "--user-data-dir=" + str(self.prof), "about:blank"])
+        common.on_exit(self.close)
         page = None
         for _ in range(60):
             try:
@@ -117,10 +116,13 @@ class Browser:
         return r["result"].get("value")
 
     def close(self):
+        if self.closed: return
+        self.closed = True
         # the browser is asked to close itself: the process that was started can exit and leave the browser running
         try: self.ws.call("Browser.close")
-        except (OSError, RuntimeError): pass
-        self.ws.s.close()
+        except (OSError, RuntimeError, AttributeError): pass
+        try: self.ws.s.close()
+        except (OSError, AttributeError): pass
         if os.name == "nt": subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else: self.proc.terminate()
         for _ in range(100):
@@ -128,7 +130,8 @@ class Browser:
             time.sleep(0.1)
         else:
             raise RuntimeError("the browser on DevTools port %d did not close" % self.port)
-        time.sleep(1.0); shutil.rmtree(self.prof, ignore_errors=True)
+        time.sleep(1.0)
+        if common.remove(self.prof): common.left_behind([self.prof])
 
 
 # ---- fake Supabase client: records every call, never touches the network -------------------------------------------

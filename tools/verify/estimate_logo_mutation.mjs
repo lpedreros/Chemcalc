@@ -4,8 +4,8 @@
 // Mutants in the shrink (trello.js _snapShrink / _snapLogo) run `estimate_snapshot_browser_check.py shrink` in a real headless browser, ONE AT A TIME
 // pass --skip-browser to leave them out.
 // A mutant no test notices is a SURVIVOR; a mutant that could not be built or whose run failed to load is an ERROR; either one exits 1.
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { workDir, removeTree } from './checks_dir.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -109,7 +109,7 @@ m('shrink:over_cap_result_returned', 'trello.js', 'if (uri.length <= _SNAP_MAX_D
 m('shrink:exception_escapes', 'trello.js', '  } catch (e) {\n    /* falls through to the existing sentence */\n  } finally {', '  } finally {', B);
 
 /* ---- run ---- */
-const dir = mkdtempSync(join(tmpdir(), 'logo-ui-mut-'));
+const dir = workDir('logo-ui-mut-');
 const envFor = { 'estimate.js': 'LOGO_ESTIMATE_JS', 'trello.js': 'LOGO_TRELLO_JS', 'auth.js': 'LOGO_AUTH_JS' };
 const mutate = (x) => { const s = SRC[x.file]; const i = s.indexOf(x.from); if (i === -1) throw new Error('anchor not found: ' + x.from.slice(0, 80)); if (s.indexOf(x.from, i + 1) !== -1 && !x.name.startsWith('call:save_timeout')) throw new Error('anchor is not unique: ' + x.from.slice(0, 80)); return s.slice(0, i) + x.to + s.slice(i + x.from.length); };
 const mutateAll = (x) => { if (!x.name.startsWith('call:save_timeout')) return mutate(x); const s = SRC[x.file]; if (!s.includes(x.from)) throw new Error('anchor not found'); return s.split(x.from).join(x.to); };
@@ -141,7 +141,7 @@ const results = []; let next = 0;
 const log = (r) => process.stderr.write(`${r.status === 'SURVIVED' ? '!!' : '..'} ${r.x.name} ${r.status}${r.by?.length ? ' by ' + r.by.slice(0, 2).join(' / ') : ''}\n`);
 await Promise.all(Array.from({ length: jobs }, async () => { while (next < nodeTodo.length) { const i = next++; const r = await run(nodeTodo[i], i); results.push(r); log(r); } }));
 for (const [i, x] of browserTodo.entries()) { const r = await run(x, 1000 + i); results.push(r); log(r); }   // one browser at a time
-rmSync(dir, { recursive: true, force: true });
+removeTree(dir);
 
 results.sort((a, b) => a.x.name.localeCompare(b.x.name));
 for (const r of results) if (r.status === 'SURVIVED' && KNOWN_EQUIVALENT[r.x.name]) { r.status = 'equivalent'; r.note = KNOWN_EQUIVALENT[r.x.name]; }

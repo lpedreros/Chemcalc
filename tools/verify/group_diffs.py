@@ -5,6 +5,8 @@
 Shows each distinct change once with a count and one example. --skip-rect hides pure layout
 knock-on (rectangles).
 """
+import sys
+sys.dont_write_bytecode = True
 import collections
 import sys
 

@@ -9,6 +9,8 @@ and the Celsius temperature hint.
 Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Serves the site folder itself (CHEMCALC_SITE
 overrides it); DevTools port 9372. Analytics calls are counted in the page, never sent.
 """
+import sys
+sys.dont_write_bytecode = True
 import http.server, json, sys, threading, time
 
 from save_in_place_check import Browser, Site

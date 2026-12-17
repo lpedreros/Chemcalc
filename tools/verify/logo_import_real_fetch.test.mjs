@@ -7,8 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import https from 'node:https';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { workDir, removeTree } from './checks_dir.mjs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createWorld, SUPA, png } from './logo_import_fakes.mjs';
@@ -53,7 +53,7 @@ test('A1: the real fetch with redirect: "manual" returns the 302 and its Locatio
 const openssl = spawnSync('openssl', ['version'], { encoding: 'utf8' });
 test('CERT: a REAL fetch to a local self-signed https server fails, directly and through the function (certificate checking is never turned off)', { skip: openssl.status !== 0 ? 'SKIPPED: openssl is not installed' : false }, async () => {
   assert.notEqual(process.env.NODE_TLS_REJECT_UNAUTHORIZED, '0', 'the environment must not switch certificate checking off');
-  const dir = mkdtempSync(join(tmpdir(), 'logo-cert-'));
+  const dir = workDir('logo-cert-');
   try {
     const gen = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem'), '-days', '1', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], { encoding: 'utf8' });
     assert.equal(gen.status, 0, gen.stderr);
@@ -66,5 +66,5 @@ test('CERT: a REAL fetch to a local self-signed https server fails, directly and
       assert.equal(r.status, 502); const b = await r.json(); assert.equal(b.error, 'fetch_failed');
       assert.equal(w.log[0].reason, 'fetch_refused'); assert.equal(w.objects.size, 0, 'nothing was stored');
     } finally { srv.close(); }
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { removeTree(dir); }
 });

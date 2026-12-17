@@ -10,6 +10,8 @@ and that the byline (author and "Last reviewed" date) matches the page's JSON-LD
 Exit status 0 = identical, 1 = a difference (printed). Entities are decoded and whitespace collapsed before comparing;
 nothing else is normalized.
 """
+import sys
+sys.dont_write_bytecode = True
 import argparse
 import html
 import os

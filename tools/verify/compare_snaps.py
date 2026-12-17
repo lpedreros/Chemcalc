@@ -10,6 +10,8 @@ or forced hover/active/focus/visited state.
   --detail   print the changed elements of one capture, e.g. about-1440
   --max N    how many changed elements --detail prints (default 25)
 """
+import sys
+sys.dont_write_bytecode = True
 import json
 import re
 import sys

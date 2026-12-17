@@ -10,6 +10,8 @@
 
 CHEMCALC_ROOT points it at another copy of the repository. Stdlib only, no network.
 """
+import sys
+sys.dont_write_bytecode = True
 import hashlib, json, os, re, sys
 from pathlib import Path
 

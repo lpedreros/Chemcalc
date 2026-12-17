@@ -41,14 +41,31 @@ Checks for proving that a change to the site's HTML/CSS changed only what you me
 | `affiliate_links_check.py` | The Related Products links on the five calculators with the product list answered at once, late and with an error: the same links either way, none when it is unavailable, and no "not found" warning while it is empty. `--dump FILE` writes every reading, to compare two trees. |
 | `script_tags_check.py` | Every page loads the account script from one address with no query string, and no page loads a library for drawing a PDF in the browser. |
 | `trello_add_flow.test.mjs` | `node --test`: the order of the steps in Add to Trello, and no in-browser PDF capture in `trello.js` or `estimate.html`. |
-| `retry_once.py`, `retry_once_check.py` | A browser check that fails only on a bare "Script error." or a failed load from an outside code host runs once more and prints `retried once:`; an error with its own message never does. The check proves which failures repeat. |
-| `full_run.py`, `last_full_run.md` | Runs every check and Node suite and writes the record: commit, date, environment, each result, every failing line and the known failures. A code-tier batch reads the record as its "before" and overwrites it in its last commit. |
+| `retry_once.py`, `retry_once_check.py` | A browser check that fails only on a bare "Script error." or a failed load whose every address has exactly the host of an outside code host runs once more and prints `retried once:`; an error with its own message never does. The check proves which failures repeat. |
+| `full_run.py`, `last_full_run.md` | Runs every check and Node suite and writes the record: commit, date, environment, the checks folder's free space before and after, what was left behind, each result, every failing line and the known failures. The run fails if anything is left behind, if the checks folder holds more than 1 GB besides `snaps/` and `frozen/`, or if a check browser is still running. A code-tier batch reads the record as its "before" and overwrites it in its last commit. |
+| `checks_dir_check.py`, `checks_dir.mjs` | The Node helper for the checks folder (the Python one is in `common.py`), and the check of the rules below: where the folders are, that every way a run can end removes them, that the next run removes what a stopped one left, that an unavailable folder stops a run first, and that no script makes a temporary folder or file outside the helpers. No browser. |
+
+## Where the checks write
+
+Every file the checks write goes under one folder, set by the user environment variable `CHEMCALC_CHECKS_DIR` (here `F:\Claude_temp\chemcalc-checks`). When it is not set, the folder is `chemcalc-checks` in the system temp folder. A program started before the variable was saved reads the saved value from the user's registry settings on Windows.
+
+If the variable is set and its drive or parent folder is missing, every Python and Node check stops first with `checks folder <path> is not available` and writes nothing. It never falls back to another drive. The folder is `common.py` for Python (`CHECKS`, `make_dir`, `remove`) and `checks_dir.mjs` for Node (`CHECKS`, `workDir`, `removeTree`); the checks own that subfolder only.
+
+| Folder | Holds | Removed |
+|---|---|---|
+| `profiles/` | One browser profile per run (about 7 MB: no component downloads, no background services, a 1 MB cache) | When the run ends, however it ends |
+| `work/` | Work folders of the mutation scripts and tests, and of `full_run.py` and `retry_once_check.py` | When the run ends |
+| `tmp/` | The temporary folder of each browser, and of each program `full_run.py` starts (`TEMP` points there for them) | When the run ends |
+| `snaps/` | Snapshots `serve.py` receives | Never by a run; delete it by hand |
+| `frozen/` | Trees `freeze.py` writes when it is given no folder | Never by a run; delete it by hand |
+
+Each run removes its folders when it ends normally, fails, raises or is stopped with Ctrl+C or a terminate signal. A folder that cannot be removed is retried for ten seconds, then printed as `FAIL  left behind: <path>, <size>` and the run exits non-zero. A browser is tied to its Python process (a Windows job object), so ending that process from outside ends the browser; the profile it leaves is removed at the start of the next run. At the start of every script, folders in `profiles/`, `work/` and `tmp/` whose owning process (the number in the folder name) has ended are removed, unless a check browser is listening on a DevTools port (9372-9382). Bytecode is not written: each script sets `sys.dont_write_bytecode` before importing another script.
 
 ## Before/after visual check
 
 1. Freeze the baseline and serve both trees, each on its own port:
    ```
-   python tools/verify/freeze.py <rev-before> <some-folder>      # prints the frozen folder
+   python tools/verify/freeze.py <rev-before>                    # prints the frozen folder (in the checks folder's frozen/)
    python tools/verify/serve.py 8802 --root <that folder>        # baseline
    python tools/verify/serve.py 8801                             # your working tree
    ```
@@ -64,7 +81,7 @@ Checks for proving that a change to the site's HTML/CSS changed only what you me
    python tools/verify/group_diffs.py before after about-1440 --skip-rect
    python tools/verify/outside_chatbot.py before after
    ```
-   Output goes to `tools/verify/snaps/` (git-ignored).
+   Output goes to `snaps/` in the checks folder.
 
 ## Calculator behavior
 

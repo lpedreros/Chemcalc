@@ -10,6 +10,8 @@ Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Serves 
 overrides it); DevTools port 9372. Analytics hosts and
 Supabase are blocked; nothing is logged or sent.
 """
+import sys
+sys.dont_write_bytecode = True
 import http.server, json, sys, threading, time
 
 from save_in_place_check import Browser, Site

@@ -13,6 +13,8 @@ the library it needs is blocked is listed, not failed. CHEMCALC_SITE points it a
 The browser runs with its extensions off.
 DevTools port 9376.
 """
+import sys
+sys.dont_write_bytecode = True
 import http.server, json, sys, threading, time
 
 import save_in_place_check as sip

@@ -9,6 +9,8 @@ version that runs, sign-in state on every page that loads the library, Related P
 the Trello call, Email Me with its analytics rows, sign in, and sign out with and without a reachable server.
 CHEMCALC_SITE points it at another tree (CHEMCALC_LIBRARY_VERSION sets the version expected there). DevTools port 9378.
 """
+import sys
+sys.dont_write_bytecode = True
 import base64, http.server, json, os, re, sys, threading, time, urllib.parse
 
 import save_in_place_check as sip

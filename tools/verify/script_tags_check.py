@@ -6,6 +6,8 @@ Reads the pages only; no server or browser. Every page that loads the account sc
 with no query string, and no page loads a library for drawing a PDF in the browser. Exit code 0 only if every check
 passes.
 """
+import sys
+sys.dont_write_bytecode = True
 import pathlib
 import re
 import sys

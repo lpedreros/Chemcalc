@@ -1,23 +1,25 @@
 """Export the site folder as it was at a git revision, to use as a frozen baseline.
 
-    python freeze.py REV DEST
+    python freeze.py REV [DEST]
 
-Writes <DEST>/<site folder name>/ (for example DEST/testing) and prints the
+DEST is the frozen/ folder of the checks folder when it is left out. Writes <DEST>/<site folder name>/ (for example DEST/testing) and prints the
 folder to pass to `serve.py --root`.
 """
+import sys
+sys.dont_write_bytecode = True
 import io
 import shutil
 import sys
 import tarfile
 from pathlib import Path
 
-from common import git, site_rel
+from common import FROZEN, git, site_rel
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    rev, dest = sys.argv[1], Path(sys.argv[2]).resolve()
+    rev, dest = sys.argv[1], Path(sys.argv[2] if len(sys.argv) == 3 else FROZEN).resolve()
     rel = site_rel()
     target = dest / Path(rel).name
     if target.exists():

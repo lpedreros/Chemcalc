@@ -5,6 +5,8 @@
 Each RewriteRule that ends in F is applied to a path as the server applies it: relative to the folder that
 holds the .htaccess file, ignoring case when the rule has NC. Exit code 0 only if every check passes.
 """
+import sys
+sys.dont_write_bytecode = True
 import pathlib
 import re
 import subprocess

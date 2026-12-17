@@ -19,6 +19,8 @@ character (a non-breaking hyphen, a curly apostrophe, a typo) is caught.
 
 Exit status is 1 if any page differs.
 """
+import sys
+sys.dont_write_bytecode = True
 import re
 import sys
 from html.parser import HTMLParser

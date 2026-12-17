@@ -5,6 +5,8 @@
 Reads the files only; no server or browser. Every expected line is compared word for word. Exit code 0 only
 if every check passes.
 """
+import sys
+sys.dont_write_bytecode = True
 import html.parser
 import json
 import pathlib

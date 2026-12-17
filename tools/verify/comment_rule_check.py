@@ -13,6 +13,8 @@ supabase/functions is scanned and reported as known leftovers; it never fails th
 
 CHEMCALC_ROOT points it at another copy of the repository. Stdlib only.
 """
+import sys
+sys.dont_write_bytecode = True
 import ast, html.parser, io, os, re, subprocess, sys, tokenize
 from pathlib import Path
 

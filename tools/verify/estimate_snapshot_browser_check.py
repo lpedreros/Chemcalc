@@ -15,14 +15,17 @@ Options (environment):
     ESTIMATE_TRELLO_JS      path of a trello.js to serve instead of the file in testing/
     ESTIMATE_CHAT_FIRST_ONLY  1 = the chat mode uses only the first fixture
     ESTIMATE_SNAP_OUT       folder where p1 writes the snapshots and the two PDFs of every case
-    ESTIMATE_CSS_BEFORE     path of the style.css WITHOUT the blank-space rule (s4); default: git show HEAD:testing/style.css of the file
+    ESTIMATE_CSS_BEFORE     path of the style.css WITHOUT the blank-space rule (s4); default: the site's style.css with that rule removed
 
 Stdlib plus pypdf. DevTools port 9372. Exit code 0 only if every check passes.
 """
-import base64, hashlib, http.server, io, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+import sys
+sys.dont_write_bytecode = True
+import base64, hashlib, http.server, io, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common  # noqa: E402
 from common import SITE  # noqa: E402
 import save_in_place_check as base  # noqa: E402
 from save_in_place_check import WS, USER, PRO  # noqa: E402
@@ -604,13 +607,18 @@ def run_flow():
         envx.close()
 
 
+PRINT_RULE = rb"\.est-container \{ padding-bottom: 0 !important; \}"   # the style.css rule that s4 prints without
+
+
+def without_print_rule(css):
+    return re.sub(PRINT_RULE, b"", css)
+
+
 def run_s4():
     """The blank-space rule: a fixture whose last page is nearly full prints with an extra blank page without the rule and without it with the rule."""
-    before_css = env("ESTIMATE_CSS_BEFORE")
-    if not before_css:
-        raise SystemExit("set ESTIMATE_CSS_BEFORE to the style.css without the rule (git show <commit before>:testing/style.css)")
-    css_before = Path(before_css).read_bytes()
     css_after = (Path(SITE) / "style.css").read_bytes()
+    css_before = Path(env("ESTIMATE_CSS_BEFORE")).read_bytes() if env("ESTIMATE_CSS_BEFORE") else without_print_rule(css_after)
+    check("S4 the style.css without the rule differs from the real one only by that rule", css_before != css_after and len(css_after) - len(css_before) < 200, (len(css_before), len(css_after)))
     envx = Env()
     try:
         def pages_for(css, data, view):
@@ -818,7 +826,7 @@ def run_shrink():
             print("   snapshot: %d bytes, %d embedded image(s), logo note %r" % (s["len"], len(imgs), s["note"]))
             check("T6 the snapshot holds an <img> with a data address under the cap and no logo note", len(imgs) == 1 and len(imgs[0]) <= CAP and not s["note"], [len(i) for i in imgs])
             check("T7 the build left the live page untouched", before == after, (before, after))
-            out = Path(env("ESTIMATE_SNAP_OUT") or tempfile.mkdtemp(prefix="shrink-snap-")) / "shrink"
+            out = Path(env("ESTIMATE_SNAP_OUT") or common.make_dir("work", "shrink-snap-")) / "shrink"
             out.mkdir(parents=True, exist_ok=True)
             (out / "snap_shrunk_logo_summary_from_estimate.html").write_text(html, encoding="utf-8")
             node = shutil.which("node") or "node"

@@ -5,6 +5,8 @@ unless a pattern matches exactly once.
 
 Functions: read, write, replace_once, insert_before, replace_region, retag_classes, add_class_by_id.
 """
+import sys
+sys.dont_write_bytecode = True
 import os
 import re
 

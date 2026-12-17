@@ -3,8 +3,8 @@
 // Nothing here writes the bodies anywhere.
 // Prints one row per body: the raw verdict, the verdict after applyContract, depth and element count of the cleaned page,
 // then the total deletions the contract makes. Exit 1 if any cleaned body is still refused.
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { workDir, removeTree } from './checks_dir.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadCorpus, applyContract } from './estimate_pdf_corpus_lib.mjs';
@@ -15,7 +15,7 @@ if (!dir) { console.error('Set ESTIMATE_PDF_CORPUS to the folder with the spike 
 const handlerPath = new URL('../../supabase/functions/estimate-pdf/handler.ts', import.meta.url);
 const H = await import(handlerPath.href);
 // a copy with the two shape caps lifted, only to MEASURE the corpus
-const tmp = mkdtempSync(join(tmpdir(), 'epdf-'));
+const tmp = workDir('epdf-');
 const lifted = join(tmp, 'handler.ts');
 writeFileSync(lifted, readFileSync(handlerPath, 'utf8').replace(/export const MAX_DEPTH = \d+;/, 'export const MAX_DEPTH = 1e9;').replace(/export const MAX_ELEMENTS = \d+;/, 'export const MAX_ELEMENTS = 1e9;'));
 const M = await import(pathToFileURL(lifted).href);
@@ -38,6 +38,6 @@ console.log('\nContract deletions across all bodies:');
 for (const [k, v] of Object.entries(stats).sort((x, y) => y[1] - x[1])) console.log(String(v).padStart(8), k);
 console.log(`\nmax depth ${maxDepth}, max elements ${maxEls}  ->  MAX_DEPTH = max(64, ${maxDepth}*4) = ${Math.max(64, maxDepth * 4)}, MAX_ELEMENTS = max(20000, ${maxEls}*4) = ${Math.max(20000, maxEls * 4)}`);
 console.log(`current handler constants: MAX_DEPTH ${H.MAX_DEPTH}, MAX_ELEMENTS ${H.MAX_ELEMENTS}`);
-rmSync(tmp, { recursive: true, force: true });
+removeTree(tmp);
 const bad = rows.filter((r) => r.afterContract !== 'ok');
 if (bad.length) { console.error(`\n${bad.length} cleaned bodies are still refused.`); process.exit(1); }

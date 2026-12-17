@@ -9,6 +9,8 @@ works out and shows, and Trello, Supabase and the PDF service are faked (nothing
 
 CHEMCALC_SITE points it at another tree. DevTools port 9381. The browser's clock and time zone are fixed (New York time).
 """
+import sys
+sys.dont_write_bytecode = True
 import http.server, json, re, sys, threading, time
 
 import save_in_place_check as sip

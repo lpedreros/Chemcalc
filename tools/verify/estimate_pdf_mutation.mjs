@@ -6,8 +6,8 @@
 //   3. every numeric limit moved by one step, and every entry of the leak and non-print lists removed in turn.
 // Both test files run for every mutant (the main file and the regression file). A mutant that the tests do not notice is a SURVIVOR and the script exits 1.
 // A mutant that hangs the tests is killed by the timeout, and one that crashes the test process (a signal, exit code 134, "Last few GCs", "heap out of memory") is killed (crash); both are counted as killed and listed.
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { workDir, removeTree } from './checks_dir.mjs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -91,7 +91,7 @@ for (const bad of ['script', 'iframe', 'object', 'embed', 'form', 'button', 'bas
 }
 
 /* ---- run ---- */
-const dir = mkdtempSync(join(tmpdir(), 'epdf-mut-'));
+const dir = workDir('epdf-mut-');
 const NL = String.fromCharCode(10);
 const run = (m, n) => new Promise((resolve) => {
   let mutated; try { mutated = m.apply(src); } catch (e) { return resolve({ m, status: 'error', note: e.message }); }
@@ -116,7 +116,7 @@ const results = []; let next = 0;
 await Promise.all(Array.from({ length: jobs }, async () => {
   while (next < todo.length) { const i = next++; const r = await run(todo[i], i); results.push(r); process.stderr.write(`${r.status === 'SURVIVED' ? '!!' : '..'} ${r.m.name} ${r.status}${r.by?.length ? ' by ' + r.by.slice(0, 4).join(',') : ''}\n`); }
 }));
-rmSync(dir, { recursive: true, force: true });
+removeTree(dir);
 
 results.sort((a, b) => a.m.name.localeCompare(b.m.name));
 const count = (s) => results.filter((r) => r.status.startsWith(s)).length;

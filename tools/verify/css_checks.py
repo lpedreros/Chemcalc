@@ -14,6 +14,8 @@ What each one catches:
              ID strings that look like a class name are reported too
              (e.g. an id passed to getElementById).
 """
+import sys
+sys.dont_write_bytecode = True
 import collections
 import re
 import sys

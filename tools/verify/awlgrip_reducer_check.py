@@ -14,6 +14,8 @@ it (imperial results), from which the raw gallons come (mL / 3785.41, the page's
 0.00001 gal tolerance. Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Serves the site folder itself
 (CHEMCALC_SITE overrides it). DevTools port 9373. Analytics hosts and Supabase are blocked; nothing is logged or sent.
 """
+import sys
+sys.dont_write_bytecode = True
 import http.server, json, re, sys, threading, time
 
 import save_in_place_check as sip

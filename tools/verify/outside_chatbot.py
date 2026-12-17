@@ -6,6 +6,8 @@ The chatbot panel remembers whether it was left open, per browser origin. This r
 changes OUTSIDE the panel's element subtree, and counts the ignored ones.
 """
 import sys
+sys.dont_write_bytecode = True
+import sys
 
 from compare_snaps import diff_el, load
 

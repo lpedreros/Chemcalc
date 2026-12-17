@@ -8,6 +8,8 @@ slider positions. Run it once against a baseline tree and once against the
 changed tree (different labels), then compare. Identical output means what a user
 sees after entering the same numbers is unchanged.
 """
+import sys
+sys.dont_write_bytecode = True
 import json
 import sys
 

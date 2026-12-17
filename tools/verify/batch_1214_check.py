@@ -14,6 +14,8 @@ The cloth and MEKP email copies and sheets carry the notes and amounts the scree
 
 CHEMCALC_SITE points it at another tree. DevTools port 9380.
 """
+import sys
+sys.dont_write_bytecode = True
 import base64, http.server, json, re, sys, threading, time
 
 import save_in_place_check as sip

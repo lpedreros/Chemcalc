@@ -9,6 +9,8 @@ control is walked and the list is read after each step: section headings, names,
 a page never shows a link, or if a link shows when the list is unavailable. --dump writes every reading to FILE, so two
 trees can be compared. CHEMCALC_SITE points it at another tree. DevTools port 9382.
 """
+import sys
+sys.dont_write_bytecode = True
 import http.server, json, re, sys, threading, time
 
 import save_in_place_check as sip

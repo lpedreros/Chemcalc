@@ -5,6 +5,8 @@
 Lists each distinct (page, kind, property) change once, with a count, the widths it appears at, and
 an example. Rectangles and sizes are left out.
 """
+import sys
+sys.dont_write_bytecode = True
 import collections
 import sys
 

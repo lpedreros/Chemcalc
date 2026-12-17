@@ -11,6 +11,8 @@ Every sitemap lastmod follows the date rule: it moves when visible content chang
 
 CHEMCALC_SITE points it at another tree. DevTools port 9377.
 """
+import sys
+sys.dont_write_bytecode = True
 import base64, html.parser, http.server, json, re, subprocess, sys, threading, time, xml.etree.ElementTree as ET
 
 import batch_1212_check as b

@@ -24,6 +24,8 @@ Serves the site folder itself (CHEMCALC_SITE overrides it). Needs Chrome or Edge
 Stdlib only. DevTools port 9374. Analytics hosts and Supabase are blocked and logCalculation is stubbed; nothing is
 logged or sent. The Related Products check supplies its own affiliate data through the page's own affiliateLinksData / affiliateLinksReady hooks.
 """
+import sys
+sys.dont_write_bytecode = True
 import http.server, json, re, sys, threading, time
 
 import save_in_place_check as sip

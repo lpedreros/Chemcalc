@@ -14,6 +14,8 @@ Thresholds: 4.5:1, or 3:1 for text 24 px and up (18.66 px and up when bold). The
 element's ancestors; on a gradient the worst colour stop counts. Disabled controls are exempt and are not measured.
 CHEMCALC_SITE points it at another tree. DevTools port 9375.
 """
+import sys
+sys.dont_write_bytecode = True
 import http.server, json, os, sys, threading, time
 
 import save_in_place_check as sip
