@@ -1,5 +1,5 @@
 // Unit tests of the Add to Trello snapshot helpers in testing/trello.js.   node --test tools/verify/estimate_snapshot_client.test.mjs
-// The helper section of trello.js (from "var _PDF_FUNCTION" to the "Blob to base64" banner) runs in a vm context.
+// The helper section of trello.js (from "var _PDF_FUNCTION" to the end of the file) runs in a vm context.
 // No browser, no network.
 // ESTIMATE_BOOTSTRAP_CSS=<path of bootstrap 5.3.0 bootstrap.min.css> adds the Bootstrap pass (prints SKIPPED when unset).
 import { test } from 'node:test';
@@ -9,7 +9,7 @@ import vm from 'node:vm';
 
 const ROOT = new URL('../../', import.meta.url);
 const src = readFileSync(new URL('testing/trello.js', ROOT), 'utf8');
-const a = src.indexOf('var _PDF_FUNCTION'), b = src.indexOf('/* -- Blob to base64');
+const a = src.indexOf('var _PDF_FUNCTION'), b = src.length;
 assert.ok(a > 0 && b > a, 'helper section found in trello.js');
 const ctx = vm.createContext({ atob, btoa, TextEncoder, AbortController, console, setTimeout, clearTimeout, document: { getElementById: () => null } });
 vm.runInContext(src.slice(a, b), ctx);
