@@ -1,7 +1,8 @@
 """Keeps comments to one job: saying what the code does.
 
 It fails on a comment, in the site's pages, scripts and styles and in the tools, that holds a person's or agent's name, a
-date, a commit-like hex string, a work-item label, a hand-off word, or that looks like commented-out code.
+date, a commit-like hex string, a work-item label, a hand-off word, wording about the code's past, wording that gives a
+reason, or that looks like commented-out code. SAMPLES are checked on every run.
 
 Not counted: the comments that are working parts (library and compare-page markers, licence notices, tool directives).
 Not scanned: testing/vendor, the held files (testing/products.html, testing/email-results.js), testing/chatbot_api.py.
@@ -32,6 +33,11 @@ DATE = re.compile(r"\b20[12]\d-\d\d-\d\d\b|\b\d{1,2}/\d{1,2}/(20)?[12]\d\b|\b" +
 HEX = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
 ITEM = re.compile(r"\b(?!(?:H[1-6]|A4|S3|E2E|B2B|B2C|UTF-8|X-98)\b)[A-Z]{1,2}-?\d{1,2}[a-z]?\b")
 BATCH = re.compile(r"\b(dispatch|batch|stage \d|phase \d|round \d)\b", re.I)
+# HISTORY matches wording about earlier code, and REASON wording that gives one. The past tense counts only beside a verb of change.
+HISTORY = re.compile(r"\b(previously|formerly|originally|no longer|anymore|used to be|(it|this|that|they|we) used to"
+                     r"|(was|were|has been|have been) (changed|removed|replaced|added|moved|renamed|introduced|deleted|dropped|rewritten|refactored)"
+                     r"|we (changed|removed|replaced|added|moved|renamed)|the old (code|way|behaviou?r|approach|implementation))\b", re.I)
+REASON = re.compile(r"\b(because|so that|in order to|due to|for this reason|the reason is|that is why|which is why)\b", re.I)
 CODEISH_LINE = re.compile(
     r"^\s*(var|let|const|function|async function|if \(|for \(|while \(|switch \(|return\b.*;|import\b.*['\"];?|export\b|def \w+\(|class \w+.*:|elif\b|else:|try:|except\b|print\(|await\b|document\.|window\.|console\.)"
     r"|^\s*[\w.$\[\]'\"]+\s*(=|\+=|-=|\|\|=)[^=].*;\s*$|^\s*[\w.$]+\([^)]*\);?\s*$|^\s*[})\]]+[;,]?\s*$|^\s*[\w.$]+(\([^)]*\))?\s*\{\s*$|^\s*[\w-]+\s*:\s*[^:]+;\s*$")
@@ -200,6 +206,9 @@ def problems(body, kind):
     if HEX.search(body): why.append("a commit-like hex string")
     if ITEM.search(body): why.append("an item code")
     if BATCH.search(body): why.append("a dispatch or batch word")
+    flat = " ".join(body.split())
+    if HISTORY.search(flat): why.append("history of the code")
+    if REASON.search(flat): why.append("a reason")
     lines = [l for l in body.split("\n") if l.strip()]
     if kind == "html":
         if TAGISH.search(body): why.append("markup (commented-out code)")
@@ -210,6 +219,28 @@ def problems(body, kind):
         if looks and (len(lines) == 1 or len(looks) * 2 >= len(lines)):
             why.append("commented-out code")
     return why
+
+
+# comment text, and whether it breaks the rule
+SAMPLES = [
+    ("This was previously a table because printing needed it", True),
+    ("The total was added to the header", True),
+    ("The panel used to be on the left", True),
+    ("This used to call the server", True),
+    ("Rounded up so that the order covers the job", True),
+    ("Kept in order to match the printout", True),
+    ("The row is no longer drawn here", True),
+    ("The button stays fixed at the bottom of the screen", False),
+    ("Density table, used to convert volume to weight", False),
+    ("The product the field was last reset for", False),
+    ("Leaves the card as it was after a failed upload", False),
+    ("True if the row was updated", False),
+    ("Each rejection carries the reason as a code", False),
+]
+
+
+def sample_failures():
+    return ["%s: %r" % ("missed" if wanted else "false alarm", text) for text, wanted in SAMPLES if bool(problems(text, "js")) != wanted]
 
 
 def files(pattern):
@@ -239,13 +270,17 @@ def main():
     found, total = scan(paths)
     for rel, line, why, body in found:
         print("FAIL  %s:%d  %s: %s" % (rel, line, " and ".join(why), body))
+    wrong = sample_failures()
+    for text in wrong:
+        print("FAIL  sample %s" % text)
+    print("%d of %d samples judged correctly" % (len(SAMPLES) - len(wrong), len(SAMPLES)))
     print("%d comments in %d files, %d break the rule" % (total, len(paths), len(found)))
     left, left_total = scan([f for f in files(LEFTOVERS) if (ROOT / f).exists()])
     print("known leftovers in supabase/functions (not a failure): %d of %d comments" % (len(left), left_total))
     if "--list" in sys.argv:
         for rel, line, why, body in left:
             print("   %s:%d  %s: %s" % (rel, line, " and ".join(why), body))
-    sys.exit(1 if found else 0)
+    sys.exit(1 if found or wrong else 0)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 // Shared by estimate_pdf_corpus_check.mjs and estimate_pdf_handler.test.mjs.
 // Holds (1) loadCorpus: reads the real request bodies sent to Cloudflare, and (2) applyContract: a small
-// stand-in for what the client does to a snapshot so that it passes the server's checks.
+// stand-in for the client's cleaning of a snapshot; its output passes the server's checks.
 // The stand-in works on the serialized text with a tolerant mini parser; the real client
 // does the same rules on the live DOM and the CSSOM. It never loosens a server rule: it only deletes or rewrites.
 import { readFileSync, readdirSync } from 'node:fs';

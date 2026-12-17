@@ -1,5 +1,5 @@
-// The privacy and terms pages: the approved wording is present exactly once, the effective dates are byte-identical to the
-// commit before the wording was added, and nothing else on either page changed.   node --test tools/verify/legal_pages_logo.test.mjs
+// The privacy and terms pages: the approved wording is present exactly once; apart from it both pages equal the base
+// commit, effective dates byte for byte.   node --test tools/verify/legal_pages_logo.test.mjs
 // The base is the PARENT of the commit that introduced the wording (found with git log -S); before that commit exists it is HEAD.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,11 +51,11 @@ test('the effective dates are byte-identical to the base', () => {
     assert.ok(now[0].includes('<p class="mp-hero-tagline">Effective date:'));
   }
 });
-// The shared head block's Supabase library tag is not part of the legal wording;
-// both sides of the comparison read it as the same line.
+// The shared head block's Supabase library tag and the account script's address are not part of the legal wording;
+// both sides of the comparison read each as the same line.
 // HTML comments, whole-line // comments in the scripts, trailing spaces and blank lines are not part of the wording either.
 const plain = (s) => s.replace(/<!--[\s\S]*?-->/g, '').split('\n').map((l) => l.trimEnd()).filter((l) => l !== '' && !l.trimStart().startsWith('//')).join('\n');
-const libraryTag = (s) => s.replace(/<script src="(?:https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+|\/vendor\/supabase-js(?:@[\d.]+)?\/supabase\.js)"><\/script>/g, '<script src="SUPABASE-LIBRARY"></script>');
+const libraryTag = (s) => s.replace(/<script src="(?:https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+|\/vendor\/supabase-js(?:@[\d.]+)?\/supabase\.js)"><\/script>/g, '<script src="SUPABASE-LIBRARY"></script>').replace(/src="\/global-account-modal\.js\?v=\d+"/, 'src="/global-account-modal.js"');
 
 test('privacy.html differs from the base only by the two list items and the one Supabase phrase', () => {
   const was = base('privacy.html', 'Business Logo (Pro, optional)').split('\n');

@@ -8,8 +8,8 @@ blocking cdn.jsdelivr.net, code.jquery.com, stackpath.bootstrapcdn.com or cdnjs.
 ours throws, or if something that is not the blocked library's own job stops working: the Supabase client, the Help and
 Log In dialogs, calculator results, Related Products, the QR code on print, the estimator's startup, Add Task and draft
 links, and the History list. Not probed (the libraries' own jobs): styling (Bootstrap CSS), the Donate
-dialog (Bootstrap and jQuery), drag-to-reorder (SortableJS) and PDF drawing (jsPDF, html2canvas). Errors thrown inside
-a library because the library it needs is blocked are listed, not failed. CHEMCALC_SITE points it at another tree.
+dialog (Bootstrap and jQuery), and drag-to-reorder (SortableJS). An error a library throws when
+the library it needs is blocked is listed, not failed. CHEMCALC_SITE points it at another tree.
 The browser runs with its extensions off.
 DevTools port 9376.
 """

@@ -94,7 +94,7 @@ def run(br, p, capture=False):
     actions_r, alerts_r = press()
     normal_rounded = actions_r == ["card", "attach"] and "**Rate:** $99.99/hr" in call("card").get("desc", "")
     load()
-    p.ev("document.getElementById('materialsSubtotal').textContent = '$186.87'; window.currentPrintStyle = 'itemized'; 1")   # the page's figures no longer add up, on a view that asks first
+    p.ev("document.getElementById('materialsSubtotal').textContent = '$186.87'; window.currentPrintStyle = 'itemized'; 1")   # the page's figures do not add up, on a view that asks first
     actions_m, alerts_m = press()
     msg = alerts_m[0] if alerts_m else ""
     saves_m, modals_m = p.ev("[window.__saves, window.__modals]")

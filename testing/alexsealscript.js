@@ -361,6 +361,13 @@ document.addEventListener("DOMContentLoaded", function() {
       return;
     }
 
+    // draws nothing while the list is empty
+    if (Object.keys(affiliateLinksData).length === 0) {
+      affiliateLinksList.innerHTML = "";
+      affiliateLinksContainer.style.display = "none";
+      return;
+    }
+
     affiliateLinksList.innerHTML = "";
     var linksToShowKeys = [];
 
