@@ -75,10 +75,22 @@ class WS:
             elif op == 0x8: raise RuntimeError("websocket closed")
 
 
+def listening(port):
+    """True if a browser answers on this DevTools port."""
+    try:
+        urllib.request.urlopen("http://127.0.0.1:%d/json/version" % port, timeout=1).close()
+        return True
+    except OSError:
+        return False
+
+
 class Browser:
     def __init__(self, width=1280, height=900):
         exe = next((b for b in BROWSERS if b and os.path.exists(b)), None)
         if not exe: raise SystemExit("no Chrome/Edge found; set CHEMCALC_BROWSER")
+        # each run needs its own browser: one already on the port would be driven in place of the new one
+        self.port = PORT
+        if listening(self.port): raise SystemExit("a browser is already listening on DevTools port %d; close it first" % self.port)
         self.prof = tempfile.mkdtemp(prefix="savecheck-")
         self.proc = subprocess.Popen([exe, "--headless=" + os.environ.get("CHEMCALC_HEADLESS", "new"), "--disable-gpu", "--disable-extensions",
                                       # keeps the fresh profile from signing in and opening a sync dialog
@@ -105,8 +117,17 @@ class Browser:
         return r["result"].get("value")
 
     def close(self):
+        # the browser is asked to close itself: the process that was started can exit and leave the browser running
+        try: self.ws.call("Browser.close")
+        except (OSError, RuntimeError): pass
+        self.ws.s.close()
         if os.name == "nt": subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else: self.proc.terminate()
+        for _ in range(100):
+            if not listening(self.port): break
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("the browser on DevTools port %d did not close" % self.port)
         time.sleep(1.0); shutil.rmtree(self.prof, ignore_errors=True)
 
 
@@ -345,4 +366,6 @@ def main():
 
 
 if __name__ == "__main__":
+    import retry_once
+    retry_once.guard(__file__)
     sys.exit(main())

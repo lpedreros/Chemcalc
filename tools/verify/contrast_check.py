@@ -200,4 +200,6 @@ def main():
 
 
 if __name__ == "__main__":
+    import retry_once
+    retry_once.guard(__file__)
     main()

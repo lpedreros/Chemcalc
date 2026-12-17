@@ -38,6 +38,11 @@ Checks for proving that a change to the site's HTML/CSS changed only what you me
 | `comment_rule_check.py` | Fails on a comment, in the site's pages, scripts and styles and in the tools, that holds a person's or agent's name, a date, a commit-like hex string, a work-item label, a hand-off word, or commented-out code. Library and compare-page markers, licence notices and tool directives are not counted. Reports `supabase/functions` as known leftovers without failing. |
 | `htaccess_check.py` | Applies the 403 rules of `.htaccess` and `testing/.htaccess` to file paths: source, tool and build files are refused, public files and every tracked page asset are not, and the two files differ only by the staging noindex block. No server or browser needed. |
 | `training_page_check.py` | The Training page and the pages that point to it: every approved line word for word where it belongs, the five Book links, the JSON-LD against what the page shows, the Services card and Help lines, the home page link, the contact form's option field, `llms.txt` and the sitemap entry. No server or browser needed. |
+| `affiliate_links_check.py` | The Related Products links on the five calculators with the product list answered at once, late and with an error: the same links either way, none when it is unavailable, and no "not found" warning while it is empty. `--dump FILE` writes every reading, to compare two trees. |
+| `script_tags_check.py` | Every page loads the account script from one address with no query string, and no page loads a library for drawing a PDF in the browser. |
+| `trello_add_flow.test.mjs` | `node --test`: the order of the steps in Add to Trello, and no in-browser PDF capture in `trello.js` or `estimate.html`. |
+| `retry_once.py`, `retry_once_check.py` | A browser check that fails only on a bare "Script error." or a failed load from an outside code host runs once more and prints `retried once:`; an error with its own message never does. The check proves which failures repeat. |
+| `full_run.py`, `last_full_run.md` | Runs every check and Node suite and writes the record: commit, date, environment, each result, every failing line and the known failures. A code-tier batch reads the record as its "before" and overwrites it in its last commit. |
 
 ## Before/after visual check
 

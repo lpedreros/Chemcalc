@@ -832,6 +832,8 @@ def run_shrink():
 
 
 if __name__ == "__main__":
+    import retry_once
+    retry_once.guard(__file__)
     which = sys.argv[1] if len(sys.argv) > 1 else "p1"
     if env("ESTIMATE_TRELLO_JS"): Site.js_override = Path(env("ESTIMATE_TRELLO_JS")).read_bytes()
     {"p1": run_p1, "flow": run_flow, "s4": run_s4, "chat": run_chat, "unfixed": run_unfixed, "shrink": run_shrink}[which]()
