@@ -355,7 +355,7 @@
       '  <div id="subInfoBlock">' +
       '    <p class="sub-tier-display">Current Plan: <strong id="subTierName">Free</strong></p>' +
       '    <div id="subUpgradeBlock">' +
-      '      <p class="modal-sub">Upgrade to Pro for cloud saving, materials library, Trello integration, and more.</p>' +
+      '      <p class="modal-sub">Upgrade to Pro for cloud saving, materials library, saved clients, Trello integration, and more.</p>' +
       '      <div class="plan-toggle-row">' +
       '        <button class="btn-plan-toggle active" id="planToggleMonthly" onclick="setUpgradePlan(\'monthly\')">Monthly — $5/mo</button>' +
       '        <button class="btn-plan-toggle" id="planToggleAnnual" onclick="setUpgradePlan(\'annual\')">Annual — $39/yr</button>' +
