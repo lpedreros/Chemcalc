@@ -200,6 +200,10 @@ def scenario_visibility(base):
               p.ev("(() => { const l = document.querySelector('label[for=savedBoatSelect]'); return l.textContent === 'Saved boats' && !!l.closest('#vesselInfoCard'); })()"))
         check("a Pro user: the Saved Clients heading carries the Pro badge and lists the three clients",
               p.ev("(() => { const h = document.querySelector('#acctClients .acct-section-title'); return h.textContent.trim() === 'Saved Clients Pro' && document.querySelectorAll('#clientsList .client-item').length === 3; })()"))
+        p.br.ws.call("Emulation.setEmulatedMedia", {"media": "print"})
+        shown = p.ev("['savedClientFindRow', 'savedBoatRow'].map(id => getComputedStyle(document.getElementById(id)).display)")
+        p.br.ws.call("Emulation.setEmulatedMedia", {"media": ""})
+        check("a Pro user: the Find a saved client row and the Saved boats row do not print", shown == ["none", "none"], shown)
         check("a Pro user: no errors on the page", not p.errors(), p.errors())
     finally:
         p.close()

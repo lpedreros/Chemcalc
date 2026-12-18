@@ -159,7 +159,7 @@ function scBuildEstimatorUi() {
 
   if (!document.getElementById('savedClientFindRow')) {
     var row = document.createElement('div');
-    row.className = 'row g-3 d-print-none';
+    row.className = 'row g-3 d-print-none saved-client-row';
     row.id = 'savedClientFindRow';
     row.innerHTML =
       '<div class="col-md-12 saved-client-find">' +
@@ -172,7 +172,7 @@ function scBuildEstimatorUi() {
   }
   if (!document.getElementById('savedBoatRow')) {
     var boatRow = document.createElement('div');
-    boatRow.className = 'row g-3 d-print-none saved-boat-row';
+    boatRow.className = 'row g-3 d-print-none saved-client-row saved-boat-row';
     boatRow.id = 'savedBoatRow';
     boatRow.innerHTML =
       '<div class="col-md-12">' +

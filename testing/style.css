@@ -2393,6 +2393,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
      its cost and gross profit block.
   ============================================================ */
   body.est-page .print-blank { display: none !important; }
+  body.est-page .saved-client-row { display: none !important; }
   body.print-summary .print-rate-field,
   body.print-itemized .print-rate-field,
   body.free-user .print-rate-field,
