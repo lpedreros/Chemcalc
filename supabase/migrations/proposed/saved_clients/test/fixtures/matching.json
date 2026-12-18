@@ -95,6 +95,24 @@
    "match": false
   },
   {
+   "label": "no emails, same last name and phone, different first names",
+   "a": {
+    "company": "",
+    "first_name": "Ann",
+    "last_name": "Dock",
+    "phone": "555-1",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "Bob",
+    "last_name": "Dock",
+    "phone": "555-1",
+    "email": ""
+   },
+   "match": false
+  },
+  {
    "label": "no emails, same names, one phone missing",
    "a": {
     "company": "",
@@ -652,6 +670,26 @@
     "name": "Wave",
     "make": "Boston Whaler",
     "model": "280",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no HIN or number: different names, same make and model",
+   "a": {
+    "name": "Wave",
+    "make": "Boston Whaler",
+    "model": "270",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "b": {
+    "name": "Surf",
+    "make": "Boston Whaler",
+    "model": "270",
     "number": "",
     "year": "",
     "hin": ""

@@ -95,6 +95,15 @@ function scClientMatchesQuery(c, query) {
   return !!digits && scDigits(c.phone).indexOf(digits) !== -1;
 }
 
+/* Search: part of a HIN, name, boat number, make or model (a HIN or number compares without spaces and dashes). */
+function scBoatMatchesQuery(b, query) {
+  var q = scKey(query);
+  if (!q) return true;
+  var id = scIdent(q);
+  if ([scKey(b.name), scKey(b.make), scKey(b.model), scKey(b.hin), scKey(b.number)].some(function (v) { return v.indexOf(q) !== -1; })) return true;
+  return !!id && (scIdent(b.hin).indexOf(id) !== -1 || scIdent(b.number).indexOf(id) !== -1);
+}
+
 function scClientLabel(c) {
   return estimateClientName(c.company, c.first_name, c.last_name) || scTrim(c.email) || scTrim(c.phone) || 'Unnamed client';
 }
@@ -103,6 +112,9 @@ function scBoatLabel(b) {
   return [scTrim(b.name), makeModel].filter(Boolean).join(' - ') ||
     [scTrim(b.number), scTrim(b.year), scTrim(b.hin)].filter(Boolean).join(' ') || 'Boat';
 }
+
+var SC_BOAT_SEARCH_PLACEHOLDER = 'Type a HIN, name, number, make or model';
+var SC_NO_BOATS = 'No saved boats for this client yet';
 
 /* ── State ──────────────────────────────────────────────── */
 var _clients = [];            // saved clients, oldest first
@@ -116,6 +128,12 @@ var _clientEditing = null;    // { kind: 'client'|'boat'|'new-client'|'new-boat'
 
 function scFindClient(id) { return id ? _clients.find(function (c) { return c.id === id; }) || null : null; }
 function scBoatsOf(clientId) { return _clientBoats.filter(function (b) { return b.client_id === clientId; }); }
+/* A client's boats, most recently changed first. */
+function scBoatsNewest(clientId) {
+  return scBoatsOf(clientId).sort(function (a, b) {
+    return String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || '')) || scByCreated(b, a);
+  });
+}
 function scByCreated(a, b) {
   return String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id).localeCompare(String(b.id));
 }
@@ -182,14 +200,11 @@ function scBuildEstimatorUi() {
     boatRow.id = 'savedBoatRow';
     boatRow.innerHTML =
       '<div class="col-md-12">' +
-      '  <label class="est-label" for="savedBoatSelect">Saved boats</label>' +
-      '  <select id="savedBoatSelect" class="est-input"></select>' +
+      '  <label class="est-label" for="savedBoatSearch">Saved boats</label>' +
+      '  <div class="saved-client-input"><input type="text" id="savedBoatSearch" class="est-input" placeholder="' + SC_BOAT_SEARCH_PLACEHOLDER + '" autocomplete="off" /></div>' +
       '</div>';
     vessel.parentNode.insertBefore(boatRow, vessel);
-    document.getElementById('savedBoatSelect').addEventListener('change', function () {
-      var boat = _clientBoats.find(function (b) { return b.id === this.value; }, this);
-      if (boat) scChooseBoat(boat);
-    });
+    scAttachBoatSearch(document.getElementById('savedBoatSearch'));
   }
 }
 
@@ -199,35 +214,17 @@ function scRefreshEstimatorUi() {
     var linked = scFindClient(_clientId);
     find.value = linked ? scClientLabel(linked) : '';
   }
-  scRenderBoatSelect();
+  scRenderBoatSearch();
 }
 
-function scRenderBoatSelect() {
-  var sel = document.getElementById('savedBoatSelect');
-  if (!sel) return;
+function scRenderBoatSearch() {
+  var input = document.getElementById('savedBoatSearch');
+  if (!input) return;
   var client = scFindClient(_clientId);
   var boats = client ? scBoatsOf(client.id) : [];
-  sel.innerHTML = '';
-  function option(value, text) {
-    var o = document.createElement('option');
-    o.value = value;
-    o.textContent = text;
-    sel.appendChild(o);
-  }
-  if (!client) {
-    option('', 'Choose a saved boat');
-    sel.disabled = true;
-    return;
-  }
-  if (!boats.length) {
-    option('', 'No saved boats for this client yet');
-    sel.disabled = true;
-    return;
-  }
-  option('', 'Choose a saved boat');
-  boats.forEach(function (b) { option(b.id, scBoatLabel(b)); });
-  sel.disabled = false;
-  sel.value = boats.some(function (b) { return b.id === _boatId; }) ? _boatId : '';
+  var linked = boats.find(function (b) { return b.id === _boatId; });
+  input.value = linked ? scBoatLabel(linked) : '';
+  input.placeholder = client && !boats.length ? SC_NO_BOATS : SC_BOAT_SEARCH_PLACEHOLDER;
 }
 
 function scSetField(id, value) {
@@ -260,30 +257,28 @@ function scChooseBoat(boat) {
   scSetField('boatNumber', boat.number);
   scSetField('boatYear', boat.year);
   scSetField('boatHIN', boat.hin);
-  scRenderBoatSelect();
+  scRenderBoatSearch();
 }
 
-/* Type-ahead on the Find a saved client field. */
-function scAttachFind(input) {
+/* Type-ahead shared by the client and boat fields. options: matches(query) returns the items to list, name(item) and meta(item) are
+   their two lines, choose(item) is called with the picked one, and listOnFocus lists everything when the field gets focus. */
+function scAttachTypeahead(input, options) {
   var dropdown = document.createElement('ul');
   dropdown.className = 'lib-typeahead-dropdown';
   input.parentNode.appendChild(dropdown);
   function show(query) {
     dropdown.innerHTML = '';
-    var matches = _clients.filter(function (c) { return scClientMatchesQuery(c, query); })
-      .sort(function (a, b) { return scClientLabel(a).localeCompare(scClientLabel(b)); })
-      .slice(0, 8);
+    var matches = options.matches(query);
     if (!matches.length) { dropdown.style.display = 'none'; return; }
-    matches.forEach(function (c) {
-      var person = [scTrim(c.first_name), scTrim(c.last_name)].filter(Boolean).join(' ');
-      var meta = [scTrim(c.company) ? person : '', scTrim(c.phone), scTrim(c.email)].filter(Boolean).join(' \u2022 ');
+    matches.forEach(function (item) {
+      var meta = options.meta(item);
       var li = document.createElement('li');
       li.className = 'lib-typeahead-item';
-      li.innerHTML = '<span class="lib-ta-name">' + _libEscHtml(scClientLabel(c)) + '</span>' +
+      li.innerHTML = '<span class="lib-ta-name">' + _libEscHtml(options.name(item)) + '</span>' +
         (meta ? '<span class="lib-ta-meta">' + _libEscHtml(meta) + '</span>' : '');
       li.addEventListener('mousedown', function (e) {
         e.preventDefault();
-        scChooseClient(c);
+        options.choose(item);
         dropdown.style.display = 'none';
       });
       dropdown.appendChild(li);
@@ -291,9 +286,40 @@ function scAttachFind(input) {
     dropdown.style.display = 'block';
   }
   input.addEventListener('input', function () { show(input.value); });
-  input.addEventListener('focus', function () { if (input.value) show(input.value); });
+  input.addEventListener('focus', function () { if (options.listOnFocus) show(''); else if (input.value) show(input.value); });
   input.addEventListener('blur', function () { setTimeout(function () { dropdown.style.display = 'none'; }, 150); });
   input.addEventListener('keydown', function (e) { typeaheadKeydown(e, dropdown); });
+}
+
+/* The Find a saved client field. */
+function scAttachFind(input) {
+  scAttachTypeahead(input, {
+    matches: function (query) {
+      return _clients.filter(function (c) { return scClientMatchesQuery(c, query); })
+        .sort(function (a, b) { return scClientLabel(a).localeCompare(scClientLabel(b)); })
+        .slice(0, 8);
+    },
+    name: scClientLabel,
+    meta: function (c) {
+      var person = [scTrim(c.first_name), scTrim(c.last_name)].filter(Boolean).join(' ');
+      return [scTrim(c.company) ? person : '', scTrim(c.phone), scTrim(c.email)].filter(Boolean).join(' \u2022 ');
+    },
+    choose: scChooseClient
+  });
+}
+
+/* The Saved boats field: the chosen client's boats, most recently changed first. */
+function scAttachBoatSearch(input) {
+  scAttachTypeahead(input, {
+    matches: function (query) {
+      var client = scFindClient(_clientId);
+      return client ? scBoatsNewest(client.id).filter(function (b) { return scBoatMatchesQuery(b, query); }) : [];
+    },
+    name: scBoatLabel,
+    meta: function (b) { return [scTrim(b.hin), scTrim(b.number), scTrim(b.year)].filter(Boolean).join(' \u2022 '); },
+    choose: scChooseBoat,
+    listOnFocus: true
+  });
 }
 
 /* ── Hooks used by estimate.js ──────────────────────────── */
@@ -455,7 +481,7 @@ function scClientRowHtml(c) {
   var newBoat = (_clientEditing && _clientEditing.kind === 'new-boat' && _clientEditing.id === c.id)
     ? scEditorHtml(SC_BOAT_FIELDS, SC_BOAT_PLACEHOLDERS, {}, 'data-editor="new-boat" data-id="' + c.id + '"') : '';
   return '<div class="client-item" data-client-id="' + c.id + '">' + head +
-    '<div class="client-boats">' + scBoatsOf(c.id).map(scBoatRowHtml).join('') + newBoat + '</div></div>';
+    '<div class="client-boats">' + scBoatsNewest(c.id).map(scBoatRowHtml).join('') + newBoat + '</div></div>';
 }
 
 function scRenderAccountList() {

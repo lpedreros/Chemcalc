@@ -2696,7 +2696,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
 /* Saved clients: the Find a saved client field and the My Account section */
 .saved-client-input { position: relative; }
 .saved-boat-row { margin-bottom: 0.75rem; }
-.saved-client-find .est-input::placeholder, .acct-clients .est-input::placeholder { color: var(--chrome-ink-600); opacity: 1; }
+.saved-client-find .est-input::placeholder, .saved-boat-row .est-input::placeholder, .acct-clients .est-input::placeholder { color: var(--chrome-ink-600); opacity: 1; }
 .acct-clients { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--chrome-paper-line); }
 .clients-list { max-height: 360px; overflow-y: auto; }
 .client-item { border: 1px solid var(--chrome-paper-line); border-radius: 6px; padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; }

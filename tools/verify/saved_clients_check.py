@@ -116,7 +116,7 @@ def check(label, ok, detail=""):
 
 
 class Page:
-    def __init__(self, base, user=USER, profile=PRO, mode="ok", clients=CLIENTS, boats=BOATS, path="/estimate.html"):
+    def __init__(self, base, user=USER, profile=PRO, mode="ok", clients=CLIENTS, boats=BOATS, path="/estimate.html", block=()):
         self.br = sip.Browser(width=1280, height=900)
         self.thrown = []
         read = self.br.ws._msg
@@ -128,7 +128,7 @@ class Page:
                 self.thrown.append(((d.get("exception") or {}).get("description") or d.get("text") or "")[:160])
             return m
         self.br.ws._msg = spy
-        self.br.ws.call("Network.enable"); self.br.ws.call("Network.setBlockedURLs", {"urls": BLOCK + ["*ipapi.co*", "*cdn.botpress*"]})
+        self.br.ws.call("Network.enable"); self.br.ws.call("Network.setBlockedURLs", {"urls": BLOCK + ["*ipapi.co*", "*cdn.botpress*"] + list(block)})
         cfg = {"user": user, "profile": profile, "mode": mode, "clients": json.loads(json.dumps(clients)), "boats": json.loads(json.dumps(boats))}
         self.br.open(base + path, FAKE % json.dumps(cfg))
         time.sleep(0.8)
@@ -162,8 +162,17 @@ class Page:
     def status(self):
         return self.ev("(() => { const e = document.getElementById('savedClientStatus'); return e ? [e.textContent, e.className] : null; })()")
 
-    def boat_options(self):
-        return self.ev("(() => { const s = document.getElementById('savedBoatSelect'); return s ? { options: Array.from(s.options).map(o => o.textContent), value: s.value, disabled: s.disabled } : null; })()")
+    def boat_field(self):
+        return self.ev("(() => { const e = document.getElementById('savedBoatSearch'); return e ? { value: e.value, placeholder: e.placeholder } : null; })()")
+
+    def boat_list(self, text=None):
+        """Focus the Saved boats field (or type text in it) and return the names listed under it, top to bottom."""
+        self.ev("(() => { const e = document.getElementById('savedBoatSearch'); e.value = %s; e.dispatchEvent(new Event(%s, {bubbles: true})); return 1; })()"
+                % (json.dumps(text or ""), json.dumps("input" if text else "focus")))
+        return self.ev("Array.from(document.querySelectorAll('#savedBoatRow .lib-typeahead-item')).filter(l => l.parentNode.style.display === 'block').map(l => l.querySelector('.lib-ta-name').textContent)")
+
+    def pick_boat(self, label):
+        return self.ev("(() => { const li = Array.from(document.querySelectorAll('#savedBoatRow .lib-typeahead-item')).find(l => l.querySelector('.lib-ta-name').textContent === %s); li.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true})); return 1; })()" % json.dumps(label))
 
     def errors(self):
         self.ev("1")
@@ -175,7 +184,7 @@ class Page:
 
 
 def present(p):
-    return p.ev("[!!document.getElementById('savedClientSearch'), !!document.getElementById('savedBoatSelect'), "
+    return p.ev("[!!document.getElementById('savedClientSearch'), !!document.getElementById('savedBoatSearch'), "
                 "!(document.getElementById('acctClients') || {classList: {contains: () => true}}).classList.contains('d-none')]")
 
 
@@ -183,7 +192,7 @@ def scenario_visibility(base):
     for label, kw in (("a guest", dict(user=None, profile=None)), ("a free user", dict(profile=FREE))):
         p = Page(base, **kw)
         try:
-            check("%s: no Find a saved client field, no Saved boats list, Saved Clients section hidden" % label, present(p) == [False, False, False], present(p))
+            check("%s: no Find a saved client field, no Saved boats field, Saved Clients section hidden" % label, present(p) == [False, False, False], present(p))
             check("%s: no request to the clients tables" % label, not p.calls("clients") and not p.calls("client_boats"), p.calls("clients"))
             check("%s: no errors on the page" % label, not p.errors(), p.errors())
         finally:
@@ -191,13 +200,13 @@ def scenario_visibility(base):
     p = Page(base)
     try:
         p.ev("openAccountModal(); 1"); time.sleep(0.4)
-        check("a Pro user: the field, the list and the Saved Clients section are present", present(p) == [True, True, True], present(p))
+        check("a Pro user: the two fields and the Saved Clients section are present", present(p) == [True, True, True], present(p))
         check("a Pro user: the field is labelled and placed above Company Name",
               p.ev("(() => { const l = document.querySelector('label[for=savedClientSearch]'); const c = document.getElementById('clientCompany');"
                    " return l.textContent === 'Find a saved client' && !!(l.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)"
                    " && document.getElementById('savedClientSearch').placeholder === 'Type a name, company, phone or email'; })()"))
-        check("a Pro user: the list is labelled Saved boats and sits inside the Vessel Information card",
-              p.ev("(() => { const l = document.querySelector('label[for=savedBoatSelect]'); return l.textContent === 'Saved boats' && !!l.closest('#vesselInfoCard'); })()"))
+        check("a Pro user: the field is labelled Saved boats and has its placeholder and sits inside the Vessel Information card",
+              p.ev("(() => { const l = document.querySelector('label[for=savedBoatSearch]'); return l.textContent === 'Saved boats' && !!l.closest('#vesselInfoCard') && document.getElementById('savedBoatSearch').placeholder === 'Type a HIN, name, number, make or model'; })()"))
         check("a Pro user: the Saved Clients heading carries the Pro badge and lists the three clients",
               p.ev("(() => { const h = document.querySelector('#acctClients .acct-section-title'); return h.textContent.trim() === 'Saved Clients Pro' && document.querySelectorAll('#clientsList .client-item').length === 3; })()"))
         p.br.ws.call("Emulation.setEmulatedMedia", {"media": "print"})
@@ -219,18 +228,20 @@ def scenario_find_and_fill(base):
         p.find("jane")
         p.pick("Smith Marine")
         check("choosing a client fills the five client fields", p.val(*CLIENT_IDS) == ["Smith Marine", "Jane", "Smith", "(555) 111-2222", "jane@smith.test"], p.val(*CLIENT_IDS))
-        check("a client with one boat: the boat fills in by itself", p.val(*BOAT_IDS) == ["Aqua", "Sea Ray", "320", "S1", "2019", "ABC123"] and p.boat_options()["value"] == "b-aqua", [p.val(*BOAT_IDS), p.boat_options()])
+        check("a client with one boat: the boat fills in by itself", p.val(*BOAT_IDS) == ["Aqua", "Sea Ray", "320", "S1", "2019", "ABC123"] and p.boat_field()["value"] == "Aqua - Sea Ray 320", [p.val(*BOAT_IDS), p.boat_field()])
         check("the estimate is linked to the client and boat", p.ev("savedClientIds()") == {"clientId": "c-smith", "boatId": "b-aqua"}, p.ev("savedClientIds()"))
         p.find("tom"); p.pick("Tom Lee")
-        o = p.boat_options()
-        check("a client with two boats: the list shows 'Choose a saved boat' and both boats, none chosen, vessel fields not touched",
-              o["options"] == ["Choose a saved boat", "Wave - Boston Whaler 270".replace("Wave - Boston Whaler 270", "Wave - Boston Whaler 270"), "Reef - Grady White 306"] and o["value"] == "" and not o["disabled"]
-              and p.val(*BOAT_IDS) == ["Aqua", "Sea Ray", "320", "S1", "2019", "ABC123"], [o, p.val(*BOAT_IDS)])
-        p.ev("(() => { const s = document.getElementById('savedBoatSelect'); s.value = 'b-reef'; s.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()")
-        check("choosing a boat fills the six vessel fields and links it", p.val(*BOAT_IDS) == ["Reef", "Grady White", "306", "", "", "GW306"] and p.ev("savedClientIds()") == {"clientId": "c-lee", "boatId": "b-reef"}, [p.val(*BOAT_IDS), p.ev("savedClientIds()")])
+        f = p.boat_field()
+        listed = p.boat_list()
+        check("a client with two boats: the field is empty, focusing it lists both boats newest first, vessel fields not touched",
+              f == {"value": "", "placeholder": "Type a HIN, name, number, make or model"} and listed == ["Reef - Grady White 306", "Wave - Boston Whaler 270"]
+              and p.val(*BOAT_IDS) == ["Aqua", "Sea Ray", "320", "S1", "2019", "ABC123"], [f, listed, p.val(*BOAT_IDS)])
+        p.pick_boat("Reef - Grady White 306")
+        check("choosing a boat fills the six vessel fields and links it", p.val(*BOAT_IDS) == ["Reef", "Grady White", "306", "", "", "GW306"] and p.ev("savedClientIds()") == {"clientId": "c-lee", "boatId": "b-reef"}
+              and p.boat_field()["value"] == "Reef - Grady White 306", [p.val(*BOAT_IDS), p.ev("savedClientIds()")])
         p.find("harbor"); p.pick("Harbor Yachts")
-        o = p.boat_options()
-        check("a client with no boats: the list says so and is disabled", o["options"] == ["No saved boats for this client yet"] and o["disabled"], o)
+        f = p.boat_field()
+        check("a client with no boats: the field says 'No saved boats for this client yet' and lists nothing", f == {"value": "", "placeholder": "No saved boats for this client yet"} and p.boat_list() == [], [f, p.boat_list()])
         check("no errors on the page", not p.errors(), p.errors())
     finally:
         p.close()
@@ -307,15 +318,15 @@ def scenario_new_and_load(base):
         p.find("tom"); p.pick("Tom Lee")
         check("a client is chosen", p.ev("savedClientIds().clientId") == "c-lee" and p.ev("'clientId' in collectEstimateData()"))
         p.ev("newEstimate(); 1")
-        check("New Estimate clears the ids, the Find field and the list", p.ev("savedClientIds()") == {"clientId": "", "boatId": ""} and p.ev("document.getElementById('savedClientSearch').value") == ""
-              and p.boat_options()["disabled"] and not p.ev("'clientId' in collectEstimateData() || 'boatId' in collectEstimateData()"), [p.ev("savedClientIds()"), p.boat_options()])
+        check("New Estimate clears the ids and both search fields", p.ev("savedClientIds()") == {"clientId": "", "boatId": ""} and p.ev("document.getElementById('savedClientSearch').value") == ""
+              and p.boat_field() == {"value": "", "placeholder": "Type a HIN, name, number, make or model"} and not p.ev("'clientId' in collectEstimateData() || 'boatId' in collectEstimateData()"), [p.ev("savedClientIds()"), p.boat_field()])
         data = {"estimateNumber": "TE-9", "estimateDate": "10/07/2026", "estimateValidUntil": "10/17/2026", "hourlyRate": "100", "clientId": "c-lee", "boatId": "b-reef", "clientCompany": "", "clientFirst": "Tom",
                 "clientLast": "Lee", "clientPhone": "(555) 222-3333", "clientEmail": "", "boatName": "Estimate Boat", "boatMake": "Mako", "boatModel": "1", "boatNumber": "", "boatYear": "", "boatHIN": "", "materials": [], "tasks": []}
         p.ev("loadDraft(%s, 'E9'); 1" % json.dumps(data))
-        o = p.boat_options()
+        o = p.boat_field()
         check("loading an estimate restores the client and boat ids", p.ev("savedClientIds()") == {"clientId": "c-lee", "boatId": "b-reef"} and p.ev("collectEstimateData().clientId") == "c-lee" and p.ev("collectEstimateData().boatId") == "b-reef", p.ev("savedClientIds()"))
         check("...shows the client and the boat in the controls, and leaves the estimate's own fields as saved",
-              p.ev("document.getElementById('savedClientSearch').value") == "Tom Lee" and o["value"] == "b-reef" and p.val(*BOAT_IDS)[:3] == ["Estimate Boat", "Mako", "1"], [p.ev("document.getElementById('savedClientSearch').value"), o, p.val(*BOAT_IDS)])
+              p.ev("document.getElementById('savedClientSearch').value") == "Tom Lee" and o["value"] == "Reef - Grady White 306" and p.val(*BOAT_IDS)[:3] == ["Estimate Boat", "Mako", "1"], [p.ev("document.getElementById('savedClientSearch').value"), o, p.val(*BOAT_IDS)])
         p.ev("loadDraft(%s, 'E10'); 1" % json.dumps({k: v for k, v in data.items() if k not in ("clientId", "boatId")}))
         check("loading an estimate saved without ids clears the link", p.ev("savedClientIds()") == {"clientId": "", "boatId": ""})
         check("no errors on the page", not p.errors(), p.errors())
@@ -363,6 +374,58 @@ def scenario_boat_rules(base):
         check("no errors on the page", not p.errors(), p.errors())
     finally:
         p.close()
+
+
+def dealer_boats():
+    boats = []
+    for i in range(1, 31):
+        b = {"id": "b-%02d" % i, "client_id": "c-dealer", "user_id": USER["id"], "name": None, "make": "Regal", "model": "M%02d" % i, "number": "N%03d" % i, "year": str(2000 + i), "hin": "HIN-%04d" % i,
+             "created_at": "2026-02-%02dT00:00:00Z" % i, "updated_at": "2026-03-%02dT00:00:00Z" % i}
+        boats.append(b)
+    boats[6]["make"] = "Zodiac"
+    boats[11]["model"] = "Voyager"
+    boats[21]["name"] = "Seabiscuit"
+    boats[4]["number"] = "DK-5"
+    return boats
+
+
+def scenario_dealer_boats(base):
+    p = Page(base, clients=DEALER, boats=dealer_boats())
+    try:
+        p.find("dockside"); p.pick("Dockside Marine")
+        check("a dealer with 30 boats: choosing the client fills no boat", p.val(*BOAT_IDS) == ["", "", "", "", "", ""] and p.ev("savedClientIds()") == {"clientId": "c-dealer", "boatId": ""}, p.val(*BOAT_IDS))
+        listed = p.boat_list()
+        names = {b["id"]: b for b in dealer_boats()}
+        want = ["Seabiscuit - Regal M22" if i == 22 else ("Regal M%02d" % i if i not in (7, 12) else ("Zodiac M07" if i == 7 else "Regal Voyager")) for i in range(30, 0, -1)]
+        check("case 8: focusing the field lists all 30 boats, newest first", listed == want, [len(listed), listed[:3], listed[-2:]])
+        found = {q: p.boat_list(q) for q in ("0017", "seabis", "n030", "dk5", "zodiac", "voyager", "xyz")}
+        check("case 8: part of a HIN, a name, a boat number (typed with or without its dash), a make and a model each find the right boat, and nothing else",
+              found == {"0017": ["Regal M17"], "seabis": ["Seabiscuit - Regal M22"], "n030": ["Regal M30"], "dk5": ["Regal M05"], "zodiac": ["Zodiac M07"], "voyager": ["Regal Voyager"], "xyz": []}, found)
+        p.boat_list("0017"); p.pick_boat("Regal M17")
+        check("case 8: choosing a boat fills the six vessel fields and links it", p.val(*BOAT_IDS) == ["", "Regal", "M17", "N017", "2017", "HIN-0017"] and p.ev("savedClientIds()") == {"clientId": "c-dealer", "boatId": "b-17"}, [p.val(*BOAT_IDS), p.ev("savedClientIds()")])
+        p.clear(); p.setf(boatModel="M17 Sport", boatYear="2018")
+        p.save()
+        upd = p.calls("client_boats", "update")
+        check("case 9: a boat picked from the list, edited and saved again, updates that boat and makes no copy",
+              len(upd) == 1 and ["id", "b-17"] in upd[0]["filters"] and upd[0]["payload"]["model"] == "M17 Sport" and upd[0]["payload"]["year"] == "2018" and not p.calls("client_boats", "insert") and len(p.ev("window.__mock.boats")) == 30, [p.calls("client_boats")])
+        check("the edited boat is now first in the list", p.boat_list()[0] == "Regal M17 Sport", p.boat_list()[:2])
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
+def scenario_outside_hosts(base):
+    for host in ("cdn.jsdelivr.net", "code.jquery.com", "stackpath.bootstrapcdn.com", "cdnjs.cloudflare.com"):
+        p = Page(base, clients=DEALER, boats=dealer_boats(), block=["*" + host + "*"])
+        try:
+            p.find("dockside"); p.pick("Dockside Marine")
+            listed = p.boat_list("voyager")
+            p.pick_boat("Regal Voyager")
+            check("estimate page with %s blocked: the Saved boats field lists, filters and fills the six vessel fields" % host,
+                  listed == ["Regal Voyager"] and p.val(*BOAT_IDS) == ["", "Regal", "Voyager", "N012", "2012", "HIN-0012"], [listed, p.val(*BOAT_IDS)])
+            check("estimate page with %s blocked: no errors thrown by our scripts" % host, not p.errors(), p.errors())
+        finally:
+            p.close()
 
 
 def click_in(p, selector, text):
@@ -457,16 +520,19 @@ CONTRAST_JS = r"""
 
 
 def scenario_contrast(base):
-    for width in (1280, 375):
+    for width, dark in ((1280, False), (375, False), (1280, True), (375, True)):
         p = Page(base)
         try:
+            if dark:
+                p.br.ws.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark"}]})
             p.br.ws.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": width < 500})
             time.sleep(0.4)
-            p.find("tom")
+            p.find("tom"); p.pick("Tom Lee"); p.boat_list(); p.ev("document.getElementById('savedClientSearch').value = 'tom'; document.getElementById('savedClientSearch').dispatchEvent(new Event('input', {bubbles: true})); 1")
             p.ev("(() => { const e = document.getElementById('savedClientStatus'); e.textContent = 'Client saved.'; e.className = 'lib-status lib-ok'; return 1; })()")
             rows = [("Find label", "label[for=savedClientSearch]", None), ("Find field text", "#savedClientSearch", None), ("Find field placeholder", "#savedClientSearch", "::placeholder"),
                     ("suggestion name", ".saved-client-find .lib-ta-name", None), ("suggestion detail", ".saved-client-find .lib-ta-meta", None),
-                    ("status, saved", "#savedClientStatus", None), ("Saved boats label", "label[for=savedBoatSelect]", None), ("Saved boats list", "#savedBoatSelect", None)]
+                    ("status, saved", "#savedClientStatus", None), ("Saved boats label", "label[for=savedBoatSearch]", None), ("Saved boats field text", "#savedBoatSearch", None),
+                    ("Saved boats placeholder", "#savedBoatSearch", "::placeholder"), ("boat suggestion name", "#savedBoatRow .lib-ta-name", None), ("boat suggestion detail", "#savedBoatRow .lib-ta-meta", None)]
             out = p.ev("(%s)(%s)" % (CONTRAST_JS.strip(), json.dumps(rows)))
             p.ev("(() => { const e = document.getElementById('savedClientStatus'); e.textContent = 'Estimate saved. The client could not be saved; save again to retry.'; e.className = 'lib-status lib-error'; return 1; })()")
             out += p.ev("(%s)(%s)" % (CONTRAST_JS.strip(), json.dumps([("status, failed", "#savedClientStatus", None)])))
@@ -490,8 +556,8 @@ def scenario_contrast(base):
             out += p.ev("(%s)(%s)" % (CONTRAST_JS.strip(), json.dumps([("Pro tools bullet", ".help-modal-bullets li", None)])))
             missing = [o[0] for o in out if o[1] is None]
             low = [(o[0], o[1], o[2]) for o in out if o[1] is not None and o[1] < o[2]]
-            check("at %d px wide: all %d new texts are on the page" % (width, len(out)), not missing, missing)
-            check("at %d px wide: each new text has at least 4.5:1 contrast (3:1 for large text) on its real background" % width, not low, low)
+            check("at %d px wide%s: all %d new texts are on the page" % (width, ", dark colour scheme" if dark else "", len(out)), not missing, missing)
+            check("at %d px wide%s: each new text has at least 4.5:1 contrast (3:1 for large text) on its real background" % (width, ", dark colour scheme" if dark else ""), not low, low)
             if "--measure" in sys.argv:
                 for o in out:
                     print("   %-28s %s (needs %s)" % (o[0], o[1], o[2] if len(o) > 2 else "-"))
@@ -559,7 +625,7 @@ def main():
     if baseline:
         bsrv, bbase = serve(baseline)
     try:
-        for f in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_account, scenario_contrast):
+        for f in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_account, scenario_contrast):
             try:
                 f(base)
             except Exception as e:
