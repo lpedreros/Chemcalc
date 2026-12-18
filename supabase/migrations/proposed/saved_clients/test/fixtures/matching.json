@@ -403,7 +403,7 @@
  ],
  "boatPairs": [
   {
-   "label": "same HIN, case and spaces ignored",
+   "label": "case 4: the same HIN typed with spaces, dashes and other case is one boat",
    "a": {
     "name": "",
     "make": "",
@@ -418,17 +418,17 @@
     "model": "",
     "number": "",
     "year": "",
-    "hin": " ABC123 "
+    "hin": " AB-C1-23 "
    },
    "match": true
   },
   {
-   "label": "different HINs decide even when name, make and model are equal",
+   "label": "different HINs decide even when name, make, model and number are equal",
    "a": {
     "name": "Aqua",
     "make": "Sea Ray",
     "model": "320",
-    "number": "",
+    "number": "7",
     "year": "",
     "hin": "ABC123"
    },
@@ -436,21 +436,161 @@
     "name": "Aqua",
     "make": "Sea Ray",
     "model": "320",
-    "number": "",
+    "number": "7",
     "year": "",
     "hin": "ABC124"
    },
    "match": false
   },
   {
-   "label": "one HIN missing: same name, make and model match",
+   "label": "case 5: different HINs and the same boat number are two boats",
+   "a": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "7",
+    "year": "",
+    "hin": "H1"
+   },
+   "b": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "7",
+    "year": "",
+    "hin": "H2"
+   },
+   "match": false
+  },
+  {
+   "label": "the same HIN with different numbers is one boat",
+   "a": {
+    "name": "A",
+    "make": "",
+    "model": "",
+    "number": "7",
+    "year": "",
+    "hin": "H1"
+   },
+   "b": {
+    "name": "B",
+    "make": "",
+    "model": "",
+    "number": "8",
+    "year": "",
+    "hin": "h1"
+   },
+   "match": true
+  },
+  {
+   "label": "case 6: a boat saved with HIN, name, make and model matches the same name, make and model with no HIN",
+   "a": {
+    "name": "Sea Biscuit",
+    "make": "Azimut",
+    "model": "40",
+    "number": "",
+    "year": "",
+    "hin": "AZ40"
+   },
+   "b": {
+    "name": "sea biscuit",
+    "make": "azimut",
+    "model": "40",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "match": true
+  },
+  {
+   "label": "only one HIN, different boat numbers: the numbers decide",
+   "a": {
+    "name": "Wave",
+    "make": "",
+    "model": "",
+    "number": "7",
+    "year": "",
+    "hin": "H1"
+   },
+   "b": {
+    "name": "Wave",
+    "make": "",
+    "model": "",
+    "number": "8",
+    "year": "",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "only one HIN, same boat number: the numbers decide",
+   "a": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "SY-061",
+    "year": "",
+    "hin": "H1"
+   },
+   "b": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "sy061",
+    "year": "",
+    "hin": ""
+   },
+   "match": true
+  },
+  {
+   "label": "no HIN, same number typed with a dash",
+   "a": {
+    "name": "",
+    "make": "Regal",
+    "model": "",
+    "number": "SY-061",
+    "year": "",
+    "hin": ""
+   },
+   "b": {
+    "name": "",
+    "make": "Boston Whaler",
+    "model": "",
+    "number": "sy 061",
+    "year": "",
+    "hin": ""
+   },
+   "match": true
+  },
+  {
+   "label": "no HIN, numbers differ although name, make and model are equal",
+   "a": {
+    "name": "Wave",
+    "make": "BW",
+    "model": "270",
+    "number": "1",
+    "year": "",
+    "hin": ""
+   },
+   "b": {
+    "name": "Wave",
+    "make": "BW",
+    "model": "270",
+    "number": "2",
+    "year": "",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no HIN or number: the same name, make and model match",
    "a": {
     "name": "Wave",
     "make": "Boston Whaler",
     "model": "270",
     "number": "",
     "year": "",
-    "hin": "H1"
+    "hin": ""
    },
    "b": {
     "name": "wave",
@@ -463,7 +603,7 @@
    "match": true
   },
   {
-   "label": "no HINs, model differs",
+   "label": "no HIN or number: the same name, different model",
    "a": {
     "name": "Wave",
     "make": "Boston Whaler",
@@ -483,7 +623,27 @@
    "match": false
   },
   {
-   "label": "no HINs, name missing on one side",
+   "label": "no HIN or number: the same name, make blank on one side",
+   "a": {
+    "name": "Wave",
+    "make": "Boston Whaler",
+    "model": "270",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "b": {
+    "name": "Wave",
+    "make": "",
+    "model": "270",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no HIN or number, a name on one side only",
    "a": {
     "name": "Wave",
     "make": "Boston Whaler",
@@ -503,27 +663,67 @@
    "match": false
   },
   {
-   "label": "no HIN, name, make or model on either side: equal number and year match",
+   "label": "case 3: the same make and model, no HIN, name or number, different years are two boats",
    "a": {
     "name": "",
-    "make": "",
-    "model": "",
-    "number": "X9",
-    "year": "2001",
+    "make": "Regal",
+    "model": "2800",
+    "number": "",
+    "year": "2018",
     "hin": ""
    },
    "b": {
     "name": "",
-    "make": "",
-    "model": "",
-    "number": "X9",
-    "year": "2001",
+    "make": "Regal",
+    "model": "2800",
+    "number": "",
+    "year": "2020",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "case 7: two identical nameless boats (all six fields equal) are one boat",
+   "a": {
+    "name": "",
+    "make": "Regal",
+    "model": "2800",
+    "number": "",
+    "year": "2018",
+    "hin": ""
+   },
+   "b": {
+    "name": "",
+    "make": " regal",
+    "model": "2800 ",
+    "number": "",
+    "year": "2018",
     "hin": ""
    },
    "match": true
   },
   {
-   "label": "no HINs, make only on both",
+   "label": "nameless boats, one has a year the other lacks",
+   "a": {
+    "name": "",
+    "make": "Regal",
+    "model": "2800",
+    "number": "",
+    "year": "2018",
+    "hin": ""
+   },
+   "b": {
+    "name": "",
+    "make": "Regal",
+    "model": "2800",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "only a make on both sides",
    "a": {
     "name": "",
     "make": "Azimut",
@@ -543,144 +743,44 @@
    "match": true
   },
   {
-   "label": "different HIN, same everything else",
-   "a": {
-    "name": "",
-    "make": "",
-    "model": "",
-    "number": "7",
-    "year": "2020",
-    "hin": "A1"
-   },
-   "b": {
-    "name": "",
-    "make": "",
-    "model": "",
-    "number": "7",
-    "year": "2020",
-    "hin": "B1"
-   },
-   "match": false
-  },
-  {
-   "label": "no HINs, number and year differ but name, make and model are equal",
-   "a": {
-    "name": "Wave",
-    "make": "BW",
-    "model": "270",
-    "number": "1",
-    "year": "2001",
-    "hin": ""
-   },
-   "b": {
-    "name": "Wave",
-    "make": "BW",
-    "model": "270",
-    "number": "2",
-    "year": "2002",
-    "hin": ""
-   },
-   "match": true
-  },
-  {
-   "label": "everything blank",
+   "label": "only a HIN on one side, nothing else shared",
    "a": {
     "name": "",
     "make": "",
     "model": "",
     "number": "",
     "year": "",
-    "hin": ""
-   },
-   "b": {
-    "name": "",
-    "make": "",
-    "model": "",
-    "number": "",
-    "year": "",
-    "hin": ""
-   },
-   "match": false
-  },
-  {
-   "label": "no HIN, name, make or model on either side: number differs",
-   "a": {
-    "name": "",
-    "make": "",
-    "model": "",
-    "number": "X9",
-    "year": "2001",
-    "hin": ""
-   },
-   "b": {
-    "name": "",
-    "make": "",
-    "model": "",
-    "number": "Y8",
-    "year": "2001",
-    "hin": ""
-   },
-   "match": false
-  },
-  {
-   "label": "no HIN, name, make or model on either side: number and year blank",
-   "a": {
-    "name": "",
-    "make": "",
-    "model": "",
-    "number": "",
-    "year": "",
-    "hin": ""
-   },
-   "b": {
-    "name": "",
-    "make": "",
-    "model": "",
-    "number": "",
-    "year": "",
-    "hin": ""
-   },
-   "match": false
-  },
-  {
-   "label": "number and year equal but one side has a HIN",
-   "a": {
-    "name": "",
-    "make": "",
-    "model": "",
-    "number": "X9",
-    "year": "2001",
     "hin": "H1"
    },
    "b": {
     "name": "",
-    "make": "",
+    "make": "Regal",
     "model": "",
-    "number": "X9",
-    "year": "2001",
+    "number": "",
+    "year": "",
     "hin": ""
    },
    "match": false
   },
   {
-   "label": "number and year equal but one side has a name",
+   "label": "everything blank on both sides: all six fields are equal",
    "a": {
-    "name": "Wave",
+    "name": "",
     "make": "",
     "model": "",
-    "number": "X9",
-    "year": "2001",
+    "number": "",
+    "year": "",
     "hin": ""
    },
    "b": {
     "name": "",
     "make": "",
     "model": "",
-    "number": "X9",
-    "year": "2001",
+    "number": "",
+    "year": "",
     "hin": ""
    },
-   "match": false
+   "match": true
   }
  ],
  "estimates": [
@@ -959,65 +1059,182 @@
     "boatNumber": "9",
     "boatYear": "2020"
    }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000030",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-06-03T10:00:00Z",
+   "customer_first": "Ann",
+   "customer_last": "Dock",
+   "customer_phone": "555-300-0001",
+   "customer_email": "a@d.test",
+   "boat_name": "",
+   "boat_make": "Regal",
+   "boat_model": "2800",
+   "hin": "",
+   "estimate_data": {
+    "clientCompany": "Dockside Marine",
+    "boatYear": "2018"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000031",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-06-04T10:00:00Z",
+   "customer_first": "Bob",
+   "customer_last": "Dock",
+   "customer_phone": "555-300-0002",
+   "customer_email": "b@d.test",
+   "boat_name": "",
+   "boat_make": "Regal",
+   "boat_model": "2800",
+   "hin": "",
+   "estimate_data": {
+    "clientCompany": "dockside marine",
+    "boatYear": "2020"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000032",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-06-10T10:00:00Z",
+   "customer_first": "Cara",
+   "customer_last": "Dock",
+   "customer_phone": "555-300-0003",
+   "customer_email": "c@d.test",
+   "boat_name": "Mist",
+   "boat_make": "Regal",
+   "boat_model": "3000",
+   "hin": "AB-C 123",
+   "estimate_data": {
+    "clientCompany": "Dockside Marine ",
+    "boatYear": "2021"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000033",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-06-01T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "Regal",
+   "boat_model": "3000",
+   "hin": "abc123",
+   "estimate_data": {
+    "clientCompany": "Dockside Marine"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000034",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-06-07T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "",
+   "boat_model": "",
+   "hin": "H1",
+   "estimate_data": {
+    "clientCompany": "Dockside Marine",
+    "boatNumber": "7"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000035",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-06-08T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "",
+   "boat_model": "",
+   "hin": "H2",
+   "estimate_data": {
+    "clientCompany": "Dockside Marine",
+    "boatNumber": "7"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000036",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-06-02T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "Sea Biscuit",
+   "boat_make": "Azimut",
+   "boat_model": "40",
+   "hin": "AZ40",
+   "estimate_data": {
+    "clientCompany": "Dockside Marine"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000037",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-06-09T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "sea biscuit",
+   "boat_make": "azimut",
+   "boat_model": "40",
+   "hin": "",
+   "estimate_data": {
+    "clientCompany": "dockside marine"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000038",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-06-05T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "Sea Ray",
+   "boat_model": "260",
+   "hin": "",
+   "estimate_data": {
+    "clientCompany": "Dockside Marine",
+    "boatYear": "2015"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000039",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-06-06T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "Sea Ray",
+   "boat_model": "260",
+   "hin": "",
+   "estimate_data": {
+    "clientCompany": "Dockside Marine",
+    "boatYear": "2015"
+   }
   }
  ],
  "expected": {
   "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa": [
    {
-    "company": "Smith Marine",
-    "first_name": "Jane",
-    "last_name": "Smith",
-    "phone": "555-111-2222",
-    "email": "JANE@X.COM",
-    "boats": [
-     {
-      "name": "Aqua II",
-      "make": "Sea Ray",
-      "model": "320",
-      "number": "S1B",
-      "year": "2019",
-      "hin": "ABC123"
-     },
-     {
-      "name": "Wave",
-      "make": "boston whaler",
-      "model": "270",
-      "number": "",
-      "year": "",
-      "hin": ""
-     }
-    ]
-   },
-   {
-    "company": "harbor yachts",
+    "company": "",
     "first_name": "",
     "last_name": "",
-    "phone": "",
-    "email": "",
-    "boats": [
-     {
-      "name": "",
-      "make": "Azimut",
-      "model": "55",
-      "number": "",
-      "year": "",
-      "hin": "HIN-2"
-     },
-     {
-      "name": "",
-      "make": "Azimut",
-      "model": "50",
-      "number": "",
-      "year": "",
-      "hin": "HIN-1"
-     }
-    ]
-   },
-   {
-    "company": "Harbor Yachts",
-    "first_name": "Tom",
-    "last_name": "Lee",
-    "phone": "",
+    "phone": "5559990000",
     "email": "",
     "boats": []
    },
@@ -1032,16 +1249,16 @@
       "name": "",
       "make": "",
       "model": "",
-      "number": "Y8",
-      "year": "2002",
+      "number": "X9",
+      "year": "2001",
       "hin": ""
      },
      {
       "name": "",
       "make": "",
       "model": "",
-      "number": "X9",
-      "year": "2001",
+      "number": "Y8",
+      "year": "2002",
       "hin": ""
      }
     ]
@@ -1080,12 +1297,162 @@
     "boats": []
    },
    {
-    "company": "",
+    "company": "dockside marine",
     "first_name": "",
     "last_name": "",
-    "phone": "5559990000",
+    "phone": "",
+    "email": "",
+    "boats": [
+     {
+      "name": "",
+      "make": "",
+      "model": "",
+      "number": "7",
+      "year": "",
+      "hin": "H1"
+     },
+     {
+      "name": "",
+      "make": "",
+      "model": "",
+      "number": "7",
+      "year": "",
+      "hin": "H2"
+     },
+     {
+      "name": "",
+      "make": "Regal",
+      "model": "3000",
+      "number": "",
+      "year": "",
+      "hin": "abc123"
+     },
+     {
+      "name": "",
+      "make": "Sea Ray",
+      "model": "260",
+      "number": "",
+      "year": "2015",
+      "hin": ""
+     },
+     {
+      "name": "sea biscuit",
+      "make": "azimut",
+      "model": "40",
+      "number": "",
+      "year": "",
+      "hin": ""
+     }
+    ]
+   },
+   {
+    "company": "Dockside Marine",
+    "first_name": "Ann",
+    "last_name": "Dock",
+    "phone": "555-300-0001",
+    "email": "a@d.test",
+    "boats": [
+     {
+      "name": "",
+      "make": "Regal",
+      "model": "2800",
+      "number": "",
+      "year": "2018",
+      "hin": ""
+     }
+    ]
+   },
+   {
+    "company": "dockside marine",
+    "first_name": "Bob",
+    "last_name": "Dock",
+    "phone": "555-300-0002",
+    "email": "b@d.test",
+    "boats": [
+     {
+      "name": "",
+      "make": "Regal",
+      "model": "2800",
+      "number": "",
+      "year": "2020",
+      "hin": ""
+     }
+    ]
+   },
+   {
+    "company": "Dockside Marine",
+    "first_name": "Cara",
+    "last_name": "Dock",
+    "phone": "555-300-0003",
+    "email": "c@d.test",
+    "boats": [
+     {
+      "name": "Mist",
+      "make": "Regal",
+      "model": "3000",
+      "number": "",
+      "year": "2021",
+      "hin": "AB-C 123"
+     }
+    ]
+   },
+   {
+    "company": "harbor yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": "",
+    "boats": [
+     {
+      "name": "",
+      "make": "Azimut",
+      "model": "50",
+      "number": "",
+      "year": "",
+      "hin": "HIN-1"
+     },
+     {
+      "name": "",
+      "make": "Azimut",
+      "model": "55",
+      "number": "",
+      "year": "",
+      "hin": "HIN-2"
+     }
+    ]
+   },
+   {
+    "company": "Harbor Yachts",
+    "first_name": "Tom",
+    "last_name": "Lee",
+    "phone": "",
     "email": "",
     "boats": []
+   },
+   {
+    "company": "Smith Marine",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "555-111-2222",
+    "email": "JANE@X.COM",
+    "boats": [
+     {
+      "name": "Aqua II",
+      "make": "Sea Ray",
+      "model": "320",
+      "number": "S1B",
+      "year": "2019",
+      "hin": "ABC123"
+     },
+     {
+      "name": "Wave",
+      "make": "boston whaler",
+      "model": "270",
+      "number": "",
+      "year": "",
+      "hin": ""
+     }
+    ]
    }
   ],
   "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb": [

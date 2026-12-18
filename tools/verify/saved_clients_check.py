@@ -323,6 +323,29 @@ def scenario_new_and_load(base):
         p.close()
 
 
+DEALER = [{"id": "c-dealer", "user_id": USER["id"], "company": "Dockside Marine", "first_name": "Cara", "last_name": "Dock", "phone": "(555) 300-0003", "email": "c@d.test", "created_at": "2026-01-01T00:00:01Z", "updated_at": "2026-01-01T00:00:01Z"}]
+DEALER_BOATS = [{"id": "b-n2018", "client_id": "c-dealer", "user_id": USER["id"], "name": None, "make": "Regal", "model": "2800", "number": None, "year": "2018", "hin": None,
+                 "created_at": "2026-01-01T00:00:02Z", "updated_at": "2026-01-01T00:00:02Z"}]
+
+
+def scenario_boat_rules(base):
+    p = Page(base, clients=DEALER, boats=DEALER_BOATS)
+    try:
+        p.clear()
+        p.setf(clientCompany="dockside marine", boatMake="Regal", boatModel="2800", boatYear="2020")
+        p.save()
+        check("case 10: a nameless boat typed fresh, with a different year from a saved one, is saved as a new boat under the client found by company",
+              len(p.calls("client_boats", "insert")) == 1 and not p.calls("client_boats", "update") and p.calls("client_boats", "insert")[0]["payload"]["client_id"] == "c-dealer"
+              and p.calls("client_boats", "insert")[0]["payload"]["year"] == "2020" and p.ev("window.__mock.boats.length") == 2, [p.calls("client_boats"), p.calls("clients")])
+        p.clear()
+        p.ev("clearSavedClientIds(); 1"); p.setf(clientCompany="DOCKSIDE MARINE", boatMake="regal", boatModel="2800 ", boatYear="2018")
+        p.save()
+        check("a nameless boat with all six fields equal to a saved one is not saved again", not p.calls("client_boats", "insert") and p.ev("window.__mock.boats.length") == 2, p.calls("client_boats"))
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
 def click_in(p, selector, text):
     return p.ev("(() => { const b = Array.from(document.querySelectorAll(%s)).find(x => x.textContent.trim() === %s); if (!b) return false; b.click(); return true; })()" % (json.dumps(selector), json.dumps(text)))
 

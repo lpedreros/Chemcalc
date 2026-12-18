@@ -53,9 +53,9 @@ test('the import fixture: the SQL import, the JavaScript plan and the hand-writt
   assert.deepEqual(fromSql, expected, 'SQL import');
   const plan = planImportJs(js, FIXTURE.estimates);
   assert.deepEqual(plan.out, expected, 'JavaScript plan');
-  assert.deepEqual(noticeCounts(r), [10, 9]);
+  assert.deepEqual(noticeCounts(r), [14, 17]);
   const total = (o) => [Object.values(o).flat().length, Object.values(o).flat().reduce((n, c) => n + c.boats.length, 0)];
-  assert.deepEqual(total(expected), [10, 9]);
+  assert.deepEqual(total(expected), [14, 17]);
   assert.deepEqual(FIXTURE.estimates.map((e) => e.user_id).filter((u, i, a) => a.indexOf(u) === i).sort(), [USERS.a, USERS.b].sort());
 });
 
@@ -83,12 +83,12 @@ test('a client the estimator already saved is matched and left as it is; its new
   assert.equal(clients.length, 1);
   assert.equal(clients[0].first_name, 'Patrick', 'the existing details are not overwritten');
   assert.equal(clients[0].phone, '999');
-  assert.deepEqual(noticeCounts(r), [9, 8], 'Pat\'s client and Grady White boat matched the saved ones: one client and one boat fewer');
+  assert.deepEqual(noticeCounts(r), [13, 16], 'Pat\'s client and Grady White boat matched the saved ones: one client and one boat fewer');
   const plan = planImportJs(js, FIXTURE.estimates, {
     clients: (await rows(db, 'select * from public.clients where id = $1', [pat])),
     boats: (await rows(db, 'select * from public.client_boats where client_id = $1', [pat]))
   });
-  assert.equal(Object.values(plan.out).flat().length, 9);
+  assert.equal(Object.values(plan.out).flat().length, 13);
 });
 
 test('the import skips estimates with no client detail, and a client with no boat detail gets no boat', async () => {

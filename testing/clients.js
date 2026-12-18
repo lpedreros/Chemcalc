@@ -15,7 +15,7 @@ var SC_EMAIL_LIMIT = 254;
 function scTrim(v) { return String(v == null ? '' : v).replace(/^[ \t\n\r\f\v]+|[ \t\n\r\f\v]+$/g, ''); }
 function scKey(v) { return scTrim(v).toLowerCase(); }
 function scDigits(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
-function scHin(v) { return String(v == null ? '' : v).toLowerCase().replace(/[ \t\n\r\f\v]/g, ''); }
+function scIdent(v) { return String(v == null ? '' : v).toLowerCase().replace(/[ \t\n\r\f\v-]/g, ''); }
 function scClean(v, max) { return scTrim(v).slice(0, max); }
 
 /* Clients: both have an email -> equal emails decide. Otherwise equal first name, last name and phone digits (each side
@@ -32,17 +32,17 @@ function scClientMatch(a, b) {
   return !!scDigits(a.phone) && scDigits(a.phone) === scDigits(b.phone);
 }
 
-/* Boats: both have a HIN -> equal HINs decide. Otherwise, when both have a name, make or model, those three are equal.
-   Otherwise, when neither side has a HIN, name, make or model, number and year are equal. */
+/* Boats are compared on the first identifier both have: HIN, then boat number (case ignored, spaces and dashes removed), then
+   boat name (and then make and model must be equal too). Equal there: the same boat; different there: different boats.
+   With none of the three in common, the same boat only when all six fields are equal. */
 function scBoatMatch(a, b) {
-  var ha = scHin(a.hin), hb = scHin(b.hin);
+  var ha = scIdent(a.hin), hb = scIdent(b.hin);
   if (ha && hb) return ha === hb;
-  var na = scKey(a.name), ma = scKey(a.make), da = scKey(a.model);
-  var nb = scKey(b.name), mb = scKey(b.make), db = scKey(b.model);
-  if ((na || ma || da) && (nb || mb || db)) return na === nb && ma === mb && da === db;
-  if (ha || hb || na || ma || da || nb || mb || db) return false;
-  var ua = scKey(a.number), ya = scKey(a.year);
-  return !!(ua || ya) && ua === scKey(b.number) && ya === scKey(b.year);
+  var ua = scIdent(a.number), ub = scIdent(b.number);
+  if (ua && ub) return ua === ub;
+  var na = scKey(a.name), nb = scKey(b.name), ma = scKey(a.make), mb = scKey(b.make), da = scKey(a.model), db = scKey(b.model);
+  if (na && nb) return na === nb && ma === mb && da === db;
+  return na === nb && ma === mb && da === db && ua === ub && scKey(a.year) === scKey(b.year) && ha === hb;
 }
 
 /* Keeps only the listed fields, trimmed and cut to the column limits. */

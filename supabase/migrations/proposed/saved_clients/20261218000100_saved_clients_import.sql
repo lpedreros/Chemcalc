@@ -13,17 +13,21 @@
 --   Text values are trimmed and cut to the column limits (200 characters, 254 for email); blanks are stored as null.
 --
 -- MATCHING RULE (identical to the estimator's JavaScript, testing/clients.js; one shared fixture proves both):
---   All comparisons trim spaces, tabs and line breaks and ignore case.
+--   Values are trimmed (spaces, tabs, line breaks) and compared without regard to case. A HIN and a boat number also lose
+--   every space and dash. Phone numbers are compared by their digits.
 --   Clients, same user, first match in order (existing rows by created_at then id, then clients made by this run):
 --     1. both have an email: they match when the emails are equal, and nothing else is looked at;
 --     2. otherwise they match when both have a first or last name, the first names are equal, the last names are equal
 --        and the phone digits are equal (a missing phone has no digits);
 --     3. otherwise, when neither side has a name or an email, they match when both have a company and it is equal;
 --     4. otherwise, when neither side has a name, an email or a company, they match when both have a phone and the digits are equal.
---   Boats under one client:
---     1. both have a HIN (case ignored, spaces removed): they match when the HINs are equal, and nothing else is looked at;
---     2. otherwise, when both have a name, make or model, they match when name, make and model are each equal;
---     3. otherwise, when neither side has a HIN, name, make or model, they match when number and year are each equal.
+--   Boats under one client are compared on the first identifier both have, in this order:
+--     1. HIN;
+--     2. boat number;
+--     3. boat name, and then make and model must be equal too.
+--   Same boat when that identifier matches (for the name: name, make and model), a different boat when it differs. When they
+--   share none of the three, they are the same boat only when all six fields (name, make, model, number, year, HIN) are equal.
+--   The newest estimate (updated_at, then id) of a client or boat gives its details; a matched saved row is not changed.
 --
 -- OUTPUT: a NOTICE with the rows added, and a final result row with the table totals.
 -- To preview without keeping anything, run the same file with the last "commit;" changed to "rollback;".
@@ -47,8 +51,8 @@ create or replace function pg_temp.sc_key(v text) returns text language sql immu
   $f$ select lower(pg_temp.sc_trim(v)) $f$;
 create or replace function pg_temp.sc_digits(v text) returns text language sql immutable as
   $f$ select regexp_replace(coalesce(v, ''), '[^0-9]', '', 'g') $f$;
-create or replace function pg_temp.sc_hin(v text) returns text language sql immutable as
-  $f$ select regexp_replace(lower(coalesce(v, '')), '[ \t\n\r\f\v]', '', 'g') $f$;
+create or replace function pg_temp.sc_ident(v text) returns text language sql immutable as
+  $f$ select regexp_replace(lower(coalesce(v, '')), '[ \t\n\r\f\v-]', '', 'g') $f$;
 
 create or replace function pg_temp.sc_client_match(
   a_company text, a_first text, a_last text, a_phone text, a_email text,
@@ -85,26 +89,29 @@ create or replace function pg_temp.sc_boat_match(
   a_name text, a_make text, a_model text, a_number text, a_year text, a_hin text,
   b_name text, b_make text, b_model text, b_number text, b_year text, b_hin text) returns boolean language plpgsql immutable as $f$
 declare
-  ha text := pg_temp.sc_hin(a_hin);
-  hb text := pg_temp.sc_hin(b_hin);
+  ha text := pg_temp.sc_ident(a_hin);
+  hb text := pg_temp.sc_ident(b_hin);
+  ua text := pg_temp.sc_ident(a_number);
+  ub text := pg_temp.sc_ident(b_number);
   na text := pg_temp.sc_key(a_name);
   ma text := pg_temp.sc_key(a_make);
   da text := pg_temp.sc_key(a_model);
+  ya text := pg_temp.sc_key(a_year);
   nb text := pg_temp.sc_key(b_name);
   mb text := pg_temp.sc_key(b_make);
   db text := pg_temp.sc_key(b_model);
+  yb text := pg_temp.sc_key(b_year);
 begin
   if ha <> '' and hb <> '' then
     return ha = hb;
   end if;
-  if (na <> '' or ma <> '' or da <> '') and (nb <> '' or mb <> '' or db <> '') then
+  if ua <> '' and ub <> '' then
+    return ua = ub;
+  end if;
+  if na <> '' and nb <> '' then
     return na = nb and ma = mb and da = db;
   end if;
-  if ha = '' and hb = '' and na = '' and ma = '' and da = '' and nb = '' and mb = '' and db = '' then
-    return (pg_temp.sc_key(a_number) <> '' or pg_temp.sc_key(a_year) <> '')
-           and pg_temp.sc_key(a_number) = pg_temp.sc_key(b_number) and pg_temp.sc_key(a_year) = pg_temp.sc_key(b_year);
-  end if;
-  return false;
+  return na = nb and ma = mb and da = db and ua = ub and ya = yb and ha = hb;
 end $f$;
 -- <<< MATCH FUNCTIONS END
 
@@ -174,12 +181,14 @@ begin
     end if;
   end loop;
 
-  insert into public.clients (id, user_id, company, first_name, last_name, phone, email)
-    select id, user_id, nullif(company, ''), nullif(first_name, ''), nullif(last_name, ''), nullif(phone, ''), nullif(email, '')
+  insert into public.clients (id, user_id, company, first_name, last_name, phone, email, created_at)
+    select id, user_id, nullif(company, ''), nullif(first_name, ''), nullif(last_name, ''), nullif(phone, ''), nullif(email, ''),
+           now() + ord * interval '1 microsecond'
       from sc_c where is_new order by ord;
   get diagnostics n_clients = row_count;
-  insert into public.client_boats (id, client_id, user_id, name, make, model, number, year, hin)
-    select id, client_id, user_id, nullif(name, ''), nullif(make, ''), nullif(model, ''), nullif(number, ''), nullif(year, ''), nullif(hin, '')
+  insert into public.client_boats (id, client_id, user_id, name, make, model, number, year, hin, created_at)
+    select id, client_id, user_id, nullif(name, ''), nullif(make, ''), nullif(model, ''), nullif(number, ''), nullif(year, ''), nullif(hin, ''),
+           now() + ord * interval '1 microsecond'
       from sc_b where is_new order by ord;
   get diagnostics n_boats = row_count;
   raise notice 'saved clients import: % clients added, % boats added', n_clients, n_boats;
