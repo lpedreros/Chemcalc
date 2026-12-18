@@ -2669,28 +2669,28 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
 .btn-lib-save {
   background: none;
   border: none;
-  color: #2E9A5C;
+  color: #1E7A45;
   font-size: 1rem;
   cursor: pointer;
   padding: 2px 5px;
 }
-.btn-lib-save:hover { color: #1E7A45; }
+.btn-lib-save:hover { color: #155C36; }
 .btn-lib-del {
   background: none;
   border: none;
-  color: #e05c5c;
+  color: #B3261E;
   font-size: 0.85rem;
   cursor: pointer;
   padding: 2px 5px;
 }
-.btn-lib-del:hover { color: #c23b3b; }
+.btn-lib-del:hover { color: #8C1C16; }
 .lib-status {
   font-size: 0.82rem;
   min-height: 1.2rem;
   margin: 4px 0 8px;
 }
-.lib-ok    { color: #2E9A5C; }
-.lib-error { color: #e05c5c; }
+.lib-ok    { color: #1E7A45; }
+.lib-error { color: #B3261E; }
 
 /* Saved clients: the Find a saved client field and the My Account section */
 .saved-client-input { position: relative; }
@@ -3250,7 +3250,7 @@ body,
   background: var(--chrome-signal-400); color: var(--chrome-ink-950); border-color: var(--chrome-signal-400); font-weight: 700;
 }
 .plan-toggle-save {
-  font-size: 0.72rem; background: #2E9A5C; color: #ffffff;
+  font-size: 0.72rem; background: #1E7A45; color: #ffffff;
   padding: 0.1rem 0.35rem; border-radius: 4px; margin-left: 0.3rem; font-weight: 700;
 }
 
