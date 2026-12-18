@@ -20,8 +20,8 @@ VERIFY = REPO / "tools" / "verify"
 RECORD = VERIFY / "last_full_run.md"
 PYTHON_CHECKS = """vendor_check help_parity s1_text_check batch_1212_check awlgrip_reducer_check mekp_system_switch_check save_in_place_check
 contact_form_check contrast_check batch_1213_check batch_1214_check trello_card_amounts_check supabase_library_check amounts_check
-outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check""".split()
-MUTATIONS = "estimate_pdf_mutation logo_import_mutation estimate_logo_mutation estimate_snapshot_client_mutation".split()
+outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check""".split()
+MUTATIONS = "saved_clients_mutation estimate_pdf_mutation logo_import_mutation estimate_logo_mutation estimate_snapshot_client_mutation".split()
 LIMIT = 1e9     # bytes the checks folder may hold when the run ends, snaps/ and frozen/ aside
 
 
@@ -36,6 +36,7 @@ def commands():
     out += [("comment_rule_check", py("comment_rule_check"), REPO, {}), ("htaccess_check", py("htaccess_check"), REPO, {}),
             ("build_compare", ["node", "tools/build_compare.mjs", "--check"], REPO, {})]
     out += [("node_" + p.name[:-len(".test.mjs")], ["node", "--test", "tools/verify/" + p.name], REPO, {}) for p in sorted(VERIFY.glob("*.test.mjs"))]
+    out += [("node_saved_clients_rehearsal", ["node", "--test", "supabase/migrations/proposed/saved_clients/test/*.test.mjs"], REPO, {})]
     out += [(name, ["node", "tools/verify/%s.mjs" % name], REPO, {}) for name in MUTATIONS]
     return out
 

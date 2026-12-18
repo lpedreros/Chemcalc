@@ -1,0 +1,542 @@
+/* ============================================================
+   clients.js
+   Saved clients and their boats for Pro users
+   Reads/writes the 'clients' and 'client_boats' tables in Supabase.
+   Everything stays hidden, and the estimator is untouched, until
+   both tables answer.
+   ============================================================ */
+
+/* ── Matching rule (the same rule runs in the database import) ── */
+var SC_CLIENT_FIELDS = ['company', 'first_name', 'last_name', 'phone', 'email'];
+var SC_BOAT_FIELDS = ['name', 'make', 'model', 'number', 'year', 'hin'];
+var SC_LIMIT = 200;
+var SC_EMAIL_LIMIT = 254;
+
+function scTrim(v) { return String(v == null ? '' : v).replace(/^[ \t\n\r\f\v]+|[ \t\n\r\f\v]+$/g, ''); }
+function scKey(v) { return scTrim(v).toLowerCase(); }
+function scDigits(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
+function scHin(v) { return String(v == null ? '' : v).toLowerCase().replace(/[ \t\n\r\f\v]/g, ''); }
+function scClean(v, max) { return scTrim(v).slice(0, max); }
+
+/* Clients: both have an email -> equal emails decide. Otherwise equal first name, last name and phone digits (each side
+   has a first or last name). Otherwise, when neither side has a name or an email, an equal company; when neither side has
+   a company either, equal phone digits. */
+function scClientMatch(a, b) {
+  var ea = scKey(a.email), eb = scKey(b.email);
+  if (ea && eb) return ea === eb;
+  var fa = scKey(a.first_name), la = scKey(a.last_name), fb = scKey(b.first_name), lb = scKey(b.last_name);
+  if ((fa || la) && (fb || lb) && fa === fb && la === lb && scDigits(a.phone) === scDigits(b.phone)) return true;
+  if (fa || la || ea || fb || lb || eb) return false;
+  var ca = scKey(a.company), cb = scKey(b.company);
+  if (ca || cb) return !!ca && ca === cb;
+  return !!scDigits(a.phone) && scDigits(a.phone) === scDigits(b.phone);
+}
+
+/* Boats: both have a HIN -> equal HINs decide. Otherwise, when both have a name, make or model, those three are equal.
+   Otherwise, when neither side has a HIN, name, make or model, number and year are equal. */
+function scBoatMatch(a, b) {
+  var ha = scHin(a.hin), hb = scHin(b.hin);
+  if (ha && hb) return ha === hb;
+  var na = scKey(a.name), ma = scKey(a.make), da = scKey(a.model);
+  var nb = scKey(b.name), mb = scKey(b.make), db = scKey(b.model);
+  if ((na || ma || da) && (nb || mb || db)) return na === nb && ma === mb && da === db;
+  if (ha || hb || na || ma || da || nb || mb || db) return false;
+  var ua = scKey(a.number), ya = scKey(a.year);
+  return !!(ua || ya) && ua === scKey(b.number) && ya === scKey(b.year);
+}
+
+/* Keeps only the listed fields, trimmed and cut to the column limits. */
+function scPick(src, fields) {
+  var out = {};
+  fields.forEach(function (f) { out[f] = scClean(src[f], f === 'email' ? SC_EMAIL_LIMIT : SC_LIMIT); });
+  return out;
+}
+function scHasDetail(obj, fields) {
+  return fields.some(function (f) { return !!scTrim(obj[f]); });
+}
+function scSameDetails(row, obj, fields) {
+  return fields.every(function (f) { return scTrim(row[f]) === scTrim(obj[f]); });
+}
+/* A row's blank fields are stored as null. */
+function scPayload(obj, fields) {
+  var out = {};
+  fields.forEach(function (f) { out[f] = obj[f] ? obj[f] : null; });
+  return out;
+}
+
+/* The estimator's form data, as client and boat details. */
+function scClientFromForm(form) {
+  return scPick({
+    company: form.clientCompany, first_name: form.clientFirst, last_name: form.clientLast,
+    phone: form.clientPhone, email: form.clientEmail
+  }, SC_CLIENT_FIELDS);
+}
+function scBoatFromForm(form) {
+  return scPick({
+    name: form.boatName, make: form.boatMake, model: form.boatModel,
+    number: form.boatNumber, year: form.boatYear, hin: form.boatHIN
+  }, SC_BOAT_FIELDS);
+}
+
+/* Search: part of a company, first name, last name, full name, email or phone (digits compare as digits). */
+function scClientMatchesQuery(c, query) {
+  var q = scKey(query);
+  if (!q) return false;
+  var digits = scDigits(q);
+  var full = scKey(c.first_name) + ' ' + scKey(c.last_name);
+  if ([scKey(c.company), scKey(c.first_name), scKey(c.last_name), full.trim(), scKey(c.email), scKey(c.phone)]
+      .some(function (v) { return v.indexOf(q) !== -1; })) return true;
+  return !!digits && scDigits(c.phone).indexOf(digits) !== -1;
+}
+
+function scClientLabel(c) {
+  return estimateClientName(c.company, c.first_name, c.last_name) || scTrim(c.email) || scTrim(c.phone) || 'Unnamed client';
+}
+function scBoatLabel(b) {
+  var makeModel = [scTrim(b.make), scTrim(b.model)].filter(Boolean).join(' ');
+  return [scTrim(b.name), makeModel].filter(Boolean).join(' - ') ||
+    [scTrim(b.number), scTrim(b.year), scTrim(b.hin)].filter(Boolean).join(' ') || 'Boat';
+}
+
+/* ── State ──────────────────────────────────────────────── */
+var _clients = [];            // saved clients, oldest first
+var _clientBoats = [];        // saved boats of every client, oldest first
+var _clientsAvailable = false;
+var _clientId = null;         // client linked to the estimate on screen
+var _boatId = null;           // boat linked to the estimate on screen
+var _clientGen = 0;           // bumped whenever the client or boat link changes
+var _clientSaveChain = Promise.resolve();
+var _clientEditing = null;    // { kind: 'client'|'boat'|'new-client'|'new-boat', id }
+
+function scFindClient(id) { return id ? _clients.find(function (c) { return c.id === id; }) || null : null; }
+function scBoatsOf(clientId) { return _clientBoats.filter(function (b) { return b.client_id === clientId; }); }
+function scByCreated(a, b) {
+  return String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id).localeCompare(String(b.id));
+}
+
+/* ── Load ───────────────────────────────────────────────── */
+async function loadSavedClients() {
+  if (typeof _sb === 'undefined' || !_sb) return;
+  var cRes, bRes;
+  try {
+    cRes = await _sb.from('clients').select('*').order('created_at', { ascending: true }).order('id', { ascending: true });
+    if (cRes.error) { hideSavedClients(); return; }
+    bRes = await _sb.from('client_boats').select('*').order('created_at', { ascending: true }).order('id', { ascending: true });
+    if (bRes.error) { hideSavedClients(); return; }
+  } catch (e) {
+    hideSavedClients();
+    return;
+  }
+  _clients = cRes.data || [];
+  _clientBoats = bRes.data || [];
+  _clientsAvailable = true;
+  scBuildEstimatorUi();
+  scRefreshEstimatorUi();
+  refreshSavedClientsAccount();
+}
+
+/* Removes the Find a saved client field, the Saved boats list and the Saved Clients section, and forgets every saved client. */
+function hideSavedClients() {
+  _clientsAvailable = false;
+  _clients = [];
+  _clientBoats = [];
+  _clientId = null;
+  _boatId = null;
+  _clientGen++;
+  var ids = ['savedClientFindRow', 'savedBoatRow'];
+  ids.forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  });
+  scShowAccountSection(false);
+}
+
+/* ── Estimator: Find a saved client + Saved boats ───────── */
+function scBuildEstimatorUi() {
+  var company = document.getElementById('clientCompany');
+  var vessel = document.querySelector('#vesselInfoCard .row');
+  if (!company || !vessel) return;
+
+  if (!document.getElementById('savedClientFindRow')) {
+    var row = document.createElement('div');
+    row.className = 'row g-3 d-print-none';
+    row.id = 'savedClientFindRow';
+    row.innerHTML =
+      '<div class="col-md-12 saved-client-find">' +
+      '  <label class="est-label" for="savedClientSearch">Find a saved client</label>' +
+      '  <div class="saved-client-input"><input type="text" id="savedClientSearch" class="est-input" placeholder="Type a name, company, phone or email" autocomplete="off" /></div>' +
+      '  <p class="lib-status" id="savedClientStatus" role="status"></p>' +
+      '</div>';
+    company.closest('.row').parentNode.insertBefore(row, company.closest('.row'));
+    scAttachFind(document.getElementById('savedClientSearch'));
+  }
+  if (!document.getElementById('savedBoatRow')) {
+    var boatRow = document.createElement('div');
+    boatRow.className = 'row g-3 d-print-none saved-boat-row';
+    boatRow.id = 'savedBoatRow';
+    boatRow.innerHTML =
+      '<div class="col-md-12">' +
+      '  <label class="est-label" for="savedBoatSelect">Saved boats</label>' +
+      '  <select id="savedBoatSelect" class="est-input"></select>' +
+      '</div>';
+    vessel.parentNode.insertBefore(boatRow, vessel);
+    document.getElementById('savedBoatSelect').addEventListener('change', function () {
+      var boat = _clientBoats.find(function (b) { return b.id === this.value; }, this);
+      if (boat) scChooseBoat(boat);
+    });
+  }
+}
+
+function scRefreshEstimatorUi() {
+  var find = document.getElementById('savedClientSearch');
+  if (find) {
+    var linked = scFindClient(_clientId);
+    find.value = linked ? scClientLabel(linked) : '';
+  }
+  scRenderBoatSelect();
+}
+
+function scRenderBoatSelect() {
+  var sel = document.getElementById('savedBoatSelect');
+  if (!sel) return;
+  var client = scFindClient(_clientId);
+  var boats = client ? scBoatsOf(client.id) : [];
+  sel.innerHTML = '';
+  function option(value, text) {
+    var o = document.createElement('option');
+    o.value = value;
+    o.textContent = text;
+    sel.appendChild(o);
+  }
+  if (!client) {
+    option('', 'Choose a saved boat');
+    sel.disabled = true;
+    return;
+  }
+  if (!boats.length) {
+    option('', 'No saved boats for this client yet');
+    sel.disabled = true;
+    return;
+  }
+  option('', 'Choose a saved boat');
+  boats.forEach(function (b) { option(b.id, scBoatLabel(b)); });
+  sel.disabled = false;
+  sel.value = boats.some(function (b) { return b.id === _boatId; }) ? _boatId : '';
+}
+
+function scSetField(id, value) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.value = value || '';
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function scChooseClient(client) {
+  _clientId = client.id;
+  _boatId = null;
+  _clientGen++;
+  scSetField('clientCompany', client.company);
+  scSetField('clientFirst', client.first_name);
+  scSetField('clientLast', client.last_name);
+  scSetField('clientPhone', client.phone);
+  scSetField('clientEmail', client.email);
+  scRefreshEstimatorUi();
+  var boats = scBoatsOf(client.id);
+  if (boats.length === 1) scChooseBoat(boats[0]);
+}
+
+function scChooseBoat(boat) {
+  _boatId = boat.id;
+  _clientGen++;
+  scSetField('boatName', boat.name);
+  scSetField('boatMake', boat.make);
+  scSetField('boatModel', boat.model);
+  scSetField('boatNumber', boat.number);
+  scSetField('boatYear', boat.year);
+  scSetField('boatHIN', boat.hin);
+  scRenderBoatSelect();
+}
+
+/* Type-ahead on the Find a saved client field. */
+function scAttachFind(input) {
+  var dropdown = document.createElement('ul');
+  dropdown.className = 'lib-typeahead-dropdown';
+  input.parentNode.appendChild(dropdown);
+  function show(query) {
+    dropdown.innerHTML = '';
+    var matches = _clients.filter(function (c) { return scClientMatchesQuery(c, query); })
+      .sort(function (a, b) { return scClientLabel(a).localeCompare(scClientLabel(b)); })
+      .slice(0, 8);
+    if (!matches.length) { dropdown.style.display = 'none'; return; }
+    matches.forEach(function (c) {
+      var person = [scTrim(c.first_name), scTrim(c.last_name)].filter(Boolean).join(' ');
+      var meta = [scTrim(c.company) ? person : '', scTrim(c.phone), scTrim(c.email)].filter(Boolean).join(' \u2022 ');
+      var li = document.createElement('li');
+      li.className = 'lib-typeahead-item';
+      li.innerHTML = '<span class="lib-ta-name">' + _libEscHtml(scClientLabel(c)) + '</span>' +
+        (meta ? '<span class="lib-ta-meta">' + _libEscHtml(meta) + '</span>' : '');
+      li.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        scChooseClient(c);
+        dropdown.style.display = 'none';
+      });
+      dropdown.appendChild(li);
+    });
+    dropdown.style.display = 'block';
+  }
+  input.addEventListener('input', function () { show(input.value); });
+  input.addEventListener('focus', function () { if (input.value) show(input.value); });
+  input.addEventListener('blur', function () { setTimeout(function () { dropdown.style.display = 'none'; }, 150); });
+  input.addEventListener('keydown', function (e) { typeaheadKeydown(e, dropdown); });
+}
+
+/* ── Hooks used by estimate.js ──────────────────────────── */
+/* The ids the estimate on screen is linked to ('' when none). */
+function savedClientIds() {
+  return { clientId: _clientId || '', boatId: _boatId || '' };
+}
+/* Links the estimate on screen to the ids it was saved with; the form fields stay as they are. */
+function restoreSavedClientIds(clientId, boatId) {
+  _clientId = clientId || null;
+  _boatId = boatId || null;
+  _clientGen++;
+  scRefreshEstimatorUi();
+}
+function clearSavedClientIds() {
+  restoreSavedClientIds(null, null);
+}
+
+/* ── Save with the estimate ─────────────────────────────── */
+/* Saves the client and boat of a saved estimate; runs in the background and never throws. */
+function saveClientsAfterEstimate(form) {
+  if (!_clientsAvailable || typeof _sb === 'undefined' || !_sb) return Promise.resolve();
+  _clientSaveChain = _clientSaveChain.then(function () { return scSaveClientAndBoat(form); }).catch(function () {});
+  return _clientSaveChain;
+}
+
+async function scSaveClientAndBoat(form) {
+  var details = scClientFromForm(form);
+  if (!scHasDetail(details, SC_CLIENT_FIELDS)) return;
+  var gen = _clientGen;
+  try {
+    var client = scFindClient(form.clientId);
+    if (!client) client = _clients.slice().sort(scByCreated).find(function (c) { return scClientMatch(c, details); }) || null;
+    if (client) {
+      if (!scSameDetails(client, details, SC_CLIENT_FIELDS)) client = await scUpdateClient(client.id, details);
+    } else {
+      client = await scInsertClient(details);
+    }
+
+    var boat = null;
+    var boatDetails = scBoatFromForm(form);
+    if (scHasDetail(boatDetails, SC_BOAT_FIELDS)) {
+      var own = scBoatsOf(client.id);
+      boat = own.find(function (b) { return b.id === form.boatId; }) || own.find(function (b) { return scBoatMatch(b, boatDetails); }) || null;
+      if (boat) {
+        if (!scSameDetails(boat, boatDetails, SC_BOAT_FIELDS)) boat = await scUpdateBoat(boat.id, boatDetails);
+      } else {
+        boat = await scInsertBoat(client.id, boatDetails);
+      }
+    }
+
+    if (gen === _clientGen) {
+      _clientId = client.id;
+      _boatId = boat ? boat.id : null;
+      scRefreshEstimatorUi();
+    }
+    scRenderAccountList();
+    showLibStatus('Client saved.', 'ok', 'savedClientStatus', 4000);
+  } catch (e) {
+    scRenderAccountList();
+    showLibStatus('Estimate saved. The client could not be saved; save again to retry.', 'error', 'savedClientStatus', 8000);
+  }
+}
+
+/* ── Table calls (each throws on an error) ──────────────── */
+async function scInsertClient(details) {
+  var res = await _sb.from('clients').insert(scPayload(details, SC_CLIENT_FIELDS)).select().single();
+  if (res.error) throw res.error;
+  _clients.push(res.data);
+  return res.data;
+}
+async function scUpdateClient(id, details) {
+  var res = await _sb.from('clients').update(scPayload(details, SC_CLIENT_FIELDS)).eq('id', id).select().single();
+  if (res.error) throw res.error;
+  var idx = _clients.findIndex(function (c) { return c.id === id; });
+  if (idx > -1) _clients[idx] = res.data;
+  return res.data;
+}
+async function scDeleteClient(id) {
+  var res = await _sb.from('clients').delete().eq('id', id);
+  if (res.error) throw res.error;
+  _clients = _clients.filter(function (c) { return c.id !== id; });
+  _clientBoats = _clientBoats.filter(function (b) { return b.client_id !== id; });
+  if (_clientId === id) { _clientId = null; _boatId = null; _clientGen++; }
+  scRefreshEstimatorUi();
+}
+async function scInsertBoat(clientId, details) {
+  var payload = scPayload(details, SC_BOAT_FIELDS);
+  payload.client_id = clientId;
+  var res = await _sb.from('client_boats').insert(payload).select().single();
+  if (res.error) throw res.error;
+  _clientBoats.push(res.data);
+  return res.data;
+}
+async function scUpdateBoat(id, details) {
+  var res = await _sb.from('client_boats').update(scPayload(details, SC_BOAT_FIELDS)).eq('id', id).select().single();
+  if (res.error) throw res.error;
+  var idx = _clientBoats.findIndex(function (b) { return b.id === id; });
+  if (idx > -1) _clientBoats[idx] = res.data;
+  return res.data;
+}
+async function scDeleteBoat(id) {
+  var res = await _sb.from('client_boats').delete().eq('id', id);
+  if (res.error) throw res.error;
+  _clientBoats = _clientBoats.filter(function (b) { return b.id !== id; });
+  if (_boatId === id) { _boatId = null; _clientGen++; }
+  scRefreshEstimatorUi();
+}
+
+/* ── My Account: Saved Clients ──────────────────────────── */
+var SC_CLIENT_PLACEHOLDERS = { company: 'Company', first_name: 'First name', last_name: 'Last name', phone: 'Phone', email: 'Email' };
+var SC_BOAT_PLACEHOLDERS = { name: 'Boat name', make: 'Make', model: 'Model', number: 'Boat #', year: 'Year', hin: 'HIN' };
+
+function scShowAccountSection(on) {
+  var el = document.getElementById('acctClients');
+  if (el) el.classList.toggle('d-none', !on);
+}
+
+function scEditorHtml(fields, placeholders, values, attrs) {
+  return '<div class="client-editor" ' + attrs + '>' +
+    fields.map(function (f) {
+      return '<input type="text" class="est-input" data-field="' + f + '" maxlength="' + (f === 'email' ? SC_EMAIL_LIMIT : SC_LIMIT) +
+        '" placeholder="' + placeholders[f] + '" aria-label="' + placeholders[f] + '" value="' + _libEscHtml(values[f] || '') + '" />';
+    }).join('') +
+    '<button type="button" class="btn-modal-primary client-act" data-act="save-edit">Save</button>' +
+    '<button type="button" class="btn-modal-secondary client-act" data-act="cancel-edit">Cancel</button>' +
+    '</div>';
+}
+
+function scBoatRowHtml(b) {
+  if (_clientEditing && _clientEditing.kind === 'boat' && _clientEditing.id === b.id) {
+    return scEditorHtml(SC_BOAT_FIELDS, SC_BOAT_PLACEHOLDERS, b, 'data-editor="boat" data-id="' + b.id + '"');
+  }
+  var meta = [scTrim(b.number), scTrim(b.year), scTrim(b.hin)].filter(Boolean).join(' \u2022 ');
+  return '<div class="client-boat" data-boat-id="' + b.id + '">' +
+    '<span class="client-boat-info"><span class="lib-ta-name">' + _libEscHtml(scBoatLabel(b)) + '</span>' +
+    (meta ? '<span class="lib-ta-meta">' + _libEscHtml(meta) + '</span>' : '') + '</span>' +
+    '<span class="client-actions">' +
+    '<button type="button" class="btn-modal-secondary client-act" data-act="edit-boat" data-id="' + b.id + '">Edit</button>' +
+    '<button type="button" class="btn-modal-secondary client-act" data-act="delete-boat" data-id="' + b.id + '">Delete</button>' +
+    '</span></div>';
+}
+
+function scClientRowHtml(c) {
+  var editing = _clientEditing && _clientEditing.kind === 'client' && _clientEditing.id === c.id;
+  var person = [scTrim(c.first_name), scTrim(c.last_name)].filter(Boolean).join(' ');
+  var meta = [scTrim(c.company) ? person : '', scTrim(c.phone), scTrim(c.email)].filter(Boolean).join(' \u2022 ');
+  var head = editing
+    ? scEditorHtml(SC_CLIENT_FIELDS, SC_CLIENT_PLACEHOLDERS, c, 'data-editor="client" data-id="' + c.id + '"')
+    : '<div class="client-head"><span class="client-boat-info"><span class="lib-ta-name">' + _libEscHtml(scClientLabel(c)) + '</span>' +
+      (meta ? '<span class="lib-ta-meta">' + _libEscHtml(meta) + '</span>' : '') + '</span>' +
+      '<span class="client-actions">' +
+      '<button type="button" class="btn-modal-secondary client-act" data-act="edit-client" data-id="' + c.id + '">Edit</button>' +
+      '<button type="button" class="btn-modal-secondary client-act" data-act="add-boat" data-id="' + c.id + '">Add boat</button>' +
+      '<button type="button" class="btn-modal-secondary client-act" data-act="delete-client" data-id="' + c.id + '">Delete</button>' +
+      '</span></div>';
+  var newBoat = (_clientEditing && _clientEditing.kind === 'new-boat' && _clientEditing.id === c.id)
+    ? scEditorHtml(SC_BOAT_FIELDS, SC_BOAT_PLACEHOLDERS, {}, 'data-editor="new-boat" data-id="' + c.id + '"') : '';
+  return '<div class="client-item" data-client-id="' + c.id + '">' + head +
+    '<div class="client-boats">' + scBoatsOf(c.id).map(scBoatRowHtml).join('') + newBoat + '</div></div>';
+}
+
+function scRenderAccountList() {
+  var list = document.getElementById('clientsList');
+  if (!list) return;
+  var searchEl = document.getElementById('clientsSearch');
+  var query = searchEl ? searchEl.value : '';
+  var shown = _clients.slice().sort(function (a, b) { return scClientLabel(a).localeCompare(scClientLabel(b)); });
+  if (scTrim(query)) shown = shown.filter(function (c) { return scClientMatchesQuery(c, query); });
+  var html = '';
+  if (_clientEditing && _clientEditing.kind === 'new-client') {
+    html += scEditorHtml(SC_CLIENT_FIELDS, SC_CLIENT_PLACEHOLDERS, {}, 'data-editor="new-client"');
+  }
+  if (!_clients.length && !html) {
+    html = '<p class="client-empty">No saved clients yet. They\u2019re added when you save an estimate.</p>';
+  }
+  list.innerHTML = html + shown.map(scClientRowHtml).join('');
+}
+
+function scEditorValues(editor, fields) {
+  var out = {};
+  fields.forEach(function (f) {
+    var el = editor.querySelector('[data-field="' + f + '"]');
+    out[f] = el ? el.value : '';
+  });
+  return scPick(out, fields);
+}
+
+async function scAccountClick(e) {
+  var btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  var act = btn.getAttribute('data-act');
+  var id = btn.getAttribute('data-id');
+  var status = function (msg, type) { showLibStatus(msg, type, 'clientsStatus'); };
+  try {
+    if (act === 'edit-client') { _clientEditing = { kind: 'client', id: id }; }
+    else if (act === 'edit-boat') { _clientEditing = { kind: 'boat', id: id }; }
+    else if (act === 'add-boat') { _clientEditing = { kind: 'new-boat', id: id }; }
+    else if (act === 'cancel-edit') { _clientEditing = null; }
+    else if (act === 'delete-client') {
+      var c = scFindClient(id);
+      if (!c) return;
+      if (!confirm('Delete ' + scClientLabel(c) + ' and their saved boats? Your saved estimates stay as they are.')) return;
+      await scDeleteClient(id);
+      status('Deleted.', 'ok');
+    } else if (act === 'delete-boat') {
+      var b = _clientBoats.find(function (x) { return x.id === id; });
+      if (!b) return;
+      if (!confirm('Delete ' + scBoatLabel(b) + '?')) return;
+      await scDeleteBoat(id);
+      status('Deleted.', 'ok');
+    } else if (act === 'save-edit') {
+      var editor = btn.closest('[data-editor]');
+      var kind = editor.getAttribute('data-editor');
+      var targetId = editor.getAttribute('data-id');
+      var fields = (kind === 'boat' || kind === 'new-boat') ? SC_BOAT_FIELDS : SC_CLIENT_FIELDS;
+      var values = scEditorValues(editor, fields);
+      if (!scHasDetail(values, fields)) { status('Enter at least one detail.', 'error'); return; }
+      if (kind === 'new-client') await scInsertClient(values);
+      else if (kind === 'client') await scUpdateClient(targetId, values);
+      else if (kind === 'new-boat') await scInsertBoat(targetId, values);
+      else await scUpdateBoat(targetId, values);
+      _clientEditing = null;
+      scRefreshEstimatorUi();
+      status('Saved.', 'ok');
+    }
+  } catch (err) {
+    status(act.indexOf('delete') === 0 ? 'Couldn\u2019t delete. Please try again.' : 'Couldn\u2019t save your change. Please try again.', 'error');
+  }
+  scRenderAccountList();
+}
+
+/* Shows, wires and fills the Saved Clients section of the account modal. */
+function refreshSavedClientsAccount() {
+  initSavedClientsAccount();
+  scShowAccountSection(_clientsAvailable);
+  scRenderAccountList();
+}
+
+function initSavedClientsAccount() {
+  var list = document.getElementById('clientsList');
+  if (!list || list.dataset.wired) return;
+  list.dataset.wired = '1';
+  list.addEventListener('click', scAccountClick);
+  var addBtn = document.getElementById('clientsAddBtn');
+  if (addBtn) addBtn.addEventListener('click', function () {
+    _clientEditing = { kind: 'new-client' };
+    scRenderAccountList();
+  });
+  var search = document.getElementById('clientsSearch');
+  if (search) search.addEventListener('input', scRenderAccountList);
+}

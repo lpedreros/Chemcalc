@@ -1,0 +1,536 @@
+"""Saved clients and boats in the Pro estimator: the REAL testing/auth.js, estimate.js, materials_library.js, clients.js and
+global-account-modal.js run in headless Chrome/Edge against a fake Supabase client that keeps the clients and client_boats tables
+in memory and records every call. Nothing touches a live database; nobody signs in.
+
+    python tools/verify/saved_clients_check.py                       checks (exit 1 on any failure)
+    python tools/verify/saved_clients_check.py --baseline TREE       also compares the save requests made with the tables missing against another tree (the site as it was before)
+
+Covers: the field and the list are absent for a guest and a free user and present for Pro; finding a client by company, name,
+phone and email; choosing a client fills the five client fields; one boat fills by itself, several show in the list; saving an
+estimate creates a client and a boat, then updates them (never a second copy), a client matched by the rule is updated, a client
+save that fails leaves the estimate saved and shows the failure line; New Estimate clears the ids and loading an estimate restores
+them; the Saved Clients section adds, edits and deletes clients and boats; with the tables missing or unreachable all of it is
+hidden and saving an estimate sends the same requests as before. DevTools port 9381.
+"""
+import sys
+sys.dont_write_bytecode = True
+import http.server, json, re, sys, threading, time
+
+import save_in_place_check as sip
+from batch_1212_check import BLOCK
+from common import SITE
+
+sip.PORT = 9381
+
+FAKE = r"""
+(() => {
+  const cfg = %s;
+  const st = window.__mock = { user: cfg.user, profile: cfg.profile, clients: cfg.clients, boats: cfg.boats, estimates: [], calls: [], next: 1, mode: cfg.mode, failClients: false };
+  window.__errs = []; window.__alerts = [];
+  window.addEventListener('error', e => window.__errs.push('error: ' + e.message));
+  window.addEventListener('unhandledrejection', e => window.__errs.push('rejection: ' + (e.reason && e.reason.message || e.reason)));
+  const ce = console.error; console.error = function () { window.__errs.push('console.error: ' + Array.from(arguments).join(' ')); return ce.apply(console, arguments); };
+  window.alert = m => { window.__alerts.push(String(m)); };
+  window.__confirms = []; window.confirm = m => { window.__confirms.push(String(m)); return true; };
+  const session = () => st.user ? { user: st.user, access_token: 't', expires_at: 4102444800 } : null;
+  const stamp = () => new Date(Date.UTC(2026, 5, 1, 0, 0, st.next++)).toISOString();
+  function query(table) {
+    const q = { table, op: 'select', filters: [], payload: null, single: false };
+    const api = {
+      select() { return api; }, eq(k, v) { q.filters.push([k, v]); return api; }, order() { return api; }, limit() { return api; }, not() { return api; },
+      single() { q.single = true; return api; },
+      insert(p) { q.op = 'insert'; q.payload = p; return api; }, update(p) { q.op = 'update'; q.payload = p; return api; }, delete() { q.op = 'delete'; return api; },
+      then(res, rej) { return Promise.resolve().then(() => run(q)).then(res, rej); }
+    };
+    return api;
+  }
+  const copy = o => JSON.parse(JSON.stringify(o));
+  function run(q) {
+    st.calls.push({ table: q.table, op: q.op, payload: q.payload ? copy(q.payload) : null, filters: q.filters.slice(), single: q.single });
+    const f = k => { const x = q.filters.find(a => a[0] === k); return x ? x[1] : undefined; };
+    if (q.table === 'profiles') return { data: st.profile, error: null };
+    if (q.table === 'clients' || q.table === 'client_boats') {
+      if (st.mode === 'missing') return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public." + q.table + "' in the schema cache" } };
+      if (st.mode === 'network') throw new TypeError('Failed to fetch');
+      const rows = q.table === 'clients' ? st.clients : st.boats;
+      if (q.op === 'select') return { data: rows.map(copy), error: null };
+      if (st.failClients && q.op !== 'delete') return { data: null, error: { message: 'boom: write failed' } };
+      if (q.op === 'insert') {
+        const row = Object.assign({ id: (q.table === 'clients' ? 'c' : 'b') + (st.next++), user_id: st.user.id, created_at: stamp(), updated_at: stamp() }, q.payload);
+        rows.push(row);
+        return { data: q.single ? copy(row) : [copy(row)], error: null };
+      }
+      if (q.op === 'update') {
+        const row = rows.find(r => r.id === f('id'));
+        if (!row) return { data: null, error: { message: 'no row' } };
+        Object.assign(row, q.payload, { updated_at: stamp() });
+        return { data: copy(row), error: null };
+      }
+      if (q.op === 'delete') {
+        const i = rows.findIndex(r => r.id === f('id'));
+        if (i > -1) rows.splice(i, 1);
+        if (q.table === 'clients') for (let k = st.boats.length - 1; k >= 0; k--) if (st.boats[k].client_id === f('id')) st.boats.splice(k, 1);
+        return { data: null, error: null };
+      }
+    }
+    if (q.table === 'estimates') {
+      if (q.op === 'insert') { const row = Object.assign({ id: 'E' + (st.next++) }, q.payload); st.estimates.push(row); return { data: q.single ? row : [row], error: null }; }
+      if (q.op === 'update') return { data: [Object.assign({ id: f('id') }, q.payload)], error: null };
+      return { data: q.single ? null : [], error: null };
+    }
+    return { data: q.single ? null : [], error: null };
+  }
+  const client = {
+    auth: { getSession: async () => ({ data: { session: session() }, error: null }), getUser: async () => ({ data: { user: st.user }, error: null }),
+            onAuthStateChange: cb => ({ data: { subscription: { unsubscribe() {} } } }), signOut: async () => ({ error: null }) },
+    from: query,
+    functions: { invoke: async () => ({ data: {}, error: null }) },
+    storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: '' } }) }) }
+  };
+  Object.defineProperty(window, 'supabase', { configurable: true, get() { return { createClient: () => client }; }, set() {} });
+})();
+"""
+
+USER = sip.USER
+CLIENTS = [
+    {"id": "c-smith", "user_id": USER["id"], "company": "Smith Marine", "first_name": "Jane", "last_name": "Smith", "phone": "(555) 111-2222", "email": "jane@smith.test", "created_at": "2026-01-01T00:00:01Z"},
+    {"id": "c-lee", "user_id": USER["id"], "company": None, "first_name": "Tom", "last_name": "Lee", "phone": "(555) 222-3333", "email": "tom@lee.test", "created_at": "2026-01-01T00:00:02Z"},
+    {"id": "c-harbor", "user_id": USER["id"], "company": "Harbor Yachts", "first_name": None, "last_name": None, "phone": None, "email": None, "created_at": "2026-01-01T00:00:03Z"},
+]
+BOATS = [
+    {"id": "b-aqua", "client_id": "c-smith", "user_id": USER["id"], "name": "Aqua", "make": "Sea Ray", "model": "320", "number": "S1", "year": "2019", "hin": "ABC123", "created_at": "2026-01-01T00:00:04Z"},
+    {"id": "b-wave", "client_id": "c-lee", "user_id": USER["id"], "name": "Wave", "make": "Boston Whaler", "model": "270", "number": "W2", "year": "2015", "hin": "", "created_at": "2026-01-01T00:00:05Z"},
+    {"id": "b-reef", "client_id": "c-lee", "user_id": USER["id"], "name": "Reef", "make": "Grady White", "model": "306", "number": None, "year": None, "hin": "GW306", "created_at": "2026-01-01T00:00:06Z"},
+]
+FREE = sip.FREE
+PRO = sip.PRO
+CLIENT_IDS = ["clientCompany", "clientFirst", "clientLast", "clientPhone", "clientEmail"]
+BOAT_IDS = ["boatName", "boatMake", "boatModel", "boatNumber", "boatYear", "boatHIN"]
+
+results = []
+
+
+def check(label, ok, detail=""):
+    results.append(bool(ok))
+    print(("PASS  " if ok else "FAIL  ") + label + ("" if ok or detail == "" else " -- " + str(detail)[:260]))
+
+
+class Page:
+    def __init__(self, base, user=USER, profile=PRO, mode="ok", clients=CLIENTS, boats=BOATS, path="/estimate.html"):
+        self.br = sip.Browser(width=1280, height=900)
+        self.thrown = []
+        read = self.br.ws._msg
+
+        def spy():
+            m = read()
+            if m.get("method") == "Runtime.exceptionThrown":
+                d = m["params"]["exceptionDetails"]
+                self.thrown.append(((d.get("exception") or {}).get("description") or d.get("text") or "")[:160])
+            return m
+        self.br.ws._msg = spy
+        self.br.ws.call("Network.enable"); self.br.ws.call("Network.setBlockedURLs", {"urls": BLOCK + ["*ipapi.co*", "*cdn.botpress*"]})
+        cfg = {"user": user, "profile": profile, "mode": mode, "clients": json.loads(json.dumps(clients)), "boats": json.loads(json.dumps(boats))}
+        self.br.open(base + path, FAKE % json.dumps(cfg))
+        time.sleep(0.8)
+
+    def ev(self, expr, wait=False):
+        return self.br.ev(expr, wait)
+
+    def calls(self, table=None, op=None):
+        return [c for c in self.ev("window.__mock.calls") if (table is None or c["table"] == table) and (op is None or c["op"] == op)]
+
+    def clear(self):
+        self.ev("window.__mock.calls.length = 0; window.__alerts.length = 0; window.__confirms.length = 0; 1")
+
+    def setf(self, **values):
+        for k, v in values.items():
+            self.ev("(() => { const e = document.getElementById(%s); e.value = %s; e.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()" % (json.dumps(k), json.dumps(v)))
+
+    def val(self, *ids):
+        return self.ev("[%s].map(i => document.getElementById(i).value)" % ",".join(json.dumps(i) for i in ids))
+
+    def find(self, text):
+        self.ev("(() => { const e = document.getElementById('savedClientSearch'); e.focus(); e.value = %s; e.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()" % json.dumps(text))
+        return self.ev("Array.from(document.querySelectorAll('.saved-client-find .lib-typeahead-item')).filter(l => l.parentNode.style.display === 'block').map(l => l.querySelector('.lib-ta-name').textContent)")
+
+    def pick(self, label):
+        self.ev("(() => { const li = Array.from(document.querySelectorAll('.saved-client-find .lib-typeahead-item')).find(l => l.querySelector('.lib-ta-name').textContent === %s); li.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true})); return 1; })()" % json.dumps(label))
+
+    def save(self, wait=1.0):
+        self.ev("proSaveDraft(); 1"); time.sleep(wait)
+
+    def status(self):
+        return self.ev("(() => { const e = document.getElementById('savedClientStatus'); return e ? [e.textContent, e.className] : null; })()")
+
+    def boat_options(self):
+        return self.ev("(() => { const s = document.getElementById('savedBoatSelect'); return s ? { options: Array.from(s.options).map(o => o.textContent), value: s.value, disabled: s.disabled } : null; })()")
+
+    def errors(self):
+        self.ev("1")
+        # the fake answers task presets and affiliate links with nothing, which the site reports on the console
+        return [e for e in self.thrown + (self.ev("window.__errs") or []) if not re.search(r"Failed to load (task presets|affiliate links) from Supabase", e)]
+
+    def close(self):
+        self.br.close()
+
+
+def present(p):
+    return p.ev("[!!document.getElementById('savedClientSearch'), !!document.getElementById('savedBoatSelect'), "
+                "!(document.getElementById('acctClients') || {classList: {contains: () => true}}).classList.contains('d-none')]")
+
+
+def scenario_visibility(base):
+    for label, kw in (("a guest", dict(user=None, profile=None)), ("a free user", dict(profile=FREE))):
+        p = Page(base, **kw)
+        try:
+            check("%s: no Find a saved client field, no Saved boats list, Saved Clients section hidden" % label, present(p) == [False, False, False], present(p))
+            check("%s: no request to the clients tables" % label, not p.calls("clients") and not p.calls("client_boats"), p.calls("clients"))
+            check("%s: no errors on the page" % label, not p.errors(), p.errors())
+        finally:
+            p.close()
+    p = Page(base)
+    try:
+        p.ev("openAccountModal(); 1"); time.sleep(0.4)
+        check("a Pro user: the field, the list and the Saved Clients section are present", present(p) == [True, True, True], present(p))
+        check("a Pro user: the field is labelled and placed above Company Name",
+              p.ev("(() => { const l = document.querySelector('label[for=savedClientSearch]'); const c = document.getElementById('clientCompany');"
+                   " return l.textContent === 'Find a saved client' && !!(l.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)"
+                   " && document.getElementById('savedClientSearch').placeholder === 'Type a name, company, phone or email'; })()"))
+        check("a Pro user: the list is labelled Saved boats and sits inside the Vessel Information card",
+              p.ev("(() => { const l = document.querySelector('label[for=savedBoatSelect]'); return l.textContent === 'Saved boats' && !!l.closest('#vesselInfoCard'); })()"))
+        check("a Pro user: the Saved Clients heading carries the Pro badge and lists the three clients",
+              p.ev("(() => { const h = document.querySelector('#acctClients .acct-section-title'); return h.textContent.trim() === 'Saved Clients Pro' && document.querySelectorAll('#clientsList .client-item').length === 3; })()"))
+        check("a Pro user: no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
+def scenario_find_and_fill(base):
+    p = Page(base)
+    try:
+        want = {"smith marine": ["Smith Marine"], "TOM": ["Tom Lee"], "lee": ["Tom Lee"], "2223333": ["Tom Lee"], "(555) 111": ["Smith Marine"],
+                "jane smith": ["Smith Marine"], "LEE.test": ["Tom Lee"], "harbor": ["Harbor Yachts"], "zzz": [], "": []}
+        got = {q: p.find(q) for q in want}
+        check("typing finds a client by company, first name, last name, full name, phone digits and email (and nothing for no match)", got == want, got)
+        p.find("jane")
+        p.pick("Smith Marine")
+        check("choosing a client fills the five client fields", p.val(*CLIENT_IDS) == ["Smith Marine", "Jane", "Smith", "(555) 111-2222", "jane@smith.test"], p.val(*CLIENT_IDS))
+        check("a client with one boat: the boat fills in by itself", p.val(*BOAT_IDS) == ["Aqua", "Sea Ray", "320", "S1", "2019", "ABC123"] and p.boat_options()["value"] == "b-aqua", [p.val(*BOAT_IDS), p.boat_options()])
+        check("the estimate is linked to the client and boat", p.ev("savedClientIds()") == {"clientId": "c-smith", "boatId": "b-aqua"}, p.ev("savedClientIds()"))
+        p.find("tom"); p.pick("Tom Lee")
+        o = p.boat_options()
+        check("a client with two boats: the list shows 'Choose a saved boat' and both boats, none chosen, vessel fields not touched",
+              o["options"] == ["Choose a saved boat", "Wave - Boston Whaler 270".replace("Wave - Boston Whaler 270", "Wave - Boston Whaler 270"), "Reef - Grady White 306"] and o["value"] == "" and not o["disabled"]
+              and p.val(*BOAT_IDS) == ["Aqua", "Sea Ray", "320", "S1", "2019", "ABC123"], [o, p.val(*BOAT_IDS)])
+        p.ev("(() => { const s = document.getElementById('savedBoatSelect'); s.value = 'b-reef'; s.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()")
+        check("choosing a boat fills the six vessel fields and links it", p.val(*BOAT_IDS) == ["Reef", "Grady White", "306", "", "", "GW306"] and p.ev("savedClientIds()") == {"clientId": "c-lee", "boatId": "b-reef"}, [p.val(*BOAT_IDS), p.ev("savedClientIds()")])
+        p.find("harbor"); p.pick("Harbor Yachts")
+        o = p.boat_options()
+        check("a client with no boats: the list says so and is disabled", o["options"] == ["No saved boats for this client yet"] and o["disabled"], o)
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
+def fill_new(p):
+    p.setf(clientCompany="Reed Marine", clientFirst="Dana", clientLast="Reed", clientPhone="5551230000", clientEmail="dana@reed.test",
+           boatName="Mist", boatMake="Regal", boatModel="2800", boatNumber="R7", boatYear="2018", boatHIN="HIN77")
+
+
+def scenario_save(base):
+    p = Page(base, clients=[], boats=[])
+    try:
+        fill_new(p); p.clear(); p.save()
+        num = p.ev("document.getElementById('estimateNumber').value")
+        check("saving a new estimate: the estimate is inserted once and the existing alert is the only alert", len(p.calls("estimates", "insert")) == 1 and p.ev("window.__alerts") == ["Estimate saved: " + num], p.ev("window.__alerts"))
+        ci, bi = p.calls("clients", "insert"), p.calls("client_boats", "insert")
+        check("...the client is created with the five details", len(ci) == 1 and ci[0]["payload"] == {"company": "Reed Marine", "first_name": "Dana", "last_name": "Reed", "phone": "(555) 123-0000", "email": "dana@reed.test"}, ci)
+        cid = p.ev("window.__mock.clients[0] && window.__mock.clients[0].id")
+        check("...the boat is created under that client with the six details", len(bi) == 1 and bi[0]["payload"] == {"name": "Mist", "make": "Regal", "model": "2800", "number": "R7", "year": "2018", "hin": "HIN77", "client_id": cid}, bi)
+        check("...the status line says 'Client saved.' and the estimate is linked", p.status()[0] == "Client saved." and "lib-ok" in p.status()[1] and p.ev("savedClientIds().clientId") == cid, [p.status(), p.ev("savedClientIds()")])
+        check("...the estimate's estimate_data on this first save has no ids yet", "clientId" not in p.calls("estimates", "insert")[0]["payload"]["estimate_data"])
+
+        p.clear(); p.setf(clientPhone="5559990000"); p.save()
+        est = (p.calls("estimates", "update") + p.calls("estimates", "insert"))
+        check("the next save after an edit: the same client is updated, not copied", len(p.calls("clients", "insert")) == 0 and len(p.calls("clients", "update")) == 1
+              and ["id", cid] in p.calls("clients", "update")[0]["filters"] and p.calls("clients", "update")[0]["payload"]["phone"] == "(555) 999-0000", p.calls("clients"))
+        check("...the unchanged boat is not written again", not p.calls("client_boats", "insert") and not p.calls("client_boats", "update"), p.calls("client_boats"))
+        check("...the saved estimate carries clientId and boatId inside estimate_data", est and est[0]["payload"]["estimate_data"].get("clientId") == cid and est[0]["payload"]["estimate_data"].get("boatId") == p.ev("savedClientIds().boatId"), est and sorted(est[0]["payload"]["estimate_data"])[:6])
+        check("...and only estimate_data gains keys: the estimate row has the same columns as any save", sorted(est[0]["payload"]) == sorted(["company_name", "estimate_number", "estimate_name", "valid_until", "customer_first", "customer_last", "customer_phone", "customer_email", "boat_name", "boat_make", "boat_model", "hin", "materials_total", "paint_total", "labor_total", "grand_total", "hourly_rate", "estimate_data", "notes"]), sorted(est[0]["payload"]))
+        p.clear(); p.setf(boatModel="2900"); p.save()
+        check("an edited boat is updated in place, the client is not written", len(p.calls("client_boats", "update")) == 1 and not p.calls("client_boats", "insert") and not p.calls("clients", "update") and not p.calls("clients", "insert"), [(c["table"], c["op"]) for c in p.calls()])
+        check("one client and one boat in the table after three saves", p.ev("[window.__mock.clients.length, window.__mock.boats.length]") == [1, 1], p.ev("[window.__mock.clients.length, window.__mock.boats.length]"))
+        p.ev("restoreSavedClientIds(savedClientIds().clientId, null); 1")
+        p.clear(); p.setf(boatName="Mist II", boatModel="3000", boatHIN="HIN78"); p.save()
+        check("a second boat for the same client is added under it", len(p.calls("client_boats", "insert")) == 1 and p.ev("window.__mock.boats.length") == 2 and p.ev("window.__mock.boats[1].client_id") == cid, p.calls("client_boats"))
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
+def scenario_rule_and_failure(base):
+    p = Page(base)
+    try:
+        p.ev("loadDraft(%s, 'E-old')" % json.dumps({"estimateNumber": "TE-1", "estimateDate": "10/07/2026", "estimateValidUntil": "10/17/2026", "hourlyRate": "100", "clientCompany": "Lee Marine",
+                                                      "clientFirst": "tom", "clientLast": "LEE", "clientPhone": "555-222-3333", "clientEmail": "", "boatName": "Wave", "boatMake": "boston whaler", "boatModel": "270",
+                                                      "boatNumber": "W2", "boatYear": "2015", "boatHIN": "", "materials": [], "tasks": []}))
+        check("an estimate with no clientId links to nothing", p.ev("savedClientIds()") == {"clientId": "", "boatId": ""})
+        p.clear(); p.save()
+        check("a client matched by the rule (names and phone digits) is updated, not duplicated", not p.calls("clients", "insert") and len(p.calls("clients", "update")) == 1 and ["id", "c-lee"] in p.calls("clients", "update")[0]["filters"]
+              and p.calls("clients", "update")[0]["payload"]["company"] == "Lee Marine", p.calls("clients"))
+        check("...the boat matched by name, make and model is left alone, and the estimate is linked", not p.calls("client_boats", "insert") and p.ev("savedClientIds()") == {"clientId": "c-lee", "boatId": "b-wave"}, [p.calls("client_boats"), p.ev("savedClientIds()")])
+        check("...three clients and three boats remain", p.ev("[window.__mock.clients.length, window.__mock.boats.length]") == [3, 3])
+
+        p.ev("window.__mock.failClients = true; 1"); p.clear()
+        p.setf(clientFirst="Newcomer", clientLast="Person", clientPhone="5550000000", clientEmail="", clientCompany="")
+        p.ev("clearSavedClientIds(); 1"); p.save()
+        num = p.ev("document.getElementById('estimateNumber').value")
+        check("a client save that fails: the estimate is still saved and the existing alert still shows", len(p.calls("estimates", "update")) == 1 and p.ev("window.__alerts") == ["Estimate saved: " + num], [p.calls("estimates"), p.ev("window.__alerts")])
+        check("...the failure line is shown", p.status()[0] == "Estimate saved. The client could not be saved; save again to retry." and "lib-error" in p.status()[1], p.status())
+        check("...nothing was added to the tables", p.ev("[window.__mock.clients.length, window.__mock.boats.length]") == [3, 3])
+        p.ev("window.__mock.failClients = false; 1"); p.clear(); p.save()
+        check("saving again retries and succeeds", len(p.calls("clients", "insert")) == 1 and p.status()[0] == "Client saved.", [p.calls("clients"), p.status()])
+        p.clear(); p.ev("clearSavedClientIds(); 1"); p.setf(clientCompany="", clientFirst="", clientLast="", clientPhone="", clientEmail="", boatName="", boatMake="", boatModel="", boatNumber="", boatYear="", boatHIN=""); p.save()
+        check("an estimate with nothing in the client card writes no client and no boat", len(p.calls("estimates", "update")) == 1 and not p.calls("clients") and not p.calls("client_boats"), [(c["table"], c["op"]) for c in p.calls()])
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
+def scenario_new_and_load(base):
+    p = Page(base)
+    try:
+        p.find("tom"); p.pick("Tom Lee")
+        check("a client is chosen", p.ev("savedClientIds().clientId") == "c-lee" and p.ev("'clientId' in collectEstimateData()"))
+        p.ev("newEstimate(); 1")
+        check("New Estimate clears the ids, the Find field and the list", p.ev("savedClientIds()") == {"clientId": "", "boatId": ""} and p.ev("document.getElementById('savedClientSearch').value") == ""
+              and p.boat_options()["disabled"] and not p.ev("'clientId' in collectEstimateData() || 'boatId' in collectEstimateData()"), [p.ev("savedClientIds()"), p.boat_options()])
+        data = {"estimateNumber": "TE-9", "estimateDate": "10/07/2026", "estimateValidUntil": "10/17/2026", "hourlyRate": "100", "clientId": "c-lee", "boatId": "b-reef", "clientCompany": "", "clientFirst": "Tom",
+                "clientLast": "Lee", "clientPhone": "(555) 222-3333", "clientEmail": "", "boatName": "Estimate Boat", "boatMake": "Mako", "boatModel": "1", "boatNumber": "", "boatYear": "", "boatHIN": "", "materials": [], "tasks": []}
+        p.ev("loadDraft(%s, 'E9'); 1" % json.dumps(data))
+        o = p.boat_options()
+        check("loading an estimate restores the client and boat ids", p.ev("savedClientIds()") == {"clientId": "c-lee", "boatId": "b-reef"} and p.ev("collectEstimateData().clientId") == "c-lee" and p.ev("collectEstimateData().boatId") == "b-reef", p.ev("savedClientIds()"))
+        check("...shows the client and the boat in the controls, and leaves the estimate's own fields as saved",
+              p.ev("document.getElementById('savedClientSearch').value") == "Tom Lee" and o["value"] == "b-reef" and p.val(*BOAT_IDS)[:3] == ["Estimate Boat", "Mako", "1"], [p.ev("document.getElementById('savedClientSearch').value"), o, p.val(*BOAT_IDS)])
+        p.ev("loadDraft(%s, 'E10'); 1" % json.dumps({k: v for k, v in data.items() if k not in ("clientId", "boatId")}))
+        check("loading an estimate saved without ids clears the link", p.ev("savedClientIds()") == {"clientId": "", "boatId": ""})
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
+def click_in(p, selector, text):
+    return p.ev("(() => { const b = Array.from(document.querySelectorAll(%s)).find(x => x.textContent.trim() === %s); if (!b) return false; b.click(); return true; })()" % (json.dumps(selector), json.dumps(text)))
+
+
+def editor_fill(p, selector, values):
+    p.ev("(() => { const ed = document.querySelector(%s); Object.entries(%s).forEach(([f, v]) => { ed.querySelector('[data-field=' + f + ']').value = v; }); return 1; })()" % (json.dumps(selector), json.dumps(values)))
+
+
+def scenario_account(base):
+    p = Page(base)
+    try:
+        p.ev("openAccountModal(); 1"); time.sleep(0.5)
+        p.ev("document.querySelector('[data-panel=acctPanelLibrary]').click(); 1")
+        names = lambda: p.ev("Array.from(document.querySelectorAll('#clientsList .client-item .client-head .lib-ta-name')).map(e => e.textContent)")
+        check("My Account lists the saved clients with their boats", names() == ["Harbor Yachts", "Smith Marine", "Tom Lee"] and p.ev("document.querySelectorAll('#clientsList .client-boat').length") == 3, names())
+        p.ev("(() => { const s = document.getElementById('clientsSearch'); s.value = 'lee'; s.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()")
+        check("the search narrows the list", names() == ["Tom Lee"], names())
+        p.ev("(() => { const s = document.getElementById('clientsSearch'); s.value = ''; s.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()")
+
+        p.clear()
+        check("Add client opens an editor", click_in(p, "#clientsAddBtn", "Add client") and p.ev("!!document.querySelector('#clientsList [data-editor=new-client]')"))
+        click_in(p, "#clientsList [data-editor=new-client] .client-act", "Save")
+        check("saving an empty editor is refused and writes nothing", not p.calls("clients", "insert") and p.ev("document.getElementById('clientsStatus').textContent") == "Enter at least one detail.", p.ev("document.getElementById('clientsStatus').textContent"))
+        editor_fill(p, "#clientsList [data-editor=new-client]", {"company": "Dock Co", "first_name": "Ann", "last_name": "Dock", "phone": "555", "email": "ann@dock.test"})
+        click_in(p, "#clientsList [data-editor=new-client] .client-act", "Save")
+        check("a new client is added", len(p.calls("clients", "insert")) == 1 and p.calls("clients", "insert")[0]["payload"]["company"] == "Dock Co" and "Dock Co" in names(), [p.calls("clients", "insert"), names()])
+        new_id = p.ev("window.__mock.clients[window.__mock.clients.length - 1].id")
+        check("...and is found by the estimator's Find field", "Dock Co" in p.find("dock"))
+
+        click_in(p, "#clientsList .client-item[data-client-id=%s] .client-act" % new_id, "Edit")
+        editor_fill(p, "#clientsList [data-editor=client]", {"phone": "777", "company": "Dock Co"})
+        click_in(p, "#clientsList [data-editor=client] .client-act", "Save")
+        check("a client is edited in place", len(p.calls("clients", "update")) == 1 and p.calls("clients", "update")[0]["payload"]["phone"] == "777" and ["id", new_id] in p.calls("clients", "update")[0]["filters"], p.calls("clients", "update"))
+
+        click_in(p, "#clientsList .client-item[data-client-id=%s] .client-act" % new_id, "Add boat")
+        editor_fill(p, "#clientsList [data-editor=new-boat]", {"name": "Pier", "make": "Hatteras", "model": "60", "hin": "HAT60"})
+        click_in(p, "#clientsList [data-editor=new-boat] .client-act", "Save")
+        check("a boat is added to the client", len(p.calls("client_boats", "insert")) == 1 and p.calls("client_boats", "insert")[0]["payload"]["client_id"] == new_id, p.calls("client_boats", "insert"))
+        boat_id = p.ev("window.__mock.boats[window.__mock.boats.length - 1].id")
+        click_in(p, "#clientsList .client-boat[data-boat-id=%s] .client-act" % boat_id, "Edit")
+        editor_fill(p, "#clientsList [data-editor=boat]", {"name": "Pier 2"})
+        click_in(p, "#clientsList [data-editor=boat] .client-act", "Save")
+        check("a boat is edited in place", len(p.calls("client_boats", "update")) == 1 and p.calls("client_boats", "update")[0]["payload"]["name"] == "Pier 2", p.calls("client_boats", "update"))
+
+        click_in(p, "#clientsList .client-boat[data-boat-id=%s] .client-act" % boat_id, "Delete")
+        check("a boat is deleted after a confirmation", len(p.calls("client_boats", "delete")) == 1 and p.ev("window.__confirms[window.__confirms.length - 1]") == "Delete Pier 2 - Hatteras 60?" and p.ev("window.__mock.boats.length") == 3, p.ev("window.__confirms"))
+        p.clear()
+        click_in(p, "#clientsList .client-item[data-client-id=c-lee] .client-act", "Delete")
+        check("a client is deleted after the approved confirmation, and its boats go with it", p.ev("window.__confirms") == ["Delete Tom Lee and their saved boats? Your saved estimates stay as they are."]
+              and len(p.calls("clients", "delete")) == 1 and p.ev("window.__mock.boats.filter(b => b.client_id === 'c-lee').length") == 0 and "Tom Lee" not in names(), [p.ev("window.__confirms"), names()])
+        check("deleting never touches the estimates", not p.calls("estimates"), p.calls("estimates"))
+
+        p.ev("(() => { document.getElementById('clientsList').innerHTML = ''; return 1; })()")
+        p.ev("window.__mock.clients.length = 0; window.__mock.boats.length = 0; loadSavedClients(); 1"); time.sleep(0.5)
+        check("with no clients the section says so", p.ev("document.getElementById('clientsList').textContent.trim()") == "No saved clients yet. They\u2019re added when you save an estimate.", p.ev("document.getElementById('clientsList').textContent"))
+        p.ev("window.__mock.failClients = true; 1")
+        click_in(p, "#clientsAddBtn", "Add client"); editor_fill(p, "#clientsList [data-editor=new-client]", {"first_name": "Fail"}); click_in(p, "#clientsList [data-editor=new-client] .client-act", "Save")
+        check("a failed save shows the failure line and adds nothing", p.ev("document.getElementById('clientsStatus').textContent") == "Couldn\u2019t save your change. Please try again." and p.ev("window.__mock.clients.length") == 0, p.ev("document.getElementById('clientsStatus').textContent"))
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
+CONTRAST_JS = r"""
+(() => {
+  const parse = c => (c.match(/[\d.]+/g) || []).map(Number);
+  const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const over = (top, under) => { const a = top.length > 3 ? top[3] : 1; return [0, 1, 2].map(i => top[i] * a + under[i] * (1 - a)); };
+  function background(el) {
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) {
+      const c = parse(getComputedStyle(e).backgroundColor);
+      if (c.length && (c.length < 4 || c[3] > 0)) { layers.push(c); if (c.length < 4 || c[3] === 1) break; }
+    }
+    return layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255]);
+  }
+  const ratio = (fg, bg) => { const a = lum(fg) + 0.05, b = lum(bg) + 0.05; return Math.max(a, b) / Math.min(a, b); };
+  return list => list.map(([name, sel, pseudo]) => {
+    const el = document.querySelector(sel);
+    if (!el) return [name, null];
+    const cs = getComputedStyle(el, pseudo || null);
+    const bg = background(el);
+    const fg = over(parse(cs.color), bg);
+    const size = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight, 10) >= 700;
+    const need = (size >= 24 || (size >= 18.66 && bold)) ? 3 : 4.5;
+    return [name, Math.round(ratio(fg, bg) * 100) / 100, need];
+  });
+})()
+"""
+
+
+def scenario_contrast(base):
+    for width in (1280, 375):
+        p = Page(base)
+        try:
+            p.br.ws.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": width < 500})
+            time.sleep(0.4)
+            p.find("tom")
+            p.ev("(() => { const e = document.getElementById('savedClientStatus'); e.textContent = 'Client saved.'; e.className = 'lib-status lib-ok'; return 1; })()")
+            rows = [("Find label", "label[for=savedClientSearch]", None), ("Find field text", "#savedClientSearch", None), ("Find field placeholder", "#savedClientSearch", "::placeholder"),
+                    ("suggestion name", ".saved-client-find .lib-ta-name", None), ("suggestion detail", ".saved-client-find .lib-ta-meta", None),
+                    ("status, saved", "#savedClientStatus", None), ("Saved boats label", "label[for=savedBoatSelect]", None), ("Saved boats list", "#savedBoatSelect", None)]
+            out = p.ev("(%s)(%s)" % (CONTRAST_JS.strip(), json.dumps(rows)))
+            p.ev("(() => { const e = document.getElementById('savedClientStatus'); e.textContent = 'Estimate saved. The client could not be saved; save again to retry.'; e.className = 'lib-status lib-error'; return 1; })()")
+            out += p.ev("(%s)(%s)" % (CONTRAST_JS.strip(), json.dumps([("status, failed", "#savedClientStatus", None)])))
+            p.ev("openAccountModal(); 1"); time.sleep(0.4)
+            p.ev("document.querySelector('[data-panel=acctPanelLibrary]').click(); 1")
+            click_in(p, "#clientsList .client-item", "Edit") or p.ev("document.querySelector('#clientsList [data-act=edit-client]').click(); 1")
+            click_in(p, "#clientsAddBtn", "Add client")
+            p.ev("(() => { const e = document.getElementById('clientsStatus'); e.textContent = 'Saved.'; e.className = 'lib-status lib-ok'; return 1; })()")
+            rows = [("Saved Clients heading", "#acctClients .acct-section-title", None), ("account search field", "#clientsSearch", None), ("account search placeholder", "#clientsSearch", "::placeholder"),
+                    ("Add client button", "#clientsAddBtn", None), ("account status", "#clientsStatus", None), ("client name", "#clientsList .client-head .lib-ta-name", None),
+                    ("client details", "#clientsList .client-head .lib-ta-meta", None), ("boat name", "#clientsList .client-boat .lib-ta-name", None),
+                    ("Edit button", "#clientsList [data-act=edit-client]", None), ("Add boat button", "#clientsList [data-act=add-boat]", None), ("Delete button", "#clientsList [data-act=delete-client]", None),
+                    ("editor field", "#clientsList .client-editor .est-input", None), ("editor placeholder", "#clientsList .client-editor .est-input", "::placeholder"),
+                    ("editor Save button", "#clientsList .client-editor .btn-modal-primary", None), ("editor Cancel button", "#clientsList .client-editor .btn-modal-secondary", None)]
+            out += p.ev("(%s)(%s)" % (CONTRAST_JS.strip(), json.dumps(rows)))
+            p.ev("window.__mock.clients.length = 0; window.__mock.boats.length = 0; _clientEditing = null; loadSavedClients(); 1"); time.sleep(0.4)
+            out += p.ev("(%s)(%s)" % (CONTRAST_JS.strip(), json.dumps([("empty state", "#clientsList .client-empty", None)])))
+            p.ev("closeModal('accountModal'); openModal('upgradeModal'); Array.from(document.querySelectorAll('.plan-features li')).forEach(l => { if (l.textContent.includes('Saved clients and boats')) l.id = 'newProRow'; }); 1")
+            out += p.ev("(%s)(%s)" % (CONTRAST_JS.strip(), json.dumps([("upgrade table row", "#newProRow", None)])))
+            p.ev("closeModal('upgradeModal'); openModal('helpModal'); 1")
+            out += p.ev("(%s)(%s)" % (CONTRAST_JS.strip(), json.dumps([("Pro tools bullet", ".help-modal-bullets li", None)])))
+            missing = [o[0] for o in out if o[1] is None]
+            low = [(o[0], o[1], o[2]) for o in out if o[1] is not None and o[1] < o[2]]
+            check("at %d px wide: all %d new texts are on the page" % (width, len(out)), not missing, missing)
+            check("at %d px wide: each new text has at least 4.5:1 contrast (3:1 for large text) on its real background" % width, not low, low)
+            if "--measure" in sys.argv:
+                for o in out:
+                    print("   %-28s %s (needs %s)" % (o[0], o[1], o[2] if len(o) > 2 else "-"))
+        finally:
+            p.close()
+
+
+EXPECTED_SAVE = [("estimates", "insert"), ("estimates", "select")]
+
+
+def save_requests(base, mode):
+    p = Page(base, mode=mode)
+    try:
+        probe = [(c["table"], c["op"]) for c in p.calls()]
+        found = present(p)
+        fill_new(p); p.clear(); p.save()
+        calls = [(c["table"], c["op"], None if not c["payload"] else json.dumps(c["payload"], sort_keys=True) if c["table"] != "estimates" else sorted(c["payload"]) + sorted(c["payload"]["estimate_data"])) for c in p.calls()]
+        return dict(probe=probe, present=found, calls=calls, alerts=p.ev("window.__alerts"), errors=p.errors(),
+                    cc=p.ev("[typeof loadSavedClients]"), status=p.ev("document.getElementById('savedClientStatus')"))
+    finally:
+        p.close()
+
+
+def scenario_missing(base, baseline):
+    ref = None
+    if baseline:
+        ref = save_requests(baseline, "ok")
+    for mode, label in (("missing", "the tables do not exist (PGRST205)"), ("network", "the tables cannot be reached (network error)")):
+        r = save_requests(base, mode)
+        check("%s: the field, the list and the Saved Clients section are hidden" % label, r["present"] == [False, False, False] and r["status"] is None, r["present"])
+        check("%s: the only request about clients is the one probe, and it stops there" % label, [t for t in r["probe"] if t[0] in ("clients", "client_boats")] == [("clients", "select")], r["probe"])
+        check("%s: saving an estimate sends exactly the same two requests as before (the insert, then the history list)" % label, [(t, o) for t, o, _ in r["calls"]] == EXPECTED_SAVE, r["calls"])
+        check("%s: the estimate's data has no clientId or boatId, and the only alert is the existing one" % label,
+              "clientId" not in r["calls"][0][2] and "boatId" not in r["calls"][0][2] and len(r["alerts"]) == 1 and r["alerts"][0].startswith("Estimate saved: "), [r["alerts"], r["calls"][0][2][-5:]])
+        check("%s: no errors on the page" % label, not r["errors"], r["errors"])
+        if ref:
+            check("%s: the save requests are identical to the site before this feature" % label, r["calls"] == ref["calls"] and r["alerts"][0][:16] == ref["alerts"][0][:16], [r["calls"], ref["calls"]])
+
+
+class Site(http.server.SimpleHTTPRequestHandler):
+    root = str(SITE)
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=self.root, **k)
+
+    def log_message(self, *a):
+        pass
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
+def serve(root):
+    handler = type("S", (Site,), {"root": str(root)})
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, "http://127.0.0.1:%d" % srv.server_address[1]
+
+
+def main():
+    baseline = sys.argv[sys.argv.index("--baseline") + 1] if "--baseline" in sys.argv else None
+    srv, base = serve(SITE)
+    bsrv = bbase = None
+    if baseline:
+        bsrv, bbase = serve(baseline)
+    try:
+        for f in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_account, scenario_contrast):
+            try:
+                f(base)
+            except Exception as e:
+                check(f.__name__ + " ran", False, e)
+        try:
+            scenario_missing(base, bbase)
+        except Exception as e:
+            check("scenario_missing ran", False, e)
+    finally:
+        srv.shutdown()
+        if bsrv:
+            bsrv.shutdown()
+    print("%d of %d checks passed" % (sum(results), len(results)))
+    sys.exit(0 if results and all(results) else 1)
+
+
+if __name__ == "__main__":
+    import retry_once
+    retry_once.guard(__file__)
+    main()

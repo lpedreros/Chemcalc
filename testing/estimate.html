@@ -301,7 +301,7 @@
       <button class="help-icon" onclick="showHelp('helpClientInfo', this)" title="Help">?</button>
     </div>
     <div class="help-popover" id="helpClientInfo">
-      Enter your client's contact details. These appear on all printed and exported estimates. You can use a first and last name, or a company name -- or both. Company name takes priority on the PDF and filename when provided.
+      Enter your client's contact details. These appear on all printed and exported estimates. You can use a first and last name, or a company name -- or both. Company name takes priority on the PDF and filename when provided. Pro: start typing in Find a saved client to fill these fields in. Clients are saved when you save the estimate.
     </div>
     <!-- Company Name has its own row -->
     <div class="row g-3">
@@ -341,7 +341,7 @@
       <button class="help-icon" onclick="showHelp('helpVesselInfo', this)" title="Help">?</button>
     </div>
     <div class="help-popover" id="helpVesselInfo">
-      Document the boat being worked on. Make, model, and year help identify the vessel on the estimate. The HIN (Hull ID Number) is optional but useful for insurance, warranty records, sourcing parts, and matching gelcoat or paint.
+      Document the boat being worked on. Make, model, and year help identify the vessel on the estimate. The HIN (Hull ID Number) is optional but useful for insurance, warranty records, sourcing parts, and matching gelcoat or paint. Pro: after you choose a client, pick one of their saved boats to fill these fields in. Boats are saved with the client when you save the estimate.
     </div>
     <div class="row g-3">
       <div class="col-md-6 vessel-col vessel-make">
@@ -767,6 +767,7 @@
 <script src="estimate.js"></script>
 <script src="trello.js"></script>
 <script src="/materials_library.js"></script>
+<script src="/clients.js"></script>
 <script src="/stripe-checkout.js"></script>
 <!-- ===== FLOATING ACTION PANEL ===== -->
 <div class="fap d-print-none" id="floatActionPanel">

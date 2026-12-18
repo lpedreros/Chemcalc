@@ -51,6 +51,10 @@ function setUserTier(tier) {
     populateBizInfoModal();
     // Load saved materials library
     if (typeof loadMaterialsLibrary === 'function') loadMaterialsLibrary();
+    // Load saved clients and boats
+    if (typeof loadSavedClients === 'function') loadSavedClients();
+  } else if (typeof hideSavedClients === 'function') {
+    hideSavedClients();
   }
 
   // Show History nav link for Pro users
@@ -1307,6 +1311,7 @@ function saveCurrentEstimate() {
   var data = collectEstimateData();
   var p = window.saveEstimateToSupabase(data, currentEstimateId).then(function (result) {
     if (result && !result.error && result.data && result.data.id) currentEstimateId = result.data.id;
+    if (result && !result.error && typeof saveClientsAfterEstimate === 'function') saveClientsAfterEstimate(data);
     return result;
   });
   saveInFlight = p;
@@ -1496,6 +1501,7 @@ function loadDraft(data, estimateId) {
   updateSummary();
   populatePrintHeader();
   currentEstimateId = estimateId || null;
+  if (typeof restoreSavedClientIds === 'function') restoreSavedClientIds(data.clientId, data.boatId);
 }
 
 /* -- Collect estimate data -- */
@@ -1552,7 +1558,7 @@ function collectEstimateData() {
     });
   });
 
-  return {
+  var data = {
     estimateName: document.getElementById('estimateName') ? document.getElementById('estimateName').value : '',
     estimateNumber: document.getElementById('estimateNumber').value,
     estimateDate: getEstDate('estimateDate'),
@@ -1579,6 +1585,10 @@ function collectEstimateData() {
     tier: (typeof getProfile === 'function' && getProfile()) ? (getProfile().tier || 'free') : 'free',
     loggedAt: new Date().toISOString()
   };
+  var linked = (typeof savedClientIds === 'function') ? savedClientIds() : null;
+  if (linked && linked.clientId) data.clientId = linked.clientId;
+  if (linked && linked.boatId) data.boatId = linked.boatId;
+  return data;
 }
 
 /* -- Export / Share -- */
@@ -1668,6 +1678,7 @@ function newEstimate() {
     document.getElementById('materialsMarkup').value = 40;
     document.getElementById('expiryWarning').classList.add('d-none');
     currentEstimateId = null;
+    if (typeof clearSavedClientIds === 'function') clearSavedClientIds();
     initEstimate();
     updateSummary();
   }
