@@ -18,18 +18,18 @@ function scDigits(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, '');
 function scIdent(v) { return String(v == null ? '' : v).toLowerCase().replace(/[ \t\n\r\f\v-]/g, ''); }
 function scClean(v, max) { return scTrim(v).slice(0, max); }
 
-/* Clients: both have an email -> equal emails decide. Otherwise equal first name, last name and phone digits (each side
-   has a first or last name). Otherwise, when neither side has a name or an email, an equal company; when neither side has
-   a company either, equal phone digits. */
+/* Clients are compared on the first identifier both have: company, then email (trimmed, case ignored), then first and last
+   name together with phone digits (both have a first or last name and a phone). Equal there: the same client; different there:
+   different clients. With none of the three in common, the same client only when all five fields are equal. */
 function scClientMatch(a, b) {
+  var ca = scKey(a.company), cb = scKey(b.company);
+  if (ca && cb) return ca === cb;
   var ea = scKey(a.email), eb = scKey(b.email);
   if (ea && eb) return ea === eb;
   var fa = scKey(a.first_name), la = scKey(a.last_name), fb = scKey(b.first_name), lb = scKey(b.last_name);
-  if ((fa || la) && (fb || lb) && fa === fb && la === lb && scDigits(a.phone) === scDigits(b.phone)) return true;
-  if (fa || la || ea || fb || lb || eb) return false;
-  var ca = scKey(a.company), cb = scKey(b.company);
-  if (ca || cb) return !!ca && ca === cb;
-  return !!scDigits(a.phone) && scDigits(a.phone) === scDigits(b.phone);
+  var pa = scDigits(a.phone), pb = scDigits(b.phone);
+  if ((fa || la) && (fb || lb) && pa && pb) return fa === fb && la === lb && pa === pb;
+  return ca === cb && ea === eb && fa === fb && la === lb && pa === pb;
 }
 
 /* Boats are compared on the first identifier both have: HIN, then boat number (case ignored, spaces and dashes removed), then
@@ -53,6 +53,12 @@ function scPick(src, fields) {
 }
 function scHasDetail(obj, fields) {
   return fields.some(function (f) { return !!scTrim(obj[f]); });
+}
+/* The saved row's values, replaced by the estimate's where the estimate has one. */
+function scMerge(row, obj, fields) {
+  var out = {};
+  fields.forEach(function (f) { out[f] = scTrim(obj[f]) ? obj[f] : scTrim(row[f]); });
+  return out;
 }
 function scSameDetails(row, obj, fields) {
   return fields.every(function (f) { return scTrim(row[f]) === scTrim(obj[f]); });
@@ -322,7 +328,8 @@ async function scSaveClientAndBoat(form) {
     var client = scFindClient(form.clientId);
     if (!client) client = _clients.slice().sort(scByCreated).find(function (c) { return scClientMatch(c, details); }) || null;
     if (client) {
-      if (!scSameDetails(client, details, SC_CLIENT_FIELDS)) client = await scUpdateClient(client.id, details);
+      var mergedClient = scMerge(client, details, SC_CLIENT_FIELDS);
+      if (!scSameDetails(client, mergedClient, SC_CLIENT_FIELDS)) client = await scUpdateClient(client.id, mergedClient);
     } else {
       client = await scInsertClient(details);
     }
@@ -333,7 +340,8 @@ async function scSaveClientAndBoat(form) {
       var own = scBoatsOf(client.id);
       boat = own.find(function (b) { return b.id === form.boatId; }) || own.find(function (b) { return scBoatMatch(b, boatDetails); }) || null;
       if (boat) {
-        if (!scSameDetails(boat, boatDetails, SC_BOAT_FIELDS)) boat = await scUpdateBoat(boat.id, boatDetails);
+        var mergedBoat = scMerge(boat, boatDetails, SC_BOAT_FIELDS);
+        if (!scSameDetails(boat, mergedBoat, SC_BOAT_FIELDS)) boat = await scUpdateBoat(boat.id, mergedBoat);
       } else {
         boat = await scInsertBoat(client.id, boatDetails);
       }

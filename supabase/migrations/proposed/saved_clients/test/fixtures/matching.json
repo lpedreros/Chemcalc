@@ -41,7 +41,7 @@
    "match": false
   },
   {
-   "label": "same email, everything else different",
+   "label": "same email, nothing else in common",
    "a": {
     "company": "",
     "first_name": "A",
@@ -50,7 +50,7 @@
     "email": "a@x.com"
    },
    "b": {
-    "company": "Other",
+    "company": "",
     "first_name": "B",
     "last_name": "",
     "phone": "",
@@ -113,7 +113,7 @@
    "match": false
   },
   {
-   "label": "no emails, same names, both phones missing",
+   "label": "no emails, same names, both phones missing: all five fields are equal",
    "a": {
     "company": "",
     "first_name": "Jane",
@@ -167,7 +167,7 @@
    "match": false
   },
   {
-   "label": "names padded with spaces and tabs",
+   "label": "names padded with spaces and tabs, no phones: all five fields are equal",
    "a": {
     "company": "",
     "first_name": "  Jane\t",
@@ -185,7 +185,7 @@
    "match": true
   },
   {
-   "label": "same phone digits, no name, email or company on either side",
+   "label": "phone only on both sides, same digits: all five fields are equal",
    "a": {
     "company": "",
     "first_name": "",
@@ -203,169 +203,7 @@
    "match": true
   },
   {
-   "label": "no names or emails, same company, case and spaces ignored",
-   "a": {
-    "company": "Harbor Yachts",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "b": {
-    "company": " harbor yachts ",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "match": true
-  },
-  {
-   "label": "no names or emails, different company",
-   "a": {
-    "company": "Harbor Yachts",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "b": {
-    "company": "Harbor Boats",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "match": false
-  },
-  {
-   "label": "same company but one side has a name",
-   "a": {
-    "company": "Harbor Yachts",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "b": {
-    "company": "Harbor Yachts",
-    "first_name": "Tom",
-    "last_name": "Lee",
-    "phone": "",
-    "email": ""
-   },
-   "match": false
-  },
-  {
-   "label": "same company but one side has an email",
-   "a": {
-    "company": "Harbor Yachts",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": "a@x.com"
-   },
-   "b": {
-    "company": "Harbor Yachts",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "match": false
-  },
-  {
-   "label": "same company, both have names that differ",
-   "a": {
-    "company": "Harbor Yachts",
-    "first_name": "Tom",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "b": {
-    "company": "Harbor Yachts",
-    "first_name": "Ann",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "match": false
-  },
-  {
-   "label": "everything blank on both sides",
-   "a": {
-    "company": "",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "b": {
-    "company": "",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "match": false
-  },
-  {
-   "label": "company only on one side",
-   "a": {
-    "company": "Harbor Yachts",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "b": {
-    "company": "",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": ""
-   },
-   "match": false
-  },
-  {
-   "label": "same name, company differs (company is not used when names exist)",
-   "a": {
-    "company": "A Co",
-    "first_name": "Jane",
-    "last_name": "Smith",
-    "phone": "1",
-    "email": ""
-   },
-   "b": {
-    "company": "B Co",
-    "first_name": "Jane",
-    "last_name": "Smith",
-    "phone": "1",
-    "email": ""
-   },
-   "match": true
-  },
-  {
-   "label": "same phone digits, one side has a company",
-   "a": {
-    "company": "",
-    "first_name": "",
-    "last_name": "",
-    "phone": "555-999-0000",
-    "email": ""
-   },
-   "b": {
-    "company": "Harbor",
-    "first_name": "",
-    "last_name": "",
-    "phone": "5559990000",
-    "email": ""
-   },
-   "match": false
-  },
-  {
-   "label": "no name, email or company, different phone digits",
+   "label": "phone only on both sides, different digits",
    "a": {
     "company": "",
     "first_name": "",
@@ -383,7 +221,187 @@
    "match": false
   },
   {
-   "label": "no name, email or company, no phone",
+   "label": "same company, case and spaces ignored",
+   "a": {
+    "company": "Harbor Yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": " harbor yachts ",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "match": true
+  },
+  {
+   "label": "different company",
+   "a": {
+    "company": "Harbor Yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "Harbor Boats",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "case 1: a dealer with two contacts (same company, different emails) is one client",
+   "a": {
+    "company": "Dockside Marine",
+    "first_name": "Ann",
+    "last_name": "",
+    "phone": "",
+    "email": "a@d.test"
+   },
+   "b": {
+    "company": "dockside marine",
+    "first_name": "Bob",
+    "last_name": "",
+    "phone": "",
+    "email": "b@d.test"
+   },
+   "match": true
+  },
+  {
+   "label": "same company, different names and phones",
+   "a": {
+    "company": "Harbor Yachts",
+    "first_name": "Tom",
+    "last_name": "Lee",
+    "phone": "1",
+    "email": ""
+   },
+   "b": {
+    "company": "Harbor Yachts",
+    "first_name": "Ann",
+    "last_name": "Ray",
+    "phone": "2",
+    "email": ""
+   },
+   "match": true
+  },
+  {
+   "label": "same email but different companies: the company decides",
+   "a": {
+    "company": "A Co",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": "a@x.com"
+   },
+   "b": {
+    "company": "B Co",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": "a@x.com"
+   },
+   "match": false
+  },
+  {
+   "label": "same email, only one side has a company: the email decides",
+   "a": {
+    "company": "A Co",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": "a@x.com"
+   },
+   "b": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": "A@x.com"
+   },
+   "match": true
+  },
+  {
+   "label": "same name and phone, different companies: the company decides",
+   "a": {
+    "company": "A Co",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "1",
+    "email": ""
+   },
+   "b": {
+    "company": "B Co",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "1",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "same name and phone, one side has a company: the name and phone decide",
+   "a": {
+    "company": "A Co",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "1",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "1",
+    "email": ""
+   },
+   "match": true
+  },
+  {
+   "label": "company on one side only, nothing else shared",
+   "a": {
+    "company": "Harbor Yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "phone only on one side, company on the other",
+   "a": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "555-999-0000",
+    "email": ""
+   },
+   "b": {
+    "company": "Harbor",
+    "first_name": "",
+    "last_name": "",
+    "phone": "5559990000",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "everything blank on both sides: all five fields are equal",
    "a": {
     "company": "",
     "first_name": "",
@@ -398,7 +416,25 @@
     "phone": "",
     "email": ""
    },
-   "match": false
+   "match": true
+  },
+  {
+   "label": "all five fields equal, phone typed differently",
+   "a": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "(555) 111-2222",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "JANE",
+    "last_name": "smith",
+    "phone": "555 111 2222",
+    "email": ""
+   },
+   "match": true
   }
  ],
  "boatPairs": [
@@ -1231,12 +1267,54 @@
  "expected": {
   "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa": [
    {
-    "company": "",
-    "first_name": "",
-    "last_name": "",
-    "phone": "5559990000",
+    "company": "Smith Marine",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "555-111-2222",
+    "email": "JANE@X.COM",
+    "boats": [
+     {
+      "name": "Aqua II",
+      "make": "Sea Ray",
+      "model": "320",
+      "number": "S1B",
+      "year": "2019",
+      "hin": "ABC123"
+     },
+     {
+      "name": "Wave",
+      "make": "boston whaler",
+      "model": "270",
+      "number": "",
+      "year": "",
+      "hin": ""
+     }
+    ]
+   },
+   {
+    "company": "Harbor Yachts",
+    "first_name": "Tom",
+    "last_name": "Lee",
+    "phone": "",
     "email": "",
-    "boats": []
+    "boats": [
+     {
+      "name": "",
+      "make": "Azimut",
+      "model": "55",
+      "number": "",
+      "year": "",
+      "hin": "HIN-2"
+     },
+     {
+      "name": "",
+      "make": "Azimut",
+      "model": "50",
+      "number": "",
+      "year": "",
+      "hin": "HIN-1"
+     }
+    ]
    },
    {
     "company": "",
@@ -1249,19 +1327,27 @@
       "name": "",
       "make": "",
       "model": "",
-      "number": "X9",
-      "year": "2001",
+      "number": "Y8",
+      "year": "2002",
       "hin": ""
      },
      {
       "name": "",
       "make": "",
       "model": "",
-      "number": "Y8",
-      "year": "2002",
+      "number": "X9",
+      "year": "2001",
       "hin": ""
      }
     ]
+   },
+   {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "5559990000",
+    "email": "",
+    "boats": []
    },
    {
     "company": "",
@@ -1297,89 +1383,6 @@
     "boats": []
    },
    {
-    "company": "dockside marine",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": "",
-    "boats": [
-     {
-      "name": "",
-      "make": "",
-      "model": "",
-      "number": "7",
-      "year": "",
-      "hin": "H1"
-     },
-     {
-      "name": "",
-      "make": "",
-      "model": "",
-      "number": "7",
-      "year": "",
-      "hin": "H2"
-     },
-     {
-      "name": "",
-      "make": "Regal",
-      "model": "3000",
-      "number": "",
-      "year": "",
-      "hin": "abc123"
-     },
-     {
-      "name": "",
-      "make": "Sea Ray",
-      "model": "260",
-      "number": "",
-      "year": "2015",
-      "hin": ""
-     },
-     {
-      "name": "sea biscuit",
-      "make": "azimut",
-      "model": "40",
-      "number": "",
-      "year": "",
-      "hin": ""
-     }
-    ]
-   },
-   {
-    "company": "Dockside Marine",
-    "first_name": "Ann",
-    "last_name": "Dock",
-    "phone": "555-300-0001",
-    "email": "a@d.test",
-    "boats": [
-     {
-      "name": "",
-      "make": "Regal",
-      "model": "2800",
-      "number": "",
-      "year": "2018",
-      "hin": ""
-     }
-    ]
-   },
-   {
-    "company": "dockside marine",
-    "first_name": "Bob",
-    "last_name": "Dock",
-    "phone": "555-300-0002",
-    "email": "b@d.test",
-    "boats": [
-     {
-      "name": "",
-      "make": "Regal",
-      "model": "2800",
-      "number": "",
-      "year": "2020",
-      "hin": ""
-     }
-    ]
-   },
-   {
     "company": "Dockside Marine",
     "first_name": "Cara",
     "last_name": "Dock",
@@ -1393,63 +1396,53 @@
       "number": "",
       "year": "2021",
       "hin": "AB-C 123"
-     }
-    ]
-   },
-   {
-    "company": "harbor yachts",
-    "first_name": "",
-    "last_name": "",
-    "phone": "",
-    "email": "",
-    "boats": [
+     },
      {
-      "name": "",
-      "make": "Azimut",
-      "model": "50",
+      "name": "sea biscuit",
+      "make": "azimut",
+      "model": "40",
       "number": "",
       "year": "",
-      "hin": "HIN-1"
+      "hin": ""
      },
      {
       "name": "",
-      "make": "Azimut",
-      "model": "55",
-      "number": "",
+      "make": "",
+      "model": "",
+      "number": "7",
       "year": "",
-      "hin": "HIN-2"
-     }
-    ]
-   },
-   {
-    "company": "Harbor Yachts",
-    "first_name": "Tom",
-    "last_name": "Lee",
-    "phone": "",
-    "email": "",
-    "boats": []
-   },
-   {
-    "company": "Smith Marine",
-    "first_name": "Jane",
-    "last_name": "Smith",
-    "phone": "555-111-2222",
-    "email": "JANE@X.COM",
-    "boats": [
+      "hin": "H2"
+     },
      {
-      "name": "Aqua II",
+      "name": "",
+      "make": "",
+      "model": "",
+      "number": "7",
+      "year": "",
+      "hin": "H1"
+     },
+     {
+      "name": "",
       "make": "Sea Ray",
-      "model": "320",
-      "number": "S1B",
-      "year": "2019",
-      "hin": "ABC123"
+      "model": "260",
+      "number": "",
+      "year": "2015",
+      "hin": ""
      },
      {
-      "name": "Wave",
-      "make": "boston whaler",
-      "model": "270",
+      "name": "",
+      "make": "Regal",
+      "model": "2800",
       "number": "",
-      "year": "",
+      "year": "2020",
+      "hin": ""
+     },
+     {
+      "name": "",
+      "make": "Regal",
+      "model": "2800",
+      "number": "",
+      "year": "2018",
       "hin": ""
      }
     ]

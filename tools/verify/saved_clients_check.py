@@ -341,6 +341,25 @@ def scenario_boat_rules(base):
         p.ev("clearSavedClientIds(); 1"); p.setf(clientCompany="DOCKSIDE MARINE", boatMake="regal", boatModel="2800 ", boatYear="2018")
         p.save()
         check("a nameless boat with all six fields equal to a saved one is not saved again", not p.calls("client_boats", "insert") and p.ev("window.__mock.boats.length") == 2, p.calls("client_boats"))
+        p.ev("window.__mock.boats.length = 1; window.__mock.boats[0].year = '2018'; 1")
+        p.clear(); p.ev("clearSavedClientIds(); 1")
+        p.setf(clientCompany="Dockside Marine ", clientFirst="Ann", clientLast="Dock", clientPhone="5553000001", clientEmail="a@d.test", boatMake="", boatModel="", boatYear="")
+        p.save()
+        c = p.ev("window.__mock.clients")
+        check("cases 1 and 2: a dealer with a new contact (same company, other name, phone and email) is still one client, now with the newest contact's details",
+              len(c) == 1 and c[0]["id"] == "c-dealer" and [c[0][k] for k in ("first_name", "last_name", "phone", "email", "company")] == ["Ann", "Dock", "(555) 300-0001", "a@d.test", "Dockside Marine"] and not p.calls("clients", "insert"), c)
+        p.clear(); p.ev("clearSavedClientIds(); 1")
+        p.setf(clientCompany="", clientFirst="Ann", clientLast="Dock", clientPhone="5553000001", clientEmail="a@d.test")
+        p.save()
+        c = p.ev("window.__mock.clients")
+        check("case 11: a later estimate for the same client that leaves the company blank keeps the saved company, and the client is not copied",
+              len(c) == 1 and c[0]["company"] == "Dockside Marine" and not p.calls("clients", "insert") and not p.calls("clients", "update"), [c, p.calls("clients")])
+        p.clear(); p.ev("clearSavedClientIds(); 1")
+        p.setf(clientCompany="Dockside Marine", clientFirst="", clientLast="", clientPhone="", clientEmail="", boatMake="Regal", boatModel="2800", boatYear="2018", boatName="", boatNumber="", boatHIN="")
+        p.save()
+        b = p.ev("window.__mock.boats[0]")
+        check("a boat with all six fields equal to a saved one is not copied, and blank estimate fields never empty a saved client or boat value",
+              len(p.ev("window.__mock.boats")) == 1 and p.ev("window.__mock.clients[0].first_name") == "Ann" and p.ev("window.__mock.clients[0].email") == "a@d.test" and not p.calls("clients", "update"), [p.calls("clients"), p.calls("client_boats")])
         check("no errors on the page", not p.errors(), p.errors())
     finally:
         p.close()
@@ -540,7 +559,7 @@ def main():
     if baseline:
         bsrv, bbase = serve(baseline)
     try:
-        for f in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_account, scenario_contrast):
+        for f in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_account, scenario_contrast):
             try:
                 f(base)
             except Exception as e:

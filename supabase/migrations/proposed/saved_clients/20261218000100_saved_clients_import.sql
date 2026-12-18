@@ -15,12 +15,13 @@
 -- MATCHING RULE (identical to the estimator's JavaScript, testing/clients.js; one shared fixture proves both):
 --   Values are trimmed (spaces, tabs, line breaks) and compared without regard to case. A HIN and a boat number also lose
 --   every space and dash. Phone numbers are compared by their digits.
---   Clients, same user, first match in order (existing rows by created_at then id, then clients made by this run):
---     1. both have an email: they match when the emails are equal, and nothing else is looked at;
---     2. otherwise they match when both have a first or last name, the first names are equal, the last names are equal
---        and the phone digits are equal (a missing phone has no digits);
---     3. otherwise, when neither side has a name or an email, they match when both have a company and it is equal;
---     4. otherwise, when neither side has a name, an email or a company, they match when both have a phone and the digits are equal.
+--   Clients, same user, first match in order (existing rows by created_at then id, then clients made by this run). Two clients
+--   are compared on the first identifier both have, in this order, and nothing after it is looked at:
+--     1. company;
+--     2. email;
+--     3. first and last name together with phone digits (both have a first or last name and a phone).
+--   Same client when that identifier is equal, a different client when it differs. When they share none of the three, they are
+--   the same client only when all five fields (company, first name, last name, phone digits, email) are equal, blanks included.
 --   Boats under one client are compared on the first identifier both have, in this order:
 --     1. HIN;
 --     2. boat number;
@@ -58,31 +59,27 @@ create or replace function pg_temp.sc_client_match(
   a_company text, a_first text, a_last text, a_phone text, a_email text,
   b_company text, b_first text, b_last text, b_phone text, b_email text) returns boolean language plpgsql immutable as $f$
 declare
+  ca text := pg_temp.sc_key(a_company);
+  cb text := pg_temp.sc_key(b_company);
   ea text := pg_temp.sc_key(a_email);
   eb text := pg_temp.sc_key(b_email);
   fa text := pg_temp.sc_key(a_first);
   la text := pg_temp.sc_key(a_last);
   fb text := pg_temp.sc_key(b_first);
   lb text := pg_temp.sc_key(b_last);
-  ca text := pg_temp.sc_key(a_company);
-  cb text := pg_temp.sc_key(b_company);
+  pa text := pg_temp.sc_digits(a_phone);
+  pb text := pg_temp.sc_digits(b_phone);
 begin
+  if ca <> '' and cb <> '' then
+    return ca = cb;
+  end if;
   if ea <> '' and eb <> '' then
     return ea = eb;
   end if;
-  if (fa <> '' or la <> '') and (fb <> '' or lb <> '')
-     and fa = fb and la = lb and pg_temp.sc_digits(a_phone) = pg_temp.sc_digits(b_phone) then
-    return true;
+  if (fa <> '' or la <> '') and (fb <> '' or lb <> '') and pa <> '' and pb <> '' then
+    return fa = fb and la = lb and pa = pb;
   end if;
-  if fa = '' and la = '' and ea = '' and fb = '' and lb = '' and eb = '' then
-    if ca <> '' and ca = cb then
-      return true;
-    end if;
-    if ca = '' and cb = '' and pg_temp.sc_digits(a_phone) <> '' and pg_temp.sc_digits(a_phone) = pg_temp.sc_digits(b_phone) then
-      return true;
-    end if;
-  end if;
-  return false;
+  return ca = cb and ea = eb and fa = fb and la = lb and pa = pb;
 end $f$;
 
 create or replace function pg_temp.sc_boat_match(
