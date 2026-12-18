@@ -7,7 +7,7 @@ Reads the files only; no server or browser. Every page that carries the shared h
 head block says the same; manifest.json parses, keeps its name, start address and colours, and lists exactly the five
 ChemCalc icons with their sizes, types and purposes; every icon file named by a page or the manifest exists, has its
 recorded SHA-256 and has the pixel size its name and the manifest give; the three earlier icon file names hold the same
-bytes as the matching ChemCalc icons. Exit code 0 only if every check passes.
+bytes as the matching ChemCalc icons; the ChemCalc Organization logo in the structured data of index, about and contact and the ChemCalc publisher logo of the two safety pages are the 512 px flask, and the share images are unchanged. Exit code 0 only if every check passes.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -133,6 +133,41 @@ check("favicon.ico holds 16, 32 and 48 px images", (site / "favicon.ico").is_fil
 check("the earlier icon file names exist and hold the ChemCalc icons they now stand for (%d files)" % len(OLD_ICONS),
       all((site / n).is_file() for n in OLD_ICONS) and all(sha256(site / n) == want for n, want in OLD_ICONS.items()),
       {n: sha256(site / n) for n, want in OLD_ICONS.items() if sha256(site / n) != want})
+
+# structured data: the ChemCalc Organization and the ChemCalc publisher name the flask as their logo
+def ld_blocks(name):
+    text = (site / name).read_text(encoding="utf-8", errors="replace")
+    return [json.loads(m) for m in re.findall(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', text, re.S)]
+
+
+def walk(node):
+    if isinstance(node, dict):
+        yield node
+        for v in node.values():
+            yield from walk(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from walk(v)
+
+
+FLASK_URL = "https://chemcalc.co/icons/chemcalc-icon-512.png"
+logo_bad = {}
+for name in ("index.html", "about.html", "contact.html"):
+    orgs = [n for b in ld_blocks(name) for n in walk(b) if n.get("@id") == "https://chemcalc.co/#organization" and n.get("name") == "ChemCalc" and "logo" in n]
+    logos = [o.get("logo") for o in orgs]
+    if not orgs or any(not isinstance(l, dict) or l.get("url") != FLASK_URL or l.get("width") != 512 or l.get("height") != 512 for l in logos):
+        logo_bad[name] = logos
+check("the ChemCalc Organization logo in index, about and contact is the 512 px flask (512 by 512)", not logo_bad, logo_bad)
+pub_bad = {}
+for name in ("awlgrip-safety.html", "mekp-safety.html"):
+    pubs = [n.get("publisher") for b in ld_blocks(name) for n in walk(b) if isinstance(n.get("publisher"), dict)]
+    if not pubs or any(p.get("name") != "ChemCalc" or (p.get("logo") or {}).get("url") != FLASK_URL for p in pubs):
+        pub_bad[name] = pubs
+check("the ChemCalc publisher logo in awlgrip-safety and mekp-safety is the flask", not pub_bad, pub_bad)
+seal_logo = {p.name: m for p in site.glob("*.html") for m in [re.findall(r'"logo":\s*\{[^}]*Think-and-Engage-Logo[^}]*\}', p.read_text(encoding="utf-8", errors="replace"))] if m}
+check("no page still names the Think & Engage seal as the logo of the ChemCalc entity", not seal_logo, seal_logo)
+og_kept = {n: re.findall(r'<meta (?:property="og:image"|name="twitter:image") content="([^"]*)"', (site / n).read_text(encoding="utf-8", errors="replace")) for n in ("index.html", "about.html", "contact.html")}
+check("og:image and twitter:image still name the share image", all(v == ["https://chemcalc.co/images/chemcalc-og.jpg"] * 2 for v in og_kept.values()), og_kept)
 
 print("%d of %d checks passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)
