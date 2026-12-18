@@ -1,0 +1,7 @@
+{
+  "name": "saved-clients-proposed-tests",
+  "private": true,
+  "type": "module",
+  "description": "PROPOSED, NOT APPLIED. Rehearsal tests for the saved clients and boats tables and the one-time import. Reuses the PGlite replica and node_modules of ../trello_vault (run `npm install` there first).",
+  "scripts": { "test": "node --test \"test/*.test.mjs\"" }
+}

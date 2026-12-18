@@ -1,0 +1,1128 @@
+{
+ "users": {
+  "A": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "B": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+ },
+ "clientPairs": [
+  {
+   "label": "same email, case and spaces ignored",
+   "a": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": "Jane@X.com"
+   },
+   "b": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": "  jane@x.COM "
+   },
+   "match": true
+  },
+  {
+   "label": "both have an email and they differ: names and phone are not looked at",
+   "a": {
+    "company": "",
+    "first_name": "Pat",
+    "last_name": "Doe",
+    "phone": "111",
+    "email": "pat1@x.com"
+   },
+   "b": {
+    "company": "",
+    "first_name": "Pat",
+    "last_name": "Doe",
+    "phone": "111",
+    "email": "pat2@x.com"
+   },
+   "match": false
+  },
+  {
+   "label": "same email, everything else different",
+   "a": {
+    "company": "",
+    "first_name": "A",
+    "last_name": "",
+    "phone": "",
+    "email": "a@x.com"
+   },
+   "b": {
+    "company": "Other",
+    "first_name": "B",
+    "last_name": "",
+    "phone": "",
+    "email": "a@x.com"
+   },
+   "match": true
+  },
+  {
+   "label": "only one side has an email: same names and phone digits match",
+   "a": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "(555) 111-2222",
+    "email": "j@x.com"
+   },
+   "b": {
+    "company": "",
+    "first_name": "jane",
+    "last_name": "SMITH",
+    "phone": "555.111.2222",
+    "email": ""
+   },
+   "match": true
+  },
+  {
+   "label": "no emails, same names, different phone",
+   "a": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "555-111-2222",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "555-111-3333",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no emails, same names, one phone missing",
+   "a": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "555-111-2222",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no emails, same names, both phones missing",
+   "a": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "",
+    "email": ""
+   },
+   "match": true
+  },
+  {
+   "label": "same first name only (last blank on both), same phone",
+   "a": {
+    "company": "",
+    "first_name": "Bob",
+    "last_name": "",
+    "phone": "1",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "Bob",
+    "last_name": "",
+    "phone": "1",
+    "email": ""
+   },
+   "match": true
+  },
+  {
+   "label": "first and last swapped",
+   "a": {
+    "company": "",
+    "first_name": "Smith",
+    "last_name": "Jane",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "names padded with spaces and tabs",
+   "a": {
+    "company": "",
+    "first_name": "  Jane\t",
+    "last_name": " Smith ",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "",
+    "email": ""
+   },
+   "match": true
+  },
+  {
+   "label": "same phone digits, no name, email or company on either side",
+   "a": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "555-999-0000",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "5559990000",
+    "email": ""
+   },
+   "match": true
+  },
+  {
+   "label": "no names or emails, same company, case and spaces ignored",
+   "a": {
+    "company": "Harbor Yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": " harbor yachts ",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "match": true
+  },
+  {
+   "label": "no names or emails, different company",
+   "a": {
+    "company": "Harbor Yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "Harbor Boats",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "same company but one side has a name",
+   "a": {
+    "company": "Harbor Yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "Harbor Yachts",
+    "first_name": "Tom",
+    "last_name": "Lee",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "same company but one side has an email",
+   "a": {
+    "company": "Harbor Yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": "a@x.com"
+   },
+   "b": {
+    "company": "Harbor Yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "same company, both have names that differ",
+   "a": {
+    "company": "Harbor Yachts",
+    "first_name": "Tom",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "Harbor Yachts",
+    "first_name": "Ann",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "everything blank on both sides",
+   "a": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "company only on one side",
+   "a": {
+    "company": "Harbor Yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "same name, company differs (company is not used when names exist)",
+   "a": {
+    "company": "A Co",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "1",
+    "email": ""
+   },
+   "b": {
+    "company": "B Co",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "1",
+    "email": ""
+   },
+   "match": true
+  },
+  {
+   "label": "same phone digits, one side has a company",
+   "a": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "555-999-0000",
+    "email": ""
+   },
+   "b": {
+    "company": "Harbor",
+    "first_name": "",
+    "last_name": "",
+    "phone": "5559990000",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no name, email or company, different phone digits",
+   "a": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "555-999-0000",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "555-999-0001",
+    "email": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no name, email or company, no phone",
+   "a": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "b": {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": ""
+   },
+   "match": false
+  }
+ ],
+ "boatPairs": [
+  {
+   "label": "same HIN, case and spaces ignored",
+   "a": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "",
+    "year": "",
+    "hin": "abc 123"
+   },
+   "b": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "",
+    "year": "",
+    "hin": " ABC123 "
+   },
+   "match": true
+  },
+  {
+   "label": "different HINs decide even when name, make and model are equal",
+   "a": {
+    "name": "Aqua",
+    "make": "Sea Ray",
+    "model": "320",
+    "number": "",
+    "year": "",
+    "hin": "ABC123"
+   },
+   "b": {
+    "name": "Aqua",
+    "make": "Sea Ray",
+    "model": "320",
+    "number": "",
+    "year": "",
+    "hin": "ABC124"
+   },
+   "match": false
+  },
+  {
+   "label": "one HIN missing: same name, make and model match",
+   "a": {
+    "name": "Wave",
+    "make": "Boston Whaler",
+    "model": "270",
+    "number": "",
+    "year": "",
+    "hin": "H1"
+   },
+   "b": {
+    "name": "wave",
+    "make": "boston whaler",
+    "model": "270",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "match": true
+  },
+  {
+   "label": "no HINs, model differs",
+   "a": {
+    "name": "Wave",
+    "make": "Boston Whaler",
+    "model": "270",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "b": {
+    "name": "Wave",
+    "make": "Boston Whaler",
+    "model": "280",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no HINs, name missing on one side",
+   "a": {
+    "name": "Wave",
+    "make": "Boston Whaler",
+    "model": "270",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "b": {
+    "name": "",
+    "make": "Boston Whaler",
+    "model": "270",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no HIN, name, make or model on either side: equal number and year match",
+   "a": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "X9",
+    "year": "2001",
+    "hin": ""
+   },
+   "b": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "X9",
+    "year": "2001",
+    "hin": ""
+   },
+   "match": true
+  },
+  {
+   "label": "no HINs, make only on both",
+   "a": {
+    "name": "",
+    "make": "Azimut",
+    "model": "",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "b": {
+    "name": "",
+    "make": " azimut",
+    "model": "",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "match": true
+  },
+  {
+   "label": "different HIN, same everything else",
+   "a": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "7",
+    "year": "2020",
+    "hin": "A1"
+   },
+   "b": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "7",
+    "year": "2020",
+    "hin": "B1"
+   },
+   "match": false
+  },
+  {
+   "label": "no HINs, number and year differ but name, make and model are equal",
+   "a": {
+    "name": "Wave",
+    "make": "BW",
+    "model": "270",
+    "number": "1",
+    "year": "2001",
+    "hin": ""
+   },
+   "b": {
+    "name": "Wave",
+    "make": "BW",
+    "model": "270",
+    "number": "2",
+    "year": "2002",
+    "hin": ""
+   },
+   "match": true
+  },
+  {
+   "label": "everything blank",
+   "a": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "b": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no HIN, name, make or model on either side: number differs",
+   "a": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "X9",
+    "year": "2001",
+    "hin": ""
+   },
+   "b": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "Y8",
+    "year": "2001",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "no HIN, name, make or model on either side: number and year blank",
+   "a": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "b": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "",
+    "year": "",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "number and year equal but one side has a HIN",
+   "a": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "X9",
+    "year": "2001",
+    "hin": "H1"
+   },
+   "b": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "X9",
+    "year": "2001",
+    "hin": ""
+   },
+   "match": false
+  },
+  {
+   "label": "number and year equal but one side has a name",
+   "a": {
+    "name": "Wave",
+    "make": "",
+    "model": "",
+    "number": "X9",
+    "year": "2001",
+    "hin": ""
+   },
+   "b": {
+    "name": "",
+    "make": "",
+    "model": "",
+    "number": "X9",
+    "year": "2001",
+    "hin": ""
+   },
+   "match": false
+  }
+ ],
+ "estimates": [
+  {
+   "id": "00000000-0000-4000-8000-000000000001",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-01-01T10:00:00Z",
+   "customer_first": "Jane",
+   "customer_last": "Smith",
+   "customer_phone": "(555) 111-2222",
+   "customer_email": "jane@x.com",
+   "boat_name": "Aqua",
+   "boat_make": "Sea Ray",
+   "boat_model": "320",
+   "hin": "abc 123",
+   "estimate_data": {
+    "clientCompany": "",
+    "boatNumber": "S1",
+    "boatYear": "2019"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000002",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-03-01T10:00:00Z",
+   "customer_first": "Jane",
+   "customer_last": "Smith",
+   "customer_phone": "555-111-2222",
+   "customer_email": "JANE@X.COM",
+   "boat_name": "Aqua II",
+   "boat_make": "Sea Ray",
+   "boat_model": "320",
+   "hin": "ABC123",
+   "estimate_data": {
+    "clientCompany": "Smith Marine",
+    "boatNumber": "S1B",
+    "boatYear": "2019"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000003",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-01T10:00:00Z",
+   "customer_first": "Jane",
+   "customer_last": "Smith",
+   "customer_phone": "(555) 111-2222",
+   "customer_email": "jane@x.com",
+   "boat_name": "Wave",
+   "boat_make": "Boston Whaler",
+   "boat_model": "270",
+   "hin": "",
+   "estimate_data": {}
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000004",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-15T10:00:00Z",
+   "customer_first": "Jane",
+   "customer_last": "Smith",
+   "customer_phone": "5551112222",
+   "customer_email": "",
+   "boat_name": "Wave",
+   "boat_make": "boston whaler",
+   "boat_model": "270",
+   "hin": "",
+   "estimate_data": {}
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000005",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-04-01T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "Orphan Boat",
+   "boat_make": "Nobody",
+   "boat_model": "1",
+   "hin": "ZZ9",
+   "estimate_data": {}
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000006",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-01-15T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "Azimut",
+   "boat_model": "50",
+   "hin": "HIN-1",
+   "estimate_data": {
+    "clientCompany": "Harbor Yachts"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000007",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-01-20T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "Azimut",
+   "boat_model": "55",
+   "hin": "HIN-2",
+   "estimate_data": {
+    "clientCompany": "harbor yachts "
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000008",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-02T10:00:00Z",
+   "customer_first": "Tom",
+   "customer_last": "Lee",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "",
+   "boat_model": "",
+   "hin": "",
+   "estimate_data": {
+    "clientCompany": "Harbor Yachts"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000009",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-10T10:00:00Z",
+   "customer_first": "Bob",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "",
+   "boat_model": "",
+   "hin": "",
+   "estimate_data": {
+    "boatNumber": "X9",
+    "boatYear": "2001"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000010",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-11T10:00:00Z",
+   "customer_first": "Bob",
+   "customer_last": "",
+   "customer_phone": "",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "",
+   "boat_model": "",
+   "hin": "",
+   "estimate_data": {
+    "boatNumber": "Y8",
+    "boatYear": "2002"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000011",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-12T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "555-999-0000",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "",
+   "boat_model": "",
+   "hin": "",
+   "estimate_data": null
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000012",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-13T10:00:00Z",
+   "customer_first": "",
+   "customer_last": "",
+   "customer_phone": "5559990000",
+   "customer_email": "",
+   "boat_name": "",
+   "boat_make": "",
+   "boat_model": "",
+   "hin": "",
+   "estimate_data": {}
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000013",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-14T10:00:00Z",
+   "customer_first": "Pat",
+   "customer_last": "Doe",
+   "customer_phone": "111",
+   "customer_email": "pat1@x.com",
+   "boat_name": "Pat Boat",
+   "boat_make": "Grady",
+   "boat_model": "White",
+   "hin": "",
+   "estimate_data": {}
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000014",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-16T10:00:00Z",
+   "customer_first": "Pat",
+   "customer_last": "Doe",
+   "customer_phone": "111",
+   "customer_email": "pat2@x.com",
+   "boat_name": "",
+   "boat_make": "",
+   "boat_model": "",
+   "hin": "",
+   "estimate_data": {}
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000015",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-17T10:00:00Z",
+   "customer_first": "Tie",
+   "customer_last": "",
+   "customer_phone": "1",
+   "customer_email": "tie@x.com",
+   "boat_name": "",
+   "boat_make": "",
+   "boat_model": "",
+   "hin": "",
+   "estimate_data": {}
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000016",
+   "user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "updated_at": "2026-02-17T10:00:00Z",
+   "customer_first": "Tie",
+   "customer_last": "",
+   "customer_phone": "2",
+   "customer_email": "tie@x.com",
+   "boat_name": "",
+   "boat_make": "",
+   "boat_model": "",
+   "hin": "",
+   "estimate_data": {}
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000020",
+   "user_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+   "updated_at": "2026-01-05T10:00:00Z",
+   "customer_first": "Jane",
+   "customer_last": "Smith",
+   "customer_phone": "555-111-2222",
+   "customer_email": "jane@x.com",
+   "boat_name": "Her Boat",
+   "boat_make": "Chaparral",
+   "boat_model": "21",
+   "hin": "",
+   "estimate_data": null
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000021",
+   "user_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+   "updated_at": "2026-01-06T10:00:00Z",
+   "customer_first": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+   "customer_last": "L",
+   "customer_phone": "1",
+   "customer_email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@x.com",
+   "boat_name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+   "boat_make": "M",
+   "boat_model": "X",
+   "hin": "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+   "estimate_data": {
+    "clientCompany": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "boatNumber": "9",
+    "boatYear": "2020"
+   }
+  }
+ ],
+ "expected": {
+  "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa": [
+   {
+    "company": "Smith Marine",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "555-111-2222",
+    "email": "JANE@X.COM",
+    "boats": [
+     {
+      "name": "Aqua II",
+      "make": "Sea Ray",
+      "model": "320",
+      "number": "S1B",
+      "year": "2019",
+      "hin": "ABC123"
+     },
+     {
+      "name": "Wave",
+      "make": "boston whaler",
+      "model": "270",
+      "number": "",
+      "year": "",
+      "hin": ""
+     }
+    ]
+   },
+   {
+    "company": "harbor yachts",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "email": "",
+    "boats": [
+     {
+      "name": "",
+      "make": "Azimut",
+      "model": "55",
+      "number": "",
+      "year": "",
+      "hin": "HIN-2"
+     },
+     {
+      "name": "",
+      "make": "Azimut",
+      "model": "50",
+      "number": "",
+      "year": "",
+      "hin": "HIN-1"
+     }
+    ]
+   },
+   {
+    "company": "Harbor Yachts",
+    "first_name": "Tom",
+    "last_name": "Lee",
+    "phone": "",
+    "email": "",
+    "boats": []
+   },
+   {
+    "company": "",
+    "first_name": "Bob",
+    "last_name": "",
+    "phone": "",
+    "email": "",
+    "boats": [
+     {
+      "name": "",
+      "make": "",
+      "model": "",
+      "number": "Y8",
+      "year": "2002",
+      "hin": ""
+     },
+     {
+      "name": "",
+      "make": "",
+      "model": "",
+      "number": "X9",
+      "year": "2001",
+      "hin": ""
+     }
+    ]
+   },
+   {
+    "company": "",
+    "first_name": "Pat",
+    "last_name": "Doe",
+    "phone": "111",
+    "email": "pat1@x.com",
+    "boats": [
+     {
+      "name": "Pat Boat",
+      "make": "Grady",
+      "model": "White",
+      "number": "",
+      "year": "",
+      "hin": ""
+     }
+    ]
+   },
+   {
+    "company": "",
+    "first_name": "Pat",
+    "last_name": "Doe",
+    "phone": "111",
+    "email": "pat2@x.com",
+    "boats": []
+   },
+   {
+    "company": "",
+    "first_name": "Tie",
+    "last_name": "",
+    "phone": "2",
+    "email": "tie@x.com",
+    "boats": []
+   },
+   {
+    "company": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "5559990000",
+    "email": "",
+    "boats": []
+   }
+  ],
+  "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb": [
+   {
+    "company": "",
+    "first_name": "Jane",
+    "last_name": "Smith",
+    "phone": "555-111-2222",
+    "email": "jane@x.com",
+    "boats": [
+     {
+      "name": "Her Boat",
+      "make": "Chaparral",
+      "model": "21",
+      "number": "",
+      "year": "",
+      "hin": ""
+     }
+    ]
+   },
+   {
+    "company": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "first_name": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "last_name": "L",
+    "phone": "1",
+    "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "boats": [
+     {
+      "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+      "make": "M",
+      "model": "X",
+      "number": "9",
+      "year": "2020",
+      "hin": "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"
+     }
+    ]
+   }
+  ]
+ }
+}
