@@ -16,6 +16,11 @@
   Header set Cache-Control "public, max-age=2592000"
 </FilesMatch>
 
+# Web app manifest: the browser checks it with the server before each use
+<FilesMatch "^manifest\.json$">
+  Header set Cache-Control "no-cache, must-revalidate"
+</FilesMatch>
+
 # ── Blocked Files ────────────────────────────────
 # Return 403 for _notes folders, the deploy state file, files with source, tool or
 # build file extensions, and the listed files in the folder that holds this file

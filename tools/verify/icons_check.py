@@ -6,7 +6,8 @@ Reads the files only; no server or browser. Every page that carries the shared h
 (/favicon.ico, /icons/chemcalc-icon.svg, /icons/chemcalc-apple-touch-icon-180.png) and links no other icon; the shared
 head block says the same; manifest.json parses, keeps its name, start address and colours, and lists exactly the five
 ChemCalc icons with their sizes, types and purposes; every icon file named by a page or the manifest exists, has its
-recorded SHA-256 and has the pixel size its name and the manifest give. Exit code 0 only if every check passes.
+recorded SHA-256 and has the pixel size its name and the manifest give; the three earlier icon file names hold the same
+bytes as the matching ChemCalc icons. Exit code 0 only if every check passes.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -49,7 +50,11 @@ WANTED_MANIFEST_ICONS = [
 ]
 KEPT_MANIFEST = {"name": "ChemCalc", "short_name": "ChemCalc", "start_url": "/index.html", "display": "standalone",
                  "background_color": "#1c1c1e", "theme_color": "#2c2c2e"}
-OLD_ICONS = ["icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"]
+OLD_ICONS = {
+    "icons/icon-180.png": "0eb3fa518c148a5b89848cdd07b1ad6e0146687039f5266a232870fe77b5bdd1",
+    "icons/icon-192.png": "ca9796ff2515d764334f1385ef9d00e0fcf5c838ecf5c68a69c6e8824a633edb",
+    "icons/icon-512.png": "3d410a509f57b0500999e59bc8753535551df0a685f194ff4ac91386094a82ca",
+}
 results = []
 
 
@@ -125,7 +130,9 @@ check("each ChemCalc png is as many pixels square as its name says",
       all(sizes.get(n) == (px, px) for n, px in PIXELS.items()), sizes)
 check("favicon.ico holds 16, 32 and 48 px images", (site / "favicon.ico").is_file() and ico_sizes(site / "favicon.ico") == [16, 32, 48],
       ico_sizes(site / "favicon.ico") if (site / "favicon.ico").is_file() else "missing")
-check("the earlier icons stay for home screens that still ask for them", all((site / n).is_file() for n in OLD_ICONS))
+check("the earlier icon file names exist and hold the ChemCalc icons they now stand for (%d files)" % len(OLD_ICONS),
+      all((site / n).is_file() for n in OLD_ICONS) and all(sha256(site / n) == want for n, want in OLD_ICONS.items()),
+      {n: sha256(site / n) for n, want in OLD_ICONS.items() if sha256(site / n) != want})
 
 print("%d of %d checks passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)
