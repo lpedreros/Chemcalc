@@ -25,7 +25,8 @@ sip.PORT = 9381
 FAKE = r"""
 (() => {
   const cfg = %s;
-  const st = window.__mock = { user: cfg.user, profile: cfg.profile, clients: cfg.clients, boats: cfg.boats, estimates: [], calls: [], next: 1, mode: cfg.mode, failClients: false };
+  const st = window.__mock = { user: cfg.user, profile: cfg.profile, clients: cfg.clients, boats: cfg.boats, estimates: [], calls: [], next: 1, mode: cfg.mode, failClients: false, hold: null };
+  if (cfg.hold) st.hold = new Promise(r => { st.release = r; });
   window.__errs = []; window.__alerts = [];
   window.addEventListener('error', e => window.__errs.push('error: ' + e.message));
   window.addEventListener('unhandledrejection', e => window.__errs.push('rejection: ' + (e.reason && e.reason.message || e.reason)));
@@ -40,7 +41,7 @@ FAKE = r"""
       select() { return api; }, eq(k, v) { q.filters.push([k, v]); return api; }, order() { return api; }, limit() { return api; }, not() { return api; },
       single() { q.single = true; return api; },
       insert(p) { q.op = 'insert'; q.payload = p; return api; }, update(p) { q.op = 'update'; q.payload = p; return api; }, delete() { q.op = 'delete'; return api; },
-      then(res, rej) { return Promise.resolve().then(() => run(q)).then(res, rej); }
+      then(res, rej) { return Promise.resolve().then(() => (st.hold && q.table === 'clients' && q.op === 'select') ? st.hold.then(() => run(q)) : run(q)).then(res, rej); }
     };
     return api;
   }
@@ -116,7 +117,7 @@ def check(label, ok, detail=""):
 
 
 class Page:
-    def __init__(self, base, user=USER, profile=PRO, mode="ok", clients=CLIENTS, boats=BOATS, path="/estimate.html", block=()):
+    def __init__(self, base, user=USER, profile=PRO, mode="ok", clients=CLIENTS, boats=BOATS, path="/estimate.html", block=(), hold=False):
         self.br = sip.Browser(width=1280, height=900)
         self.thrown = []
         read = self.br.ws._msg
@@ -129,7 +130,7 @@ class Page:
             return m
         self.br.ws._msg = spy
         self.br.ws.call("Network.enable"); self.br.ws.call("Network.setBlockedURLs", {"urls": BLOCK + ["*ipapi.co*", "*cdn.botpress*"] + list(block)})
-        cfg = {"user": user, "profile": profile, "mode": mode, "clients": json.loads(json.dumps(clients)), "boats": json.loads(json.dumps(boats))}
+        cfg = {"user": user, "profile": profile, "mode": mode, "clients": json.loads(json.dumps(clients)), "boats": json.loads(json.dumps(boats)), "hold": hold}
         self.br.open(base + path, FAKE % json.dumps(cfg))
         time.sleep(0.8)
 
@@ -494,6 +495,31 @@ def scenario_unlink(base):
         p.close()
 
 
+def scenario_stale_load(base):
+    p = Page(base, hold=True)
+    try:
+        check("a load that has not returned yet shows nothing", present(p) == [False, False, False], present(p))
+        p.ev("hideSavedClients(); 1")
+        p.ev("window.__mock.release(); 1"); time.sleep(0.6)
+        check("a client list that arrives after the section was hidden (sign-out) is dropped", present(p) == [False, False, False] and p.ev("[_clients.length, _clientBoats.length, _clientsAvailable]") == [0, 0, False],
+              [present(p), p.ev("[_clients.length, _clientBoats.length, _clientsAvailable]")])
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+    p = Page(base, hold=True)
+    try:
+        p.ev("currentUser = { id: 'someone-else' }; 1")
+        p.ev("window.__mock.release(); 1"); time.sleep(0.6)
+        check("a client list that arrives after a different user signed in is dropped", present(p) == [False, False, False] and p.ev("[_clients.length, _clientsAvailable]") == [0, False], [present(p), p.ev("_clients.length")])
+    finally:
+        p.close()
+    p = Page(base)
+    try:
+        check("the same list is shown when nothing changed in between", present(p)[:2] == [True, True] and p.ev("_clients.length") == 3, present(p))
+    finally:
+        p.close()
+
+
 def scenario_outside_hosts(base):
     for host in ("cdn.jsdelivr.net", "code.jquery.com", "stackpath.bootstrapcdn.com", "cdnjs.cloudflare.com"):
         p = Page(base, clients=DEALER, boats=dealer_boats(), block=["*" + host + "*"])
@@ -705,7 +731,7 @@ def main():
     if baseline:
         bsrv, bbase = serve(baseline)
     try:
-        for f in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_account, scenario_contrast):
+        for f in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_stale_load, scenario_account, scenario_contrast):
             try:
                 f(base)
             except Exception as e:

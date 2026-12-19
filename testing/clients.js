@@ -151,6 +151,7 @@ var _clientsAvailable = false;
 var _clientId = null;         // client linked to the estimate on screen
 var _boatId = null;           // boat linked to the estimate on screen
 var _clientGen = 0;           // bumped whenever the client or boat link changes
+var _clientLoadGen = 0;       // bumped by every load and every hide
 var _clientSaveChain = Promise.resolve();
 var _clientEditing = null;    // { kind: 'client'|'boat'|'new-client'|'new-boat', id }
 
@@ -167,16 +168,26 @@ function scByCreated(a, b) {
 }
 
 /* ── Load ───────────────────────────────────────────────── */
+function scSignedInId() {
+  var user = typeof getUser === 'function' ? getUser() : null;
+  return user && user.id ? user.id : '';
+}
+
 async function loadSavedClients() {
   if (typeof _sb === 'undefined' || !_sb) return;
+  var loadGen = ++_clientLoadGen;
+  var userId = scSignedInId();
+  var stale = function () { return loadGen !== _clientLoadGen || scSignedInId() !== userId; };
   var cRes, bRes;
   try {
     cRes = await _sb.from('clients').select('*').order('created_at', { ascending: true }).order('id', { ascending: true });
+    if (stale()) return;
     if (cRes.error) { hideSavedClients(); return; }
     bRes = await _sb.from('client_boats').select('*').order('created_at', { ascending: true }).order('id', { ascending: true });
+    if (stale()) return;
     if (bRes.error) { hideSavedClients(); return; }
   } catch (e) {
-    hideSavedClients();
+    if (!stale()) hideSavedClients();
     return;
   }
   _clients = cRes.data || [];
@@ -189,6 +200,7 @@ async function loadSavedClients() {
 
 /* Removes the Find a saved client field, the Saved boats list and the Saved Clients section, and forgets every saved client. */
 function hideSavedClients() {
+  _clientLoadGen++;
   _clientsAvailable = false;
   _clients = [];
   _clientBoats = [];
