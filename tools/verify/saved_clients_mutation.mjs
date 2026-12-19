@@ -18,23 +18,26 @@ const IMPORT = `${SC}/20261218000100_saved_clients_import.sql`;
 const JS = 'testing/clients.js';
 
 const MUTANTS = [
-  ['schema: a boat insert no longer requires the client to be the caller\'s', SCHEMA, `    auth.uid() = user_id
-    and exists (select 1 from public.clients c where c.id = client_id and c.user_id = auth.uid()));
-create policy "Users can update their own client boats"`, `    auth.uid() = user_id);
+  ['schema: a boat insert no longer requires the client to be the caller\'s', SCHEMA, `    (select auth.uid()) = user_id
+    and exists (select 1 from public.clients c where c.id = client_id and c.user_id = (select auth.uid())));
+create policy "Users can update their own client boats"`, `    (select auth.uid()) = user_id);
 create policy "Users can update their own client boats"`],
   ['schema: a boat update no longer requires the client to be the caller\'s', SCHEMA, `  with check (
-    auth.uid() = user_id
-    and exists (select 1 from public.clients c where c.id = client_id and c.user_id = auth.uid()));
-create policy "Users can delete their own client boats"`, `  with check (auth.uid() = user_id);
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.clients c where c.id = client_id and c.user_id = (select auth.uid())));
+create policy "Users can delete their own client boats"`, `  with check ((select auth.uid()) = user_id);
 create policy "Users can delete their own client boats"`],
-  ['schema: anon keeps its privileges on clients', SCHEMA, 'revoke all on public.clients from public, anon;', ''],
+  ['schema: anon keeps its privileges on clients', SCHEMA, 'revoke all on public.clients from public, anon, authenticated;', 'revoke all on public.clients from authenticated;'],
   ['schema: the email limit is gone', SCHEMA, ' and char_length(email) <= 254', ''],
   ['schema: the boat name limit is gone', SCHEMA, 'char_length(name) <= 200 and char_length(make)', 'char_length(make)'],
   ['schema: deleting a client no longer deletes its boats', SCHEMA, 'client_id  uuid not null references public.clients(id) on delete cascade', 'client_id  uuid not null references public.clients(id) on delete restrict'],
   ['schema: deleting a user no longer deletes their clients', SCHEMA, 'user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,\n  company', 'user_id    uuid not null default auth.uid() references auth.users(id) on delete restrict,\n  company'],
-  ['schema: every user can read every client', SCHEMA, 'for select to authenticated using (auth.uid() = user_id);\ncreate policy "Users can insert their own clients"', 'for select to authenticated using (true);\ncreate policy "Users can insert their own clients"'],
+  ['schema: every user can read every client', SCHEMA, 'for select to authenticated using ((select auth.uid()) = user_id);\ncreate policy "Users can insert their own clients"', 'for select to authenticated using (true);\ncreate policy "Users can insert their own clients"'],
   ['schema: the updated_at trigger on clients is gone', SCHEMA, 'create trigger set_updated_at before update on public.clients\n  for each row execute procedure public.update_updated_at();', ''],
   ['schema: the user id has no default', SCHEMA, 'user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,\n  company', 'user_id    uuid not null references auth.users(id) on delete cascade,\n  company'],
+  ['schema: authenticated keeps the privileges it gets by default', SCHEMA, 'revoke all on public.clients from public, anon, authenticated;', 'revoke all on public.clients from public, anon;'],
+  ['schema: the post-flight does not look at what authenticated holds', SCHEMA, "has_table_privilege('authenticated', ('public.' || t)::regclass, 'truncate,references,trigger')", "false"],
+  ['schema: the post-flight checks anon only for the four row privileges', SCHEMA, "'select,insert,update,delete,truncate,references,trigger'", "'select,insert,update,delete'"],
   ['import SQL: the preview flag no longer stops the import', IMPORT, '  if preview_only then', '  if false then'],
   ['import SQL: imported clients take the moment of import as their last-changed time', IMPORT, "now() + ord * interval '1 microsecond', coalesce(src_at, now())\n      from sc_c", "now() + ord * interval '1 microsecond', now()\n      from sc_c"],
   ['import SQL: imported boats take the moment of import as their last-changed time', IMPORT, "now() + ord * interval '1 microsecond', coalesce(src_at, now())\n      from sc_b", "now() + ord * interval '1 microsecond', now()\n      from sc_b"],

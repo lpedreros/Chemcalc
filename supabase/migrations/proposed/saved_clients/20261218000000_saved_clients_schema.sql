@@ -9,8 +9,8 @@
 --   3. length limits (200 characters per text field, 254 for email), indexes on user_id and client_id, updated_at triggers
 --   4. row level security on both tables; policies for the authenticated role only: select, insert, update, delete where
 --      auth.uid() = user_id. On client_boats, insert and update also require that client_id belongs to auth.uid()
---   5. grants: authenticated gets the four row privileges; anon gets nothing
---   6. post-flight: RLS on, four policies per table, none of them for anon, no privilege for anon
+--   5. grants: everything is revoked from public, anon and authenticated, then authenticated gets the four row privileges
+--   6. post-flight: RLS on, four policies per table, none of them for anon, no privilege for anon, authenticated holds only the four row privileges
 -- Idempotent. Rollback: rollback.sql next to this file.
 -- ============================================================================
 begin;
@@ -77,35 +77,35 @@ drop policy if exists "Users can insert their own clients" on public.clients;
 drop policy if exists "Users can update their own clients" on public.clients;
 drop policy if exists "Users can delete their own clients" on public.clients;
 create policy "Users can read their own clients" on public.clients
-  for select to authenticated using (auth.uid() = user_id);
+  for select to authenticated using ((select auth.uid()) = user_id);
 create policy "Users can insert their own clients" on public.clients
-  for insert to authenticated with check (auth.uid() = user_id);
+  for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "Users can update their own clients" on public.clients
-  for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "Users can delete their own clients" on public.clients
-  for delete to authenticated using (auth.uid() = user_id);
+  for delete to authenticated using ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can read their own client boats" on public.client_boats;
 drop policy if exists "Users can insert their own client boats" on public.client_boats;
 drop policy if exists "Users can update their own client boats" on public.client_boats;
 drop policy if exists "Users can delete their own client boats" on public.client_boats;
 create policy "Users can read their own client boats" on public.client_boats
-  for select to authenticated using (auth.uid() = user_id);
+  for select to authenticated using ((select auth.uid()) = user_id);
 create policy "Users can insert their own client boats" on public.client_boats
   for insert to authenticated with check (
-    auth.uid() = user_id
-    and exists (select 1 from public.clients c where c.id = client_id and c.user_id = auth.uid()));
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.clients c where c.id = client_id and c.user_id = (select auth.uid())));
 create policy "Users can update their own client boats" on public.client_boats
   for update to authenticated
-  using (auth.uid() = user_id)
+  using ((select auth.uid()) = user_id)
   with check (
-    auth.uid() = user_id
-    and exists (select 1 from public.clients c where c.id = client_id and c.user_id = auth.uid()));
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.clients c where c.id = client_id and c.user_id = (select auth.uid())));
 create policy "Users can delete their own client boats" on public.client_boats
-  for delete to authenticated using (auth.uid() = user_id);
+  for delete to authenticated using ((select auth.uid()) = user_id);
 
-revoke all on public.clients from public, anon;
-revoke all on public.client_boats from public, anon;
+revoke all on public.clients from public, anon, authenticated;
+revoke all on public.client_boats from public, anon, authenticated;
 grant select, insert, update, delete on public.clients to authenticated;
 grant select, insert, update, delete on public.client_boats to authenticated;
 
@@ -126,8 +126,11 @@ begin
                 and not ('authenticated' = any (roles))) then
       raise exception 'public.% has a policy that is not for authenticated only', t;
     end if;
-    if has_table_privilege('anon', ('public.' || t)::regclass, 'select,insert,update,delete') then
+    if has_table_privilege('anon', ('public.' || t)::regclass, 'select,insert,update,delete,truncate,references,trigger') then
       raise exception 'anon holds a privilege on public.%', t;
+    end if;
+    if has_table_privilege('authenticated', ('public.' || t)::regclass, 'truncate,references,trigger') then
+      raise exception 'authenticated holds more than the four row privileges on public.%', t;
     end if;
   end loop;
 end $$;

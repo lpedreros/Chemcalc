@@ -129,11 +129,41 @@ test('the schema refuses, changing nothing, when public.update_updated_at() is m
 
 test('the post-flight catches a table left readable by anon', async () => {
   const db = await baseDb({ schema: false });
-  const broken = SCHEMA.replace('revoke all on public.clients from public, anon;', '');
+  const broken = SCHEMA.replace('revoke all on public.clients from public, anon, authenticated;', '');
   assert.notEqual(broken, SCHEMA);
   const r = await runScript(db, broken);
   assert.equal(r.ok, false);
   assert.match(r.message, /anon holds a privilege/);
+});
+
+test('authenticated holds exactly select, insert, update and delete on both tables, and is refused truncate, references and trigger', async () => {
+  const db = await baseDb();
+  for (const t of ['clients', 'client_boats']) {
+    for (const [priv, want] of [['select', true], ['insert', true], ['update', true], ['delete', true], ['truncate', false], ['references', false], ['trigger', false]]) {
+      const r = (await rows(db, `select has_table_privilege('authenticated', 'public.${t}', '${priv}') h, has_table_privilege('anon', 'public.${t}', '${priv}') a`))[0];
+      assert.equal(r.h, want, `authenticated ${priv} on ${t}`);
+      assert.equal(r.a, false, `anon ${priv} on ${t}`);
+    }
+    await failsWith(as(db, 'authenticated', A, (tx) => tx.query(`truncate public.${t}`)), /permission denied/);
+  }
+});
+
+test('the post-flight catches authenticated keeping truncate, references or trigger', async () => {
+  const db = await baseDb({ schema: false });
+  const broken = SCHEMA.replace('revoke all on public.clients from public, anon, authenticated;', 'revoke all on public.clients from public, anon;');
+  assert.notEqual(broken, SCHEMA);
+  const r = await runScript(db, broken);
+  assert.equal(r.ok, false);
+  assert.match(r.message, /authenticated holds more than the four row privileges on public\.clients/);
+});
+
+test('the post-flight catches anon keeping only truncate, references or trigger', async () => {
+  const db = await baseDb({ schema: false });
+  const broken = SCHEMA.replace('revoke all on public.clients from public, anon, authenticated;', 'revoke select, insert, update, delete on public.clients from public, anon, authenticated;');
+  assert.notEqual(broken, SCHEMA);
+  const r = await runScript(db, broken);
+  assert.equal(r.ok, false);
+  assert.match(r.message, /anon holds a privilege on public\.clients/);
 });
 
 test('rollback drops both tables, twice, and touches nothing else', async () => {
