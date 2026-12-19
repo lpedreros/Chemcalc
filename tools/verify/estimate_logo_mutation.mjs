@@ -1,7 +1,8 @@
 // Mutation check for the browser side of the logo copy: ONE rule is changed at a time in a copy of estimate.js, trello.js or auth.js and a test must fail.
 //   node tools/verify/estimate_logo_mutation.mjs [--only <substring>] [--jobs 4]
 // Mutants in the logic (estimate.js, the catch-up in trello.js, auth.js) run estimate_logo_client.test.mjs (node, vm; fast, in parallel).
-// Mutants in the shrink (trello.js _snapShrink / _snapLogo) run `estimate_snapshot_browser_check.py shrink` in a real headless browser, ONE AT A TIME
+// Mutants in the shrink (trello.js _snapShrink / _snapLogo) run `estimate_snapshot_browser_check.py shrink` in a real headless browser, --browsers (4) at a time,
+// each in a browser of its own on a DevTools port it claims
 // pass --skip-browser to leave them out.
 // A mutant no test notices is a SURVIVOR; a mutant that could not be built or whose run failed to load is an ERROR; either one exits 1.
 import { workDir, removeTree } from './checks_dir.mjs';
@@ -17,6 +18,7 @@ const SRC = { 'estimate.js': read('estimate.js'), 'trello.js': read('trello.js')
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const jobs = args.includes('--jobs') ? Number(args[args.indexOf('--jobs') + 1]) : 4;
+const browsers = args.includes('--browsers') ? Number(args[args.indexOf('--browsers') + 1]) : 4;
 const skipBrowser = args.includes('--skip-browser');
 
 // Mutants that cannot change behaviour. Name -> why.
@@ -139,8 +141,11 @@ const todo = M.filter((x) => !only || x.name.includes(only));
 const nodeTodo = todo.filter((x) => !x.browser), browserTodo = skipBrowser ? [] : todo.filter((x) => x.browser);
 const results = []; let next = 0;
 const log = (r) => process.stderr.write(`${r.status === 'SURVIVED' ? '!!' : '..'} ${r.x.name} ${r.status}${r.by?.length ? ' by ' + r.by.slice(0, 2).join(' / ') : ''}\n`);
-await Promise.all(Array.from({ length: jobs }, async () => { while (next < nodeTodo.length) { const i = next++; const r = await run(nodeTodo[i], i); results.push(r); log(r); } }));
-for (const [i, x] of browserTodo.entries()) { const r = await run(x, 1000 + i); results.push(r); log(r); }   // one browser at a time
+let nextBrowser = 0;
+await Promise.all([
+  ...Array.from({ length: jobs }, async () => { while (next < nodeTodo.length) { const i = next++; const r = await run(nodeTodo[i], i); results.push(r); log(r); } }),
+  ...Array.from({ length: browsers }, async () => { while (nextBrowser < browserTodo.length) { const i = nextBrowser++; const r = await run(browserTodo[i], 1000 + i); results.push(r); log(r); } }),
+]);
 removeTree(dir);
 
 results.sort((a, b) => a.x.name.localeCompare(b.x.name));

@@ -1,17 +1,22 @@
 // Mutation check for the saved clients tables, the import and the estimator's matching code: changes ONE rule at a time in a copy
 // and requires the rehearsal tests (PGlite) to fail.
-//   node tools/verify/saved_clients_mutation.mjs [--only <substring>]
+//   node tools/verify/saved_clients_mutation.mjs [--only <substring>] [--jobs 8] [--every-test]
 // The copy holds supabase/migrations/proposed/saved_clients, the replica of supabase/migrations/proposed/trello_vault (with its node_modules)
 // and testing/clients.js. A mutant the tests do not notice is a SURVIVOR and the script exits 1; so does one that cannot be built.
 // Not mutated: the WITH CHECK of the clients update policy. Postgres also applies the select policy to the new row, so dropping or loosening it changes nothing.
+// Mutants run at the same time (--jobs), each worker in a copy of its own. A mutant is killed as soon as one test fails, and only the test files that load the
+// mutated file run (SEES); --every-test runs every file for every mutant and prints which files failed.
 import { workDir, removeTree } from './checks_dir.mjs';
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+const jobs = process.argv.includes('--jobs') ? Number(process.argv[process.argv.indexOf('--jobs') + 1]) : Math.min(8, availableParallelism());
+const everyTest = process.argv.includes('--every-test');
 const SC = 'supabase/migrations/proposed/saved_clients';
 const SCHEMA = `${SC}/20261218000000_saved_clients_schema.sql`;
 const IMPORT = `${SC}/20261218000100_saved_clients_import.sql`;
@@ -72,31 +77,64 @@ create policy "Users can delete their own client boats"`],
   ['JS: values are not cut to the limits', JS, 'function scClean(v, max) { return scTrim(v).slice(0, max); }', 'function scClean(v, max) { return scTrim(v); }'],
 ];
 
-const work = workDir('saved-clients-mutation-');
-const mk = (rel) => join(work, rel);
-for (const rel of ['supabase/migrations/proposed/saved_clients', 'supabase/migrations/proposed/trello_vault']) cpSync(join(REPO, rel), mk(rel), { recursive: true });
-cpSync(join(REPO, JS), mk(JS));
+const TEST_FILES = ['schema.test.mjs', 'import.test.mjs'];
+const SEES = { [SCHEMA]: TEST_FILES, [IMPORT]: ['import.test.mjs'], [JS]: ['import.test.mjs'] };   // the test files that load each mutated file
 
-function runTests() {
-  const r = spawnSync(process.execPath, ['--test', 'test/*.test.mjs'], { cwd: mk(SC), encoding: 'utf8', timeout: 300000 });
-  return r;
+const workers = Array.from({ length: Math.max(1, Math.min(jobs, MUTANTS.length)) }, (_, i) => {
+  const dir = workDir('saved-clients-mutation-');
+  for (const rel of [`${SC}`, 'supabase/migrations/proposed/trello_vault']) cpSync(join(REPO, rel), join(dir, rel), { recursive: true });
+  cpSync(join(REPO, JS), join(dir, JS));
+  return dir;
+});
+
+/** One test file in a worker's copy; with stopAtFirst it is stopped at the first failing test. Resolves to { failed, out }. */
+function runFile(dir, file, stopAtFirst) {
+  return new Promise((resolve) => {
+    const p = spawn(process.execPath, ['--test-reporter=spec', join('test', file)], { cwd: join(dir, SC), stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', stopped = false;
+    const take = (d) => { out += d; if (stopAtFirst && !stopped && /^\s*✖/m.test(out)) { stopped = true; p.kill(); } };
+    p.stdout.on('data', take); p.stderr.on('data', take);
+    const timer = setTimeout(() => { stopped = true; p.kill(); }, 300000);
+    p.on('close', (code) => { clearTimeout(timer); resolve({ failed: stopped || code !== 0, out }); });
+  });
 }
-const base = runTests();
-if (base.status !== 0) { console.log('FAIL  the unmutated copy does not pass its own tests'); console.log((base.stdout + base.stderr).split('\n').slice(-30).join('\n')); removeTree(work); process.exit(1); }
+
+const base = await Promise.all(TEST_FILES.map((f) => runFile(workers[0], f, false)));
+if (base.some((r) => r.failed)) {
+  console.log('FAIL  the unmutated copy does not pass its own tests');
+  console.log(base.map((r) => r.out).join('\n').split('\n').slice(-30).join('\n'));
+  for (const w of workers) removeTree(w);
+  process.exit(1);
+}
 console.log('PASS  the unmutated copy passes its tests');
 
-let killed = 0, survivors = [], errors = [];
-for (const [name, file, from, to] of MUTANTS) {
-  if (only && !name.includes(only)) continue;
-  const path = mk(file);
-  const text = readFileSync(path, 'utf8');
-  const parts = text.split(from);
-  if (parts.length !== 2) { errors.push(`${name} (the text to change occurs ${parts.length - 1} times)`); console.log(`ERROR ${name}`); continue; }
-  writeFileSync(path, parts.join(to));
-  const r = runTests();
-  writeFileSync(path, text);
-  if (r.status !== 0) { killed++; console.log(`PASS  killed: ${name}`); } else { survivors.push(name); console.log(`FAIL  SURVIVOR: ${name}`); }
+const todo = MUTANTS.filter(([name]) => !only || name.includes(only));
+const results = new Array(todo.length);
+let next = 0;
+await Promise.all(workers.map(async (dir) => {
+  while (next < todo.length) {
+    const i = next++;
+    const [name, file, from, to] = todo[i];
+    const path = join(dir, file);
+    const text = readFileSync(path, 'utf8');
+    const parts = text.split(from);
+    if (parts.length !== 2) { results[i] = { name, error: `${name} (the text to change occurs ${parts.length - 1} times)` }; continue; }
+    writeFileSync(path, parts.join(to));
+    let killedBy = [];
+    try {
+      if (everyTest) killedBy = (await Promise.all(TEST_FILES.map(async (f) => [f, (await runFile(dir, f, false)).failed]))).filter(([, failed]) => failed).map(([f]) => f);
+      else for (const f of SEES[file]) { if ((await runFile(dir, f, true)).failed) { killedBy = [f]; break; } }
+    } finally { writeFileSync(path, text); }
+    results[i] = { name, killed: killedBy.length > 0, killedBy };
+  }
+}));
+for (const w of workers) removeTree(w);
+
+let killed = 0; const survivors = [], errors = [];
+for (const r of results) {
+  if (r.error) { errors.push(r.error); console.log(`ERROR ${r.name}`); }
+  else if (r.killed) { killed++; console.log(`PASS  killed: ${r.name}${everyTest ? '  [' + r.killedBy.join(', ') + ']' : ''}`); }
+  else { survivors.push(r.name); console.log(`FAIL  SURVIVOR: ${r.name}`); }
 }
-removeTree(work);
 console.log(`${killed} killed, ${survivors.length} survivors, ${errors.length} errors`);
 process.exit(survivors.length || errors.length ? 1 : 0);
