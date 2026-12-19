@@ -2,8 +2,8 @@
 
 Branch `clear-testing`. Nothing here was applied. Labels: **Verified** = I ran it (local PGlite replica unless said otherwise), **Read** = I read it in source, **Inferred** = reasoning only.
 
-**Result:** 23 of 23 tests pass. Run: `(cd ../trello_vault && npm install) && cd ../saved_clients && npm test` (it reuses the replica and `node_modules` of `../trello_vault`).
-`node tools/verify/saved_clients_mutation.mjs` (it also needs `testing/clients.js`) changes one rule at a time in a copy (38 mutants: the policies, grants, limits, cascades, trigger, the matching rules and their order in the SQL, and the matching rules in `testing/clients.js`) and requires the tests to fail: all 38 are caught.
+**Result:** 24 of 24 tests pass. Run: `(cd ../trello_vault && npm install) && cd ../saved_clients && npm test` (it reuses the replica and `node_modules` of `../trello_vault`).
+`node tools/verify/saved_clients_mutation.mjs` (it also needs `testing/clients.js`) changes one rule at a time in a copy (45 mutants: the policies, grants, limits, cascades, trigger, the matching rules and their order in the SQL, and the matching rules in `testing/clients.js`) and requires the tests to fail: all 45 are caught.
 
 ## Files
 | File | What |
@@ -11,7 +11,7 @@ Branch `clear-testing`. Nothing here was applied. Labels: **Verified** = I ran i
 | `20261218000000_saved_clients_schema.sql` | `public.clients` and `public.client_boats`, length limits, indexes, `updated_at` triggers, row level security (authenticated only, four policies per table, boats also need the client to be the caller's), grants (everything revoked from public, anon and authenticated, then authenticated gets the four row privileges; anon none; the policies write `(select auth.uid())`), pre-flight and post-flight. One transaction, idempotent |
 | `20261218000100_saved_clients_import.sql` | The one-time import from `public.estimates`, per user. Idempotent. Its match functions sit between two marker lines so the tests can run them on their own |
 | `rollback.sql` | Drops both tables. Saved estimates are not touched |
-| `test/schema.test.mjs` | 13 tests: privileges (including that authenticated is refused truncate, references and trigger), RLS across two users, cascades, limits, trigger, pre-flight, post-flight, rollback |
+| `test/schema.test.mjs` | 14 tests: privileges (including that authenticated is refused truncate, references and trigger), RLS across two users, cascades, limits, trigger, pre-flight, post-flight, rollback |
 | `test/import.test.mjs` | 10 tests: the shared matching fixture through the SQL and through `testing/clients.js`, the import, a second run, existing clients, skipped estimates, refusal without the schema, the preview flag, the carried `updated_at` |
 | `test/fixtures/matching.json` | The one shared fixture: 25 client pairs, 20 boat pairs, 28 estimates for two users (a dealer with three contacts and several boats among them), and the expected clients and boats |
 | `test/helpers.mjs`, `package.json` | Helpers (replica, loaders, a JavaScript twin of the import built on the estimator's own functions) |
