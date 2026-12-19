@@ -1658,6 +1658,7 @@ function fallbackShare(title, text) {
 
 function newEstimate() {
   if (confirm('Start a new estimate? Unsaved changes will be lost.')) {
+    if (document.getElementById('estimateName')) document.getElementById('estimateName').value = '';
     if (document.getElementById('clientCompany')) document.getElementById('clientCompany').value = '';
     document.getElementById('clientFirst').value = '';
     document.getElementById('clientLast').value = '';

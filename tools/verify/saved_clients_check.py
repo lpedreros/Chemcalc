@@ -818,6 +818,13 @@ def scenario_estimate_links(base):
     finally:
         p.close()
 
+    p = Page(base)
+    try:
+        p.setf(estimateName="Old job"); p.ev("newEstimate(); 1")
+        check("New Estimate empties the Estimate Name", p.val("estimateName") == [""] and p.ev("collectEstimateData().estimateName") == "" and p.ev("document.getElementById('printEstNameBlock').style.display") == "none", [p.val("estimateName"), p.ev("document.getElementById('printEstNameBlock').style.display")])
+    finally:
+        p.close()
+
 
 def serve(root):
     handler = type("S", (Site,), {"root": str(root)})
