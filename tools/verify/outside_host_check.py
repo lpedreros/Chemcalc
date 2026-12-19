@@ -10,12 +10,12 @@ Log In dialogs, calculator results, Related Products, the QR code on print, the 
 links, and the History list. Not probed (the libraries' own jobs): styling (Bootstrap CSS), the Donate
 dialog (Bootstrap and jQuery), and drag-to-reorder (SortableJS). An error a library throws when
 the library it needs is blocked is listed, not failed. CHEMCALC_SITE points it at another tree.
-The browser runs with its extensions off.
-DevTools port 9376.
+The browser runs with its extensions off. The five modes load the pages at the same time, each in a browser of its own.
+DevTools port 9376, then the next free ones.
 """
 import sys
 sys.dont_write_bytecode = True
-import http.server, json, sys, threading, time
+import concurrent.futures, http.server, json, sys, threading, time
 
 import save_in_place_check as sip
 from batch_1212_check import BLOCK, B8_DATA
@@ -65,39 +65,47 @@ def main():
              "grand_total": 3070, "created_at": "2026-10-07T12:00:00Z", "status": "draft"}]
     cfg = {"user": sip.USER, "profile": sip.PRO, "rows": ROWS, "data": {"E1": sip.saved()}, "dup": None}
     result = {}
-    try:
-        for mode in ("all allowed",) + HOSTS:
-            br = sip.Browser(width=1280, height=900)
-            thrown = []
-            read = br.ws._msg
 
-            def spy(read=read, thrown=thrown):
-                m = read()
-                if m.get("method") == "Runtime.exceptionThrown":
-                    d = m["params"]["exceptionDetails"]; frames = (d.get("stackTrace") or {}).get("callFrames") or [{}]
-                    thrown.append(((d.get("url") or frames[0].get("url") or ""), ((d.get("exception") or {}).get("description") or d.get("text") or "").split("\n")[0][:110]))
-                return m
-            br.ws._msg = spy
-            try:
-                br.ws.call("Network.enable"); br.ws.call("Network.setCacheDisabled", {"cacheDisabled": True})
-                br.ws.call("Network.setBlockedURLs", {"urls": BLOCK + ([] if mode == "all allowed" else ["*%s*" % mode])})
-                for page in PAGES:
-                    del thrown[:]
-                    br.ws.call("Page.navigate", {"url": "%s/%s.html" % (base, page)}); br.ws.wait_event("Page.loadEventFired"); time.sleep(1.6)
-                    ok = probes(br, page)
-                    time.sleep(0.2); br.ev("1")   # wait for queued exception events to arrive
-                    result[mode, page] = {"probes": ok, "errors": list(thrown)}
-                # the signed-in paths, against the fake Supabase client
-                for label, path, probe in (("draft link", "/estimate.html?draft=E1", "document.querySelectorAll('.repair-card').length === 3 && document.getElementById('clientFirst').value === 'Ada'"),
-                                           ("History list", "/history.html", "document.body.innerText.includes('TE-20261007-1078')")):
-                    del thrown[:]
-                    br.open(base + path, sip.FAKE % json.dumps(cfg)); time.sleep(1.0)
-                    good = br.ev(probe); br.ev("1")
-                    page = path.split(".")[0].strip("/")
-                    result[mode, page]["probes"][label] = good
-                    result[mode, page]["errors"] += list(thrown)
-            finally:
-                br.close()
+    def load(mode):
+        br = sip.Browser(width=1280, height=900)
+        thrown = []
+        read = br.ws._msg
+
+        def spy(read=read, thrown=thrown):
+            m = read()
+            if m.get("method") == "Runtime.exceptionThrown":
+                d = m["params"]["exceptionDetails"]; frames = (d.get("stackTrace") or {}).get("callFrames") or [{}]
+                thrown.append(((d.get("url") or frames[0].get("url") or ""), ((d.get("exception") or {}).get("description") or d.get("text") or "").split("\n")[0][:110]))
+            return m
+        br.ws._msg = spy
+        found = {}
+        try:
+            br.ws.call("Network.enable"); br.ws.call("Network.setCacheDisabled", {"cacheDisabled": True})
+            br.ws.call("Network.setBlockedURLs", {"urls": BLOCK + ([] if mode == "all allowed" else ["*%s*" % mode])})
+            for page in PAGES:
+                del thrown[:]
+                br.ws.call("Page.navigate", {"url": "%s/%s.html" % (base, page)}); br.ws.wait_event("Page.loadEventFired"); time.sleep(1.6)
+                ok = probes(br, page)
+                time.sleep(0.2); br.ev("1")   # wait for queued exception events to arrive
+                found[page] = {"probes": ok, "errors": list(thrown)}
+            # the signed-in paths, against the fake Supabase client
+            for label, path, probe in (("draft link", "/estimate.html?draft=E1", "document.querySelectorAll('.repair-card').length === 3 && document.getElementById('clientFirst').value === 'Ada'"),
+                                       ("History list", "/history.html", "document.body.innerText.includes('TE-20261007-1078')")):
+                del thrown[:]
+                br.open(base + path, sip.FAKE % json.dumps(cfg)); time.sleep(1.0)
+                good = br.ev(probe); br.ev("1")
+                page = path.split(".")[0].strip("/")
+                found[page]["probes"][label] = good
+                found[page]["errors"] += list(thrown)
+        finally:
+            br.close()
+        return mode, found
+
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+            for mode, found in pool.map(load, ("all allowed",) + HOSTS):
+                for page, value in found.items():
+                    result[mode, page] = value
     finally:
         srv.shutdown()
 

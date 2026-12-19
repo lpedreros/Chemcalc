@@ -217,7 +217,7 @@ class Browser2(base.Browser):
                 (ws or self.ws).call("Page.bringToFront"); time.sleep(1.5)
 
     def new_tab(self):
-        req = urllib.request.Request("http://127.0.0.1:%d/json/new?about:blank" % base.PORT, method="PUT")
+        req = urllib.request.Request("http://127.0.0.1:%d/json/new?about:blank" % self.port, method="PUT")
         t = json.load(urllib.request.urlopen(req, timeout=10))
         ws = WS(t["webSocketDebuggerUrl"])
         for m in ("Page.enable", "Runtime.enable"): ws.call(m)
@@ -342,7 +342,7 @@ def run_chat():
                 ws2, tid = envx.br.new_tab()
                 ws2.call("Page.navigate", {"url": envx.url + "/__snap/chat.html"}); ws2.wait_event("Page.loadEventFired")
                 kids = ws2.call("Runtime.evaluate", {"expression": KIDS_JS, "returnByValue": True})["result"]["value"]
-                ws2.s.close(); urllib.request.urlopen("http://127.0.0.1:%d/json/close/%s" % (base.PORT, tid), timeout=5).read()
+                ws2.s.close(); urllib.request.urlopen("http://127.0.0.1:%d/json/close/%s" % (envx.br.port, tid), timeout=5).read()
                 chat_checks("%s %s" % (fx["id"], T), html, before, after, kids, T)
         popup_missing(envx)
     finally:
@@ -413,7 +413,7 @@ def run_p1():
                             kids = ws2.call("Runtime.evaluate", {"expression": KIDS_JS, "returnByValue": True})["result"]["value"]
                             n_after, text_after = pdf_info(pdf_snap)
                             ws2.s.close()
-                            urllib.request.urlopen("http://127.0.0.1:%d/json/close/%s" % (base.PORT, tid), timeout=5).read()
+                            urllib.request.urlopen("http://127.0.0.1:%d/json/close/%s" % (envx.br.port, tid), timeout=5).read()
                             same_state = before == after
                             same_text = text_before == text_after
                             rows.append((fx["id"], T, F, n_before, n_after, same_text, snap["bytes"], snap["ms"], same_state, snap["logoNote"]))

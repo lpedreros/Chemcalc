@@ -82,24 +82,28 @@ class Browser:
     def __init__(self, width=1280, height=900):
         exe = next((b for b in BROWSERS if b and os.path.exists(b)), None)
         if not exe: raise SystemExit("no Chrome/Edge found; set CHEMCALC_BROWSER")
-        # each run needs its own browser: one already on the port would be driven in place of the new one
-        self.port = PORT
-        if listening(self.port): raise SystemExit("a browser is already listening on DevTools port %d; close it first" % self.port)
-        self.prof = common.make_dir("profiles", "edge-")
+        # each run needs its own browser: one already on the port would be driven in place of the new one, so the port is claimed first
+        self.port = common.claim_port(PORT)
         self.closed = False
-        self.proc = common.start([exe, "--headless=" + os.environ.get("CHEMCALC_HEADLESS", "new"), "--disable-gpu", "--disable-extensions",
-                                  # keeps the fresh profile from signing in and opening a sync dialog
-                                  "--no-first-run", "--disable-sync", "--disable-features=msImplicitSignin", "--remote-debugging-port=%d" % PORT, "--remote-allow-origins=*",
-                                  # keeps the profile small: no component downloads, no background services, a 1 MB cache
-                                  "--disable-component-update", "--disable-background-networking", "--disable-breakpad", "--disable-domain-reliability",
-                                  "--disk-cache-size=1048576", "--media-cache-size=1048576",
-                                  "--user-data-dir=" + str(self.prof), "about:blank"])
         common.on_exit(self.close)
         page = None
-        for _ in range(60):
-            try:
-                page = [t for t in json.load(urllib.request.urlopen("http://127.0.0.1:%d/json" % PORT, timeout=2)) if t.get("type") == "page"][0]; break
-            except Exception: time.sleep(0.5)
+        for attempt in (1, 2):   # a browser that shows no page in 30 seconds is stopped and started once more
+            self.prof = common.make_dir("profiles", "edge-")
+            self.proc = common.start([exe, "--headless=" + os.environ.get("CHEMCALC_HEADLESS", "new"), "--disable-gpu", "--disable-extensions",
+                                      # keeps the fresh profile from signing in and opening a sync dialog
+                                      "--no-first-run", "--disable-sync", "--disable-features=msImplicitSignin", "--remote-debugging-port=%d" % self.port, "--remote-allow-origins=*",
+                                      # keeps the profile small: no component downloads, no background services, a 1 MB cache
+                                      "--disable-component-update", "--disable-background-networking", "--disable-breakpad", "--disable-domain-reliability",
+                                      "--disk-cache-size=1048576", "--media-cache-size=1048576",
+                                      *os.environ.get("CHEMCALC_BROWSER_FLAGS", "").split(),
+                                      "--user-data-dir=" + str(self.prof), "about:blank"])
+            for _ in range(60):
+                try:
+                    page = [t for t in json.load(urllib.request.urlopen("http://127.0.0.1:%d/json" % self.port, timeout=2)) if t.get("type") == "page"][0]; break
+                except Exception: time.sleep(0.5)
+            if page is not None: break
+            self._stop()
+        if page is None: raise RuntimeError("the browser on DevTools port %d showed no page in two tries of 30 seconds" % self.port)
         self.ws = WS(page["webSocketDebuggerUrl"])
         for m in ("Page.enable", "Runtime.enable"): self.ws.call(m)
         self.ws.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
@@ -114,6 +118,16 @@ class Browser:
         r = self.ws.call("Runtime.evaluate", {"expression": expr, "returnByValue": True, "awaitPromise": wait})
         if "exceptionDetails" in r: raise RuntimeError(json.dumps(r["exceptionDetails"])[:400])
         return r["result"].get("value")
+
+    def _stop(self):
+        """Ends the browser process and removes its profile."""
+        if os.name == "nt": subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else: self.proc.terminate()
+        for _ in range(100):
+            if not listening(self.port): break
+            time.sleep(0.1)
+        time.sleep(1.0)
+        if common.remove(self.prof): common.left_behind([self.prof])
 
     def close(self):
         if self.closed: return
@@ -131,6 +145,7 @@ class Browser:
         else:
             raise RuntimeError("the browser on DevTools port %d did not close" % self.port)
         time.sleep(1.0)
+        common.release_port(self.port)
         if common.remove(self.prof): common.left_behind([self.prof])
 
 

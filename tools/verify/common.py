@@ -5,12 +5,13 @@ Paths are resolved relative to this file. CHEMCALC_SITE points at a different si
 
 Every file the checks write goes under one folder, CHEMCALC_CHECKS_DIR (default: the system temp folder plus
 "chemcalc-checks"). Importing this module stops with a message when that variable names a folder whose drive or
-parent is missing, then removes what earlier runs left in profiles/, work/ and tmp/. See checks_dir_check.py.
+parent is missing, then removes what earlier runs left in profiles/, work/, tmp/ and ports/. See checks_dir_check.py.
 """
 import sys
 sys.dont_write_bytecode = True
 import atexit
 import ctypes
+import http.server
 import os
 import re
 import secrets
@@ -29,7 +30,7 @@ REPO = HERE.parents[1]                      # repository root
 SITE = Path(os.environ.get("CHEMCALC_SITE", REPO / "testing"))
 
 CHECKS_ENV = "CHEMCALC_CHECKS_DIR"
-DEVTOOLS_PORTS = tuple(range(9372, 9383))   # the ports the browser checks use
+DEVTOOLS_PORTS = tuple(range(9372, 9412))   # the ports the browser checks use
 PER_RUN = ("profiles", "work", "tmp")       # folders whose entries each belong to one run
 KEPT = ("snaps", "frozen")                  # folders filled by serve.py and freeze.py on request
 
@@ -58,6 +59,7 @@ def _resolve():
 
 
 CHECKS = _resolve()
+http.server.ThreadingHTTPServer.request_queue_size = 128   # the servers the checks start queue up to 128 waiting connections
 SNAPS = CHECKS / "snaps"                    # harness snapshots written by serve.py
 FROZEN = CHECKS / "frozen"                  # trees written by freeze.py
 
@@ -214,6 +216,8 @@ def release():
             print("close failed: %s" % e, flush=True)
     for path in list(_owned):
         remove(path)
+    for port in list(_claimed):
+        release_port(port)
 
 
 def _finish():
@@ -241,6 +245,8 @@ def owner(entry):
 def sweep():
     """Remove what runs that have ended left in profiles/, work/ and tmp/; nothing is removed while a check browser is up.
     Returns the paths that could not be removed."""
+    for lock in _stale_ports():
+        _unlink(lock)
     if browsers_listening():
         return []
     failed = []
@@ -256,7 +262,98 @@ def sweep():
 
 def leftovers():
     """Entries in the per-run folders that no running process owns."""
-    return [e for kind in PER_RUN for e in _entries(kind) if not ((pid := owner(e)) is not None and alive(pid))]
+    return [e for kind in PER_RUN for e in _entries(kind) if not ((pid := owner(e)) is not None and alive(pid))] + _stale_ports()
+
+
+# ---- DevTools ports and browser slots --------------------------------------------------------------------------------------
+# A browser check claims its port by creating ports/<port> (exclusive create, the owner's process id inside), so checks that
+# run at the same time never share one. The preferred port is tried first. At most CHEMCALC_MAX_BROWSERS (6) browsers run at
+# once: each also holds ports/slot-<n> for as long as it runs, and a check that wants one more waits.
+
+MAX_BROWSERS = int(os.environ.get("CHEMCALC_MAX_BROWSERS", "6"))
+_claimed = {}                               # port -> slot, for the browsers this process holds
+
+
+def _lock_owner(lock):
+    try:
+        return int(lock.read_text() or 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def _unlink(path):
+    """Removes a file, retrying a moment while another process is reading it (Windows refuses until it is closed); False if it is still there."""
+    for _ in range(40):
+        try:
+            Path(path).unlink()
+            return True
+        except FileNotFoundError:
+            return True
+        except OSError:
+            time.sleep(0.05)
+    return False
+
+
+def _take(lock):
+    """Creates the lock file with this process's id in it; False when another process holds it (a lock of an ended process is removed)."""
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except (FileExistsError, PermissionError):
+        owner_pid = _lock_owner(lock)
+        if owner_pid and not alive(owner_pid):
+            _unlink(lock)
+        return False
+    with os.fdopen(fd, "w") as f:
+        f.write(str(os.getpid()))
+    return True
+
+
+def _take_slot(folder):
+    end = time.time() + 900
+    while time.time() < end:
+        for n in range(MAX_BROWSERS):
+            if _take(folder / ("slot-%d" % n)):
+                return n
+        time.sleep(0.3)
+    raise SystemExit("no browser slot became free in 15 minutes")
+
+
+def claim_port(preferred):
+    """A free DevTools port, the preferred one if it is free, once a browser slot is free; ports/<port> holds this process's id until release_port."""
+    folder = CHECKS / "ports"
+    folder.mkdir(parents=True, exist_ok=True)
+    slot = _take_slot(folder)
+    for port in (preferred, *[p for p in DEVTOOLS_PORTS if p != preferred]):
+        if port_in_use(port):
+            continue
+        if not _take(folder / str(port)):
+            continue
+        _claimed[port] = slot
+        if port_in_use(port) or listening(port):
+            _unlink(folder / str(port))
+            del _claimed[port]
+            continue
+        return port
+    _unlink(folder / ("slot-%d" % slot))
+    raise SystemExit("no free DevTools port between %d and %d" % (DEVTOOLS_PORTS[0], DEVTOOLS_PORTS[-1]))
+
+
+def release_port(port):
+    if port in _claimed:
+        slot = _claimed.pop(port)
+        _unlink(CHECKS / "ports" / str(port))
+        _unlink(CHECKS / "ports" / ("slot-%d" % slot))
+
+
+def _stale_ports():
+    """Port locks whose owner has ended; one still empty (just created) is the owner's own for ten seconds."""
+    folder = CHECKS / "ports"
+    stale = []
+    for e in sorted(folder.iterdir()) if folder.is_dir() else []:
+        pid = _lock_owner(e)
+        if (pid and not alive(pid)) or (not pid and time.time() - e.stat().st_mtime > 10):
+            stale.append(e)
+    return stale
 
 
 def child_env(**extra):
