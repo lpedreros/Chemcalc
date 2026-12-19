@@ -117,3 +117,42 @@ test('the import leaves public.estimates exactly as it was', async () => {
   assert.ok((await runScript(db, IMPORT)).ok);
   assert.deepEqual(await rows(db, 'select * from public.estimates order by id'), before);
 });
+
+test('with preview_only set to true the import stops with the counts it would add and saves nothing', async () => {
+  const db = await baseDb();
+  await loadEstimates(db, FIXTURE.estimates);
+  const preview = IMPORT.replace('preview_only constant boolean := false;', 'preview_only constant boolean := true;');
+  assert.notEqual(preview, IMPORT);
+  const r = await runScript(db, preview);
+  assert.equal(r.ok, false);
+  assert.match(r.message, /PREVIEW ONLY, nothing was saved: 10 clients and 16 boats would be added/);
+  assert.equal((await rows(db, 'select count(*)::int n from public.clients'))[0].n, 0);
+  assert.equal((await rows(db, 'select count(*)::int n from public.client_boats'))[0].n, 0);
+  const real = await runScript(db, IMPORT);
+  assert.ok(real.ok, real.message);
+  assert.deepEqual(noticeCounts(real), [10, 16]);
+});
+
+test("each imported client and boat carries the last-changed time of its newest estimate, and a client's boats list newest first", async () => {
+  const db = await baseDb();
+  await loadEstimates(db, FIXTURE.estimates);
+  const r = await runScript(db, IMPORT);
+  assert.ok(r.ok, r.message);
+  const iso = (v) => new Date(v).toISOString();
+  const dealer = await rows(db, `select id, updated_at from public.clients where lower(company) = 'dockside marine'`);
+  assert.equal(dealer.length, 1);
+  assert.equal(iso(dealer[0].updated_at), '2026-06-10T10:00:00.000Z');
+  const boats = await rows(db, `select coalesce(name, '') || '|' || coalesce(make, '') || '|' || coalesce(model, '') || '|' || coalesce(hin, '') as label, updated_at
+    from public.client_boats where client_id = $1 order by updated_at desc, created_at desc`, [dealer[0].id]);
+  assert.deepEqual(boats.map((b) => [b.label, iso(b.updated_at)]), [
+    ['Mist|Regal|3000|AB-C 123', '2026-06-10T10:00:00.000Z'],
+    ['sea biscuit|azimut|40|', '2026-06-09T10:00:00.000Z'],
+    ['|||H2', '2026-06-08T10:00:00.000Z'],
+    ['|||H1', '2026-06-07T10:00:00.000Z'],
+    ['|Sea Ray|260|', '2026-06-06T10:00:00.000Z'],
+    ['|Regal|2800|', '2026-06-04T10:00:00.000Z'],
+    ['|Regal|2800|', '2026-06-03T10:00:00.000Z'],
+  ]);
+  const jane = (await rows(db, `select updated_at from public.clients where lower(email) = 'jane@x.com' and user_id = $1`, [USERS.a]))[0];
+  assert.equal(iso(jane.updated_at), '2026-03-01T10:00:00.000Z');
+});

@@ -31,7 +31,8 @@
 --   The newest estimate (updated_at, then id) of a client or boat gives its details; a matched saved row is not changed.
 --
 -- OUTPUT: a NOTICE with the rows added, and a final result row with the table totals.
--- To preview without keeping anything, run the same file with the last "commit;" changed to "rollback;".
+-- To preview without keeping anything, set preview_only to true in the DO block below and run the file: it stops with an
+-- error that states how many clients and boats it would add, and saves nothing.
 -- ============================================================================
 begin;
 
@@ -115,11 +116,11 @@ end $f$;
 create temp table sc_c (
   ord bigserial primary key, id uuid not null default gen_random_uuid(), user_id uuid not null,
   company text not null, first_name text not null, last_name text not null, phone text not null, email text not null,
-  is_new boolean not null) on commit drop;
+  src_at timestamptz, is_new boolean not null) on commit drop;
 create temp table sc_b (
   ord bigserial primary key, id uuid not null default gen_random_uuid(), client_id uuid not null, user_id uuid not null,
   name text not null, make text not null, model text not null, number text not null, year text not null, hin text not null,
-  is_new boolean not null) on commit drop;
+  src_at timestamptz, is_new boolean not null) on commit drop;
 
 insert into sc_c (id, user_id, company, first_name, last_name, phone, email, is_new)
   select id, user_id, coalesce(company, ''), coalesce(first_name, ''), coalesce(last_name, ''), coalesce(phone, ''), coalesce(email, ''), false
@@ -135,6 +136,7 @@ declare
   bid uuid;
   n_clients int;
   n_boats int;
+  preview_only constant boolean := false;
 begin
   for r in
     select e.user_id,
@@ -148,7 +150,8 @@ begin
            left(pg_temp.sc_trim(e.boat_model), 200) as b_model,
            left(pg_temp.sc_trim(e.estimate_data ->> 'boatNumber'), 200) as b_number,
            left(pg_temp.sc_trim(e.estimate_data ->> 'boatYear'), 200) as b_year,
-           left(pg_temp.sc_trim(e.hin), 200) as b_hin
+           left(pg_temp.sc_trim(e.hin), 200) as b_hin,
+           e.updated_at as src_at
       from public.estimates e
      where e.user_id is not null
      order by e.user_id, e.updated_at desc nulls last, e.id desc
@@ -161,8 +164,8 @@ begin
                                    r.company, r.first_name, r.last_name, r.phone, r.email)
      order by c.ord limit 1;
     if cid is null then
-      insert into sc_c (user_id, company, first_name, last_name, phone, email, is_new)
-        values (r.user_id, r.company, r.first_name, r.last_name, r.phone, r.email, true) returning id into cid;
+      insert into sc_c (user_id, company, first_name, last_name, phone, email, src_at, is_new)
+        values (r.user_id, r.company, r.first_name, r.last_name, r.phone, r.email, r.src_at, true) returning id into cid;
     end if;
 
     continue when r.b_name = '' and r.b_make = '' and r.b_model = '' and r.b_number = '' and r.b_year = '' and r.b_hin = '';
@@ -173,22 +176,25 @@ begin
                                  r.b_name, r.b_make, r.b_model, r.b_number, r.b_year, r.b_hin)
      order by b.ord limit 1;
     if bid is null then
-      insert into sc_b (client_id, user_id, name, make, model, number, year, hin, is_new)
-        values (cid, r.user_id, r.b_name, r.b_make, r.b_model, r.b_number, r.b_year, r.b_hin, true);
+      insert into sc_b (client_id, user_id, name, make, model, number, year, hin, src_at, is_new)
+        values (cid, r.user_id, r.b_name, r.b_make, r.b_model, r.b_number, r.b_year, r.b_hin, r.src_at, true);
     end if;
   end loop;
 
-  insert into public.clients (id, user_id, company, first_name, last_name, phone, email, created_at)
+  insert into public.clients (id, user_id, company, first_name, last_name, phone, email, created_at, updated_at)
     select id, user_id, nullif(company, ''), nullif(first_name, ''), nullif(last_name, ''), nullif(phone, ''), nullif(email, ''),
-           now() + ord * interval '1 microsecond'
+           now() + ord * interval '1 microsecond', coalesce(src_at, now())
       from sc_c where is_new order by ord;
   get diagnostics n_clients = row_count;
-  insert into public.client_boats (id, client_id, user_id, name, make, model, number, year, hin, created_at)
+  insert into public.client_boats (id, client_id, user_id, name, make, model, number, year, hin, created_at, updated_at)
     select id, client_id, user_id, nullif(name, ''), nullif(make, ''), nullif(model, ''), nullif(number, ''), nullif(year, ''), nullif(hin, ''),
-           now() + ord * interval '1 microsecond'
+           now() + ord * interval '1 microsecond', coalesce(src_at, now())
       from sc_b where is_new order by ord;
   get diagnostics n_boats = row_count;
   raise notice 'saved clients import: % clients added, % boats added', n_clients, n_boats;
+  if preview_only then
+    raise exception 'PREVIEW ONLY, nothing was saved: % clients and % boats would be added', n_clients, n_boats;
+  end if;
 end $$;
 
 commit;
