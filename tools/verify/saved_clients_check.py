@@ -3,6 +3,7 @@ global-account-modal.js run in headless Chrome/Edge against a fake Supabase clie
 in memory and records every call. Nothing touches a live database; nobody signs in.
 
     python tools/verify/saved_clients_check.py                       checks (exit 1 on any failure)
+    python tools/verify/saved_clients_check.py --only NAME            runs one scenario function (for example scenario_estimate_links)
     python tools/verify/saved_clients_check.py --baseline TREE       also compares the save requests made with the tables missing against another tree (the site as it was before)
 
 Covers: the field and the list are absent for a guest and a free user and present for Pro; finding a client by company, name,
@@ -76,7 +77,13 @@ FAKE = r"""
     }
     if (q.table === 'estimates') {
       if (q.op === 'insert') { const row = Object.assign({ id: 'E' + (st.next++) }, q.payload); st.estimates.push(row); return { data: q.single ? row : [row], error: null }; }
-      if (q.op === 'update') return { data: [Object.assign({ id: f('id') }, q.payload)], error: null };
+      if (q.op === 'update') {
+        const hits = st.estimates.filter(r => q.filters.every(([k, v]) => k === 'estimate_data->>loggedAt' ? (r.estimate_data || {}).loggedAt === v : r[k] === v));
+        if (q.filters.some(a => a[0] === 'estimate_data->>loggedAt')) { hits.forEach(r => Object.assign(r, copy(q.payload))); return { data: hits.map(copy), error: null }; }
+        const row = st.estimates.find(r => r.id === f('id'));
+        if (row) { Object.assign(row, copy(q.payload)); return { data: [copy(row)], error: null }; }
+        return { data: [Object.assign({ id: f('id') }, q.payload)], error: null };
+      }
       return { data: q.single ? null : [], error: null };
     }
     return { data: q.single ? null : [], error: null };
@@ -322,12 +329,12 @@ def scenario_new_and_load(base):
         check("New Estimate clears the ids and both search fields", p.ev("savedClientIds()") == {"clientId": "", "boatId": ""} and p.ev("document.getElementById('savedClientSearch').value") == ""
               and p.boat_field() == {"value": "", "placeholder": "Type a HIN, name, number, make or model"} and not p.ev("'clientId' in collectEstimateData() || 'boatId' in collectEstimateData()"), [p.ev("savedClientIds()"), p.boat_field()])
         data = {"estimateNumber": "TE-9", "estimateDate": "10/07/2026", "estimateValidUntil": "10/17/2026", "hourlyRate": "100", "clientId": "c-lee", "boatId": "b-reef", "clientCompany": "", "clientFirst": "Tom",
-                "clientLast": "Lee", "clientPhone": "(555) 222-3333", "clientEmail": "", "boatName": "Estimate Boat", "boatMake": "Mako", "boatModel": "1", "boatNumber": "", "boatYear": "", "boatHIN": "", "materials": [], "tasks": []}
+                "clientLast": "Lee", "clientPhone": "(555) 222-3333", "clientEmail": "", "boatName": "Reef", "boatMake": "Grady White", "boatModel": "306", "boatNumber": "", "boatYear": "", "boatHIN": "GW306", "materials": [], "tasks": []}
         p.ev("loadDraft(%s, 'E9'); 1" % json.dumps(data))
         o = p.boat_field()
         check("loading an estimate restores the client and boat ids", p.ev("savedClientIds()") == {"clientId": "c-lee", "boatId": "b-reef"} and p.ev("collectEstimateData().clientId") == "c-lee" and p.ev("collectEstimateData().boatId") == "b-reef", p.ev("savedClientIds()"))
         check("...shows the client and the boat in the controls, and leaves the estimate's own fields as saved",
-              p.ev("document.getElementById('savedClientSearch').value") == "Tom Lee" and o["value"] == "Reef - Grady White 306" and p.val(*BOAT_IDS)[:3] == ["Estimate Boat", "Mako", "1"], [p.ev("document.getElementById('savedClientSearch').value"), o, p.val(*BOAT_IDS)])
+              p.ev("document.getElementById('savedClientSearch').value") == "Tom Lee" and o["value"] == "Reef - Grady White 306" and p.val(*BOAT_IDS)[:3] == ["Reef", "Grady White", "306"], [p.ev("document.getElementById('savedClientSearch').value"), o, p.val(*BOAT_IDS)])
         p.ev("loadDraft(%s, 'E10'); 1" % json.dumps({k: v for k, v in data.items() if k not in ("clientId", "boatId")}))
         check("loading an estimate saved without ids clears the link", p.ev("savedClientIds()") == {"clientId": "", "boatId": ""})
         check("no errors on the page", not p.errors(), p.errors())
@@ -717,6 +724,101 @@ class Site(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+QA_CLIENT = [{"id": "c-qa", "user_id": USER["id"], "company": "QA Dealer", "first_name": "Quinn", "last_name": "Adams", "phone": "(555) 400-0004", "email": "q@a.test", "created_at": "2026-01-01T00:00:01Z", "updated_at": "2026-01-01T00:00:01Z"}]
+QA_BOATS = [{"id": "b-qa1", "client_id": "c-qa", "user_id": USER["id"], "name": "Alpha", "make": "QAMake", "model": "QA 230", "number": None, "year": "2020", "hin": "QA230AAA",
+             "created_at": "2026-01-01T00:00:02Z", "updated_at": "2026-01-01T00:00:02Z"}]
+
+
+def stored(p, n=0):
+    return p.ev("window.__mock.estimates[%d] && window.__mock.estimates[%d].estimate_data" % (n, n)) or {}
+
+
+def scenario_estimate_links(base):
+    p = Page(base, clients=[], boats=[])
+    try:
+        fill_new(p); p.clear(); p.save(1.5)
+        cid, bid = p.ev("window.__mock.clients[0].id"), p.ev("window.__mock.boats[0].id")
+        d = stored(p)
+        check("a brand-new client and boat on the first save: the saved estimate stores both ids", d.get("clientId") == cid and d.get("boatId") == bid and cid and bid, [d.get("clientId"), d.get("boatId"), cid, bid])
+        check("...the estimate was saved once, then linked once with a request that only changes estimate_data and only matches this save",
+              len(p.calls("estimates", "insert")) == 1 and len(p.calls("estimates", "update")) == 1 and sorted(p.calls("estimates", "update")[0]["payload"]) == ["estimate_data"]
+              and ["estimate_data->>loggedAt", d.get("loggedAt")] in p.calls("estimates", "update")[0]["filters"] and d.get("loggedAt"), p.calls("estimates", "update"))
+        check("...no other estimate field changed and the only alert is the existing one", len(p.ev("window.__alerts")) == 1 and p.ev("window.__alerts")[0].startswith("Estimate saved: "), p.ev("window.__alerts"))
+        p.clear(); p.save(1.0)
+        check("saving it again writes no extra link request", len(p.calls("estimates", "update")) == 1, p.calls("estimates", "update"))
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+    p = Page(base, clients=QA_CLIENT, boats=QA_BOATS)
+    try:
+        p.find("qa dealer"); p.pick("QA Dealer")
+        check("picking the dealer fills its one boat", p.val(*BOAT_IDS)[1:3] == ["QAMake", "QA 230"] and p.ev("savedClientIds()") == {"clientId": "c-qa", "boatId": "b-qa1"}, p.ev("savedClientIds()"))
+        p.setf(boatName="Bravo", boatHIN="QA230ZZZ"); p.clear(); p.save(1.5)
+        nb = p.ev("window.__mock.boats.map(b => b.id)")
+        new_id = [b for b in nb if b != "b-qa1"]
+        d = stored(p)
+        check("a different HIN on a picked dealer: a new boat is created and the saved estimate stores the new boat and the dealer", len(new_id) == 1 and d.get("boatId") == new_id[0] and d.get("clientId") == "c-qa", [nb, d.get("clientId"), d.get("boatId")])
+        p.ev("newEstimate(); 1")
+        p.ev("loadDraft(window.__mock.estimates[0].estimate_data, window.__mock.estimates[0].id); 1")
+        check("...reloading it shows the new boat in Saved boats, matching the vessel card", p.boat_field()["value"] == "Bravo - QAMake QA 230" and p.val("boatName", "boatHIN") == ["Bravo", "QA230ZZZ"] and p.ev("savedClientIds()") == {"clientId": "c-qa", "boatId": new_id[0]}, [p.boat_field(), p.ev("savedClientIds()")])
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+    p = Page(base)
+    try:
+        p.find("jane"); p.pick("Smith Marine")
+        p.setf(clientCompany="Reed Marine", clientFirst="Dana", clientLast="Reed", clientPhone="5551230000", clientEmail="dana@reed.test"); p.clear(); p.save(1.5)
+        reed = p.ev("window.__mock.clients.find(c => c.company === 'Reed Marine').id")
+        d = stored(p)
+        check("a picked client retyped as a different client: the saved estimate stores the new client", d.get("clientId") == reed and d.get("clientId") != "c-smith", [d.get("clientId"), reed])
+        p.ev("newEstimate(); 1")
+        p.ev("loadDraft(window.__mock.estimates[0].estimate_data, window.__mock.estimates[0].id); 1")
+        check("...reloading it shows the new client in Find a saved client, matching the client card", p.ev("document.getElementById('savedClientSearch').value") == "Reed Marine" and p.val("clientCompany")[0] == "Reed Marine", p.ev("document.getElementById('savedClientSearch').value"))
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+    p = Page(base)
+    try:
+        p.find("tom"); p.pick("Tom Lee"); p.ev("window.__mock.failClients = true; 1"); p.setf(clientFirst="Tomas"); p.clear(); p.save(1.5)
+        check("a client save that fails: the estimate is saved, no link request is made and the failure line shows",
+              len(p.calls("estimates", "update")) + len(p.calls("estimates", "insert")) == 1 and p.status()[0] == "Estimate saved. The client could not be saved; save again to retry." and "lib-error" in p.status()[1], [p.calls("estimates"), p.status()])
+        check("...the stored estimate keeps the ids it was saved with", stored(p).get("clientId") == "c-lee", stored(p).get("clientId"))
+    finally:
+        p.close()
+
+    p = Page(base, clients=[], boats=[])
+    try:
+        fill_new(p); p.ev("window.__f = collectEstimateData(); 1"); p.clear(); p.ev("window.__mock.estimates.push({ id: 'E-new', user_id: currentUser.id, estimate_data: { loggedAt: 'a-newer-save', estimateName: 'newer' } }); 1")
+        p.ev("saveClientsAfterEstimate(window.__f, 'E-new'); 1"); time.sleep(1.0)
+        e = p.ev("window.__mock.estimates.find(r => r.id === 'E-new').estimate_data")
+        check("a client save that finishes after a newer save of the same estimate does not overwrite it", e == {"loggedAt": "a-newer-save", "estimateName": "newer"} and len(p.calls("clients", "insert")) == 1 and len(p.calls("estimates", "update")) == 1, [e, p.calls("estimates", "update")])
+    finally:
+        p.close()
+
+    p = Page(base)
+    try:
+        def load(extra):
+            data = {"estimateNumber": "TE-7", "estimateDate": "10/07/2026", "estimateValidUntil": "10/17/2026", "hourlyRate": "100", "clientCompany": "", "clientFirst": "", "clientLast": "", "clientPhone": "", "clientEmail": "",
+                    "boatName": "", "boatMake": "", "boatModel": "", "boatNumber": "", "boatYear": "", "boatHIN": "", "materials": [], "tasks": []}
+            data.update(extra)
+            p.ev("loadDraft(%s, 'E7'); 1" % json.dumps(data))
+            return [p.ev("savedClientIds()"), p.ev("document.getElementById('savedClientSearch').value"), p.boat_field()["value"]]
+        r = load({"clientId": "c-lee", "boatId": "b-reef", "clientCompany": "Smith Marine", "clientFirst": "Jane", "clientLast": "Smith", "clientPhone": "(555) 111-2222", "clientEmail": "jane@smith.test", "boatName": "Aqua", "boatMake": "Sea Ray", "boatModel": "320", "boatNumber": "S1", "boatYear": "2019", "boatHIN": "ABC123"})
+        check("loading an estimate whose stored ids point at another client and boat shows the saved client and boat the cards describe", r == [{"clientId": "c-smith", "boatId": "b-aqua"}, "Smith Marine", "Aqua - Sea Ray 320"], r)
+        r = load({"clientId": "c-lee", "boatId": "b-reef", "clientCompany": "Nobody Co", "boatName": "Ghost", "boatMake": "None", "boatModel": "0", "boatHIN": "NOPE1"})
+        check("...with no saved record that matches the cards, neither field shows a record", r == [{"clientId": "", "boatId": ""}, "", ""], r)
+        r = load({"clientId": "c-lee", "boatId": "b-reef", "clientFirst": "Tom", "clientLast": "Lee", "clientPhone": "(555) 222-3333", "boatName": "Estimate Boat", "boatMake": "Mako", "boatModel": "1"})
+        check("...a matching client with a boat that no longer matches shows the client and no boat", r == [{"clientId": "c-lee", "boatId": ""}, "Tom Lee", ""], r)
+        r = load({"clientId": "c-lee", "boatId": "b-reef"})
+        check("...cards left blank show no record", r == [{"clientId": "", "boatId": ""}, "", ""], r)
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
 def serve(root):
     handler = type("S", (Site,), {"root": str(root)})
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -731,13 +833,15 @@ def main():
     if baseline:
         bsrv, bbase = serve(baseline)
     try:
-        for f in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_stale_load, scenario_account, scenario_contrast):
+        only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+        for f in [x for x in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_stale_load, scenario_estimate_links, scenario_account, scenario_contrast) if not only or x.__name__ == only]:
             try:
                 f(base)
             except Exception as e:
                 check(f.__name__ + " ran", False, e)
         try:
-            scenario_missing(base, bbase)
+            if not only:
+                scenario_missing(base, bbase)
         except Exception as e:
             check("scenario_missing ran", False, e)
     finally:

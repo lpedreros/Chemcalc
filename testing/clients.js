@@ -193,6 +193,10 @@ async function loadSavedClients() {
   _clients = cRes.data || [];
   _clientBoats = bRes.data || [];
   _clientsAvailable = true;
+  if (_clientId) {
+    var kept = scResolveLinks(_clientId, _boatId);
+    if (kept.clientId !== _clientId || kept.boatId !== _boatId) { _clientId = kept.clientId; _boatId = kept.boatId; _clientGen++; }
+  }
   scBuildEstimatorUi();
   scRefreshEstimatorUi();
   refreshSavedClientsAccount();
@@ -367,10 +371,43 @@ function scAttachBoatSearch(input) {
 function savedClientIds() {
   return { clientId: _clientId || '', boatId: _boatId || '' };
 }
+/* The estimate form's fields as the form data the client helpers read. */
+function scFormFromFields() {
+  var val = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
+  return {
+    clientCompany: val('clientCompany'), clientFirst: val('clientFirst'), clientLast: val('clientLast'),
+    clientPhone: val('clientPhone'), clientEmail: val('clientEmail'),
+    boatName: val('boatName'), boatMake: val('boatMake'), boatModel: val('boatModel'),
+    boatNumber: val('boatNumber'), boatYear: val('boatYear'), boatHIN: val('boatHIN')
+  };
+}
+/* The saved client and boat the cards describe, given the ids kept with an estimate: an id whose record differs from its card is
+   replaced by the saved record that matches the card, or by none. */
+function scResolveLinks(clientId, boatId) {
+  var form = scFormFromFields();
+  var details = scClientFromForm(form);
+  var client = scFindClient(clientId);
+  if (client && !scClientStillLinked(client, details)) client = null;
+  if (!client && clientId && scHasDetail(details, SC_CLIENT_FIELDS)) {
+    client = _clients.slice().sort(scByCreated).find(function (c) { return scClientMatch(c, details); }) || null;
+  }
+  var boat = null;
+  var boatDetails = scBoatFromForm(form);
+  if (client && boatId && scHasDetail(boatDetails, SC_BOAT_FIELDS)) {
+    var own = scBoatsOf(client.id);
+    boat = own.find(function (b) { return b.id === boatId && scBoatStillLinked(b, boatDetails); }) || own.find(function (b) { return scBoatMatch(b, boatDetails); }) || null;
+  }
+  return { clientId: client ? client.id : null, boatId: boat ? boat.id : null };
+}
 /* Links the estimate on screen to the ids it was saved with; the form fields stay as they are. */
 function restoreSavedClientIds(clientId, boatId) {
   _clientId = clientId || null;
   _boatId = boatId || null;
+  if (_clientId && _clientsAvailable) {
+    var linked = scResolveLinks(_clientId, _boatId);
+    _clientId = linked.clientId;
+    _boatId = linked.boatId;
+  }
   _clientGen++;
   scRefreshEstimatorUi();
 }
@@ -380,15 +417,31 @@ function clearSavedClientIds() {
 
 /* ── Save with the estimate ─────────────────────────────── */
 /* Saves the client and boat of a saved estimate; runs in the background and never throws. */
-function saveClientsAfterEstimate(form) {
+function saveClientsAfterEstimate(form, estimateId) {
   if (!_clientsAvailable || typeof _sb === 'undefined' || !_sb) return Promise.resolve();
-  _clientSaveChain = _clientSaveChain.then(function () { return scSaveClientAndBoat(form); }).catch(function () {});
+  _clientSaveChain = _clientSaveChain.then(function () { return scSaveClientAndBoat(form, estimateId); }).catch(function () {});
   return _clientSaveChain;
 }
 
-async function scSaveClientAndBoat(form) {
+/* Stores the ids a client save used in the estimate that save followed, only while that estimate still holds the data the save
+   wrote (a newer save of it is left as it is). A failed write changes nothing. */
+async function scLinkEstimate(estimateId, form, clientId, boatId) {
+  var userId = scSignedInId();
+  if (!estimateId || !form.loggedAt || !userId) return;
+  if ((form.clientId || '') === clientId && (form.boatId || '') === boatId) return;
+  var data = Object.assign({}, form);
+  delete data.clientId;
+  delete data.boatId;
+  if (clientId) data.clientId = clientId;
+  if (boatId) data.boatId = boatId;
+  try {
+    await _sb.from('estimates').update({ estimate_data: data }).eq('id', estimateId).eq('user_id', userId).eq('estimate_data->>loggedAt', form.loggedAt);
+  } catch (e) {}
+}
+
+async function scSaveClientAndBoat(form, estimateId) {
   var details = scClientFromForm(form);
-  if (!scHasDetail(details, SC_CLIENT_FIELDS)) return;
+  if (!scHasDetail(details, SC_CLIENT_FIELDS)) { await scLinkEstimate(estimateId, form, '', ''); return; }
   var gen = _clientGen;
   try {
     var client = scFindClient(form.clientId);
@@ -414,6 +467,7 @@ async function scSaveClientAndBoat(form) {
       }
     }
 
+    await scLinkEstimate(estimateId, form, client.id, boat ? boat.id : '');
     if (gen === _clientGen) {
       _clientId = client.id;
       _boatId = boat ? boat.id : null;

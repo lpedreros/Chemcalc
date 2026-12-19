@@ -1311,7 +1311,7 @@ function saveCurrentEstimate() {
   var data = collectEstimateData();
   var p = window.saveEstimateToSupabase(data, currentEstimateId).then(function (result) {
     if (result && !result.error && result.data && result.data.id) currentEstimateId = result.data.id;
-    if (result && !result.error && typeof saveClientsAfterEstimate === 'function') saveClientsAfterEstimate(data);
+    if (result && !result.error && typeof saveClientsAfterEstimate === 'function') saveClientsAfterEstimate(data, result.data && result.data.id);
     return result;
   });
   saveInFlight = p;
