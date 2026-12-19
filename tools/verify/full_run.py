@@ -55,7 +55,8 @@ GITHUB_JOBS = {
     "supabase-batches": ["supabase_library_check", "batch_1213_check", "batch_1214_check"],
     "pages": ["contact_form_check", "mekp_system_switch_check", "s1_text_check", "snapshot_unfixed"],
     "mutation-saved-clients": ["saved_clients_mutation", "estimate_snapshot_client_mutation"],
-    "mutation-handlers": ["estimate_pdf_mutation", "logo_import_mutation", "estimate_logo_mutation"],
+    "mutation-estimate-pdf": ["estimate_pdf_mutation"],
+    "mutation-logo": ["logo_import_mutation", "estimate_logo_mutation"],
     "static": ["sync_library", "vendor_check", "help_parity", "training_page_check", "script_tags_check", "retry_once_check", "icons_check",
                "css_integrity", "css_dead", "css_orphans", "css_inventory", "comment_rule_check", "htaccess_check", "build_compare"],
     "node": [],     # every node_* check, added by github_jobs()
