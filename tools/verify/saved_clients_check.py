@@ -579,7 +579,7 @@ def scenario_account(base):
         check("a boat is edited in place", len(p.calls("client_boats", "update")) == 1 and p.calls("client_boats", "update")[0]["payload"]["name"] == "Pier 2", p.calls("client_boats", "update"))
 
         click_in(p, "#clientsList .client-boat[data-boat-id=%s] .client-act" % boat_id, "Delete")
-        check("a boat is deleted after a confirmation", len(p.calls("client_boats", "delete")) == 1 and p.ev("window.__confirms[window.__confirms.length - 1]") == "Delete Pier 2 - Hatteras 60?" and p.ev("window.__mock.boats.length") == 3, p.ev("window.__confirms"))
+        check("a boat is deleted after the approved confirmation", len(p.calls("client_boats", "delete")) == 1 and p.ev("window.__confirms[window.__confirms.length - 1]") == "Delete Pier 2 - Hatteras 60? Your saved estimates stay as they are." and p.ev("window.__mock.boats.length") == 3, p.ev("window.__confirms"))
         p.clear()
         click_in(p, "#clientsList .client-item[data-client-id=c-lee] .client-act", "Delete")
         check("a client is deleted after the approved confirmation, and its boats go with it", p.ev("window.__confirms") == ["Delete Tom Lee and their saved boats? Your saved estimates stay as they are."]

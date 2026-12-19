@@ -571,7 +571,7 @@ async function scAccountClick(e) {
     } else if (act === 'delete-boat') {
       var b = _clientBoats.find(function (x) { return x.id === id; });
       if (!b) return;
-      if (!confirm('Delete ' + scBoatLabel(b) + '?')) return;
+      if (!confirm('Delete ' + scBoatLabel(b) + '? Your saved estimates stay as they are.')) return;
       await scDeleteBoat(id);
       status('Deleted.', 'ok');
     } else if (act === 'save-edit') {
