@@ -60,6 +60,34 @@ function scMerge(row, obj, fields) {
   fields.forEach(function (f) { out[f] = scTrim(obj[f]) ? obj[f] : scTrim(row[f]); });
   return out;
 }
+/* Whether the form still describes the saved client it was filled from: the companies do not differ (both filled and different),
+   and the company, the email, the first and last name together, or the phone digits are filled on both sides and equal. */
+function scClientStillLinked(saved, details) {
+  var sc = scKey(saved.company), dc = scKey(details.company);
+  if (sc && dc && sc !== dc) return false;
+  if (sc && dc) return true;
+  var se = scKey(saved.email), de = scKey(details.email);
+  if (se && de && se === de) return true;
+  var sf = scKey(saved.first_name), sl = scKey(saved.last_name), df = scKey(details.first_name), dl = scKey(details.last_name);
+  if ((sf || sl) && (df || dl) && sf === df && sl === dl) return true;
+  var sp = scDigits(saved.phone), dp = scDigits(details.phone);
+  return !!sp && !!dp && sp === dp;
+}
+/* Whether the form still describes the saved boat it was filled from: the HINs do not differ (both filled and different),
+   and the HIN, the boat number or the boat name is filled on both sides and equal; a saved boat with none of the three stays
+   linked when its make and model are equal to the form's. */
+function scBoatStillLinked(saved, details) {
+  var sh = scIdent(saved.hin), dh = scIdent(details.hin);
+  if (sh && dh && sh !== dh) return false;
+  if (sh && dh) return true;
+  var su = scIdent(saved.number), du = scIdent(details.number);
+  if (su && du && su === du) return true;
+  var sn = scKey(saved.name), dn = scKey(details.name);
+  if (sn && dn && sn === dn) return true;
+  if (sh || su || sn) return false;
+  var sm = scKey(saved.make), sd = scKey(saved.model);
+  return (!!sm || !!sd) && sm === scKey(details.make) && sd === scKey(details.model);
+}
 function scSameDetails(row, obj, fields) {
   return fields.every(function (f) { return scTrim(row[f]) === scTrim(obj[f]); });
 }
@@ -352,6 +380,7 @@ async function scSaveClientAndBoat(form) {
   var gen = _clientGen;
   try {
     var client = scFindClient(form.clientId);
+    if (client && !scClientStillLinked(client, details)) client = null;
     if (!client) client = _clients.slice().sort(scByCreated).find(function (c) { return scClientMatch(c, details); }) || null;
     if (client) {
       var mergedClient = scMerge(client, details, SC_CLIENT_FIELDS);
@@ -364,7 +393,7 @@ async function scSaveClientAndBoat(form) {
     var boatDetails = scBoatFromForm(form);
     if (scHasDetail(boatDetails, SC_BOAT_FIELDS)) {
       var own = scBoatsOf(client.id);
-      boat = own.find(function (b) { return b.id === form.boatId; }) || own.find(function (b) { return scBoatMatch(b, boatDetails); }) || null;
+      boat = own.find(function (b) { return b.id === form.boatId && scBoatStillLinked(b, boatDetails); }) || own.find(function (b) { return scBoatMatch(b, boatDetails); }) || null;
       if (boat) {
         var mergedBoat = scMerge(boat, boatDetails, SC_BOAT_FIELDS);
         if (!scSameDetails(boat, mergedBoat, SC_BOAT_FIELDS)) boat = await scUpdateBoat(boat.id, mergedBoat);

@@ -414,6 +414,86 @@ def scenario_dealer_boats(base):
         p.close()
 
 
+def client_row(p, cid):
+    return p.ev("window.__mock.clients.find(c => c.id === %s)" % json.dumps(cid))
+
+
+def boat_row(p, bid):
+    return p.ev("window.__mock.boats.find(b => b.id === %s)" % json.dumps(bid))
+
+
+def scenario_unlink(base):
+    smith = lambda p: (p.find("smith marine"), p.pick("Smith Marine"), p.clear())
+    # (a) only the email changes: the same client is updated
+    p = Page(base)
+    try:
+        smith(p); p.setf(clientEmail="jane@new.test"); p.save()
+        cu = p.calls("clients", "update")
+        check("case a: a picked client with only the email changed is updated, no new client", len(cu) == 1 and ["id", "c-smith"] in cu[0]["filters"] and cu[0]["payload"]["email"] == "jane@new.test"
+              and not p.calls("clients", "insert") and p.ev("window.__mock.clients.length") == 3, p.calls("clients"))
+        check("case a: no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+    # (b) a dealer's contact name, email and phone change, the company stays
+    p = Page(base, clients=DEALER, boats=DEALER_BOATS)
+    try:
+        p.find("dockside"); p.pick("Dockside Marine"); p.clear()
+        p.setf(clientFirst="Dana", clientLast="Reyes", clientEmail="dana@d.test", clientPhone="5558880000"); p.save()
+        cu = p.calls("clients", "update")
+        check("case b: a picked dealer with a new contact name, email and phone (same company) is updated, no new client",
+              len(cu) == 1 and ["id", "c-dealer"] in cu[0]["filters"] and cu[0]["payload"]["first_name"] == "Dana" and cu[0]["payload"]["company"] == "Dockside Marine"
+              and not p.calls("clients", "insert") and p.ev("window.__mock.clients.length") == 1, p.calls("clients"))
+    finally:
+        p.close()
+    # (c) every field retyped as a different client: a new client, the picked one unchanged
+    p = Page(base)
+    try:
+        smith(p)
+        p.setf(clientCompany="Other Co", clientFirst="Zed", clientLast="Zane", clientPhone="5557770000", clientEmail="zed@o.test",
+               boatName="Zed Boat", boatMake="Mako", boatModel="1", boatNumber="Z1", boatYear="2000", boatHIN="ZZZ")
+        p.save()
+        old = client_row(p, "c-smith"); oldb = boat_row(p, "b-aqua")
+        ci, bi = p.calls("clients", "insert"), p.calls("client_boats", "insert")
+        check("case c: a picked client retyped as a different client is saved as a new client and the picked one is unchanged",
+              len(ci) == 1 and ci[0]["payload"]["company"] == "Other Co" and not p.calls("clients", "update") and p.ev("window.__mock.clients.length") == 4
+              and [old[k] for k in ("company", "first_name", "last_name", "phone", "email")] == ["Smith Marine", "Jane", "Smith", "(555) 111-2222", "jane@smith.test"], [p.calls("clients"), old])
+        check("case c: the retyped boat is saved as a new boat under the new client and the picked boat is unchanged",
+              len(bi) == 1 and bi[0]["payload"]["hin"] == "ZZZ" and bi[0]["payload"]["client_id"] != "c-smith" and not p.calls("client_boats", "update")
+              and [oldb[k] for k in ("name", "make", "model", "number", "year", "hin")] == ["Aqua", "Sea Ray", "320", "S1", "2019", "ABC123"], [p.calls("client_boats"), oldb])
+    finally:
+        p.close()
+    # (d) (e) (f): boats picked from the Saved boats list of a client with one boat
+    for label, edits, want in (
+            ("case d: a picked boat with only the year changed is updated, no new boat", {"boatYear": "2020"}, ("update", "year", "2020")),
+            ("case f: a picked named boat with a typo fixed in the name (same HIN) is updated, no new boat", {"boatName": "Aquaa"}, ("update", "name", "Aquaa")),
+            ("case e: a picked boat whose HIN is changed to a different HIN is saved as a new boat and the picked one is unchanged", {"boatHIN": "XYZ999"}, ("insert", "hin", "XYZ999"))):
+        p = Page(base)
+        try:
+            smith(p); p.setf(**edits); p.save()
+            op, field, value = want
+            calls = p.calls("client_boats", op)
+            other = p.calls("client_boats", "insert" if op == "update" else "update")
+            kept = boat_row(p, "b-aqua")
+            ok = len(calls) == 1 and calls[0]["payload"][field] == value and not other and not p.calls("clients", "insert")
+            if op == "update":
+                ok = ok and ["id", "b-aqua"] in calls[0]["filters"] and p.ev("window.__mock.boats.length") == 3
+            else:
+                ok = ok and calls[0]["payload"]["client_id"] == "c-smith" and kept["hin"] == "ABC123" and p.ev("window.__mock.boats.length") == 4
+            check(label, ok, [p.calls("client_boats"), kept])
+        finally:
+            p.close()
+    # (g) a nameless boat with only make and model, year changed
+    p = Page(base, clients=DEALER, boats=DEALER_BOATS)
+    try:
+        p.find("dockside"); p.pick("Dockside Marine"); p.clear()
+        p.setf(boatYear="2019"); p.save()
+        bu = p.calls("client_boats", "update")
+        check("case g: a picked nameless boat with only make and model and a changed year is updated, no new boat",
+              len(bu) == 1 and ["id", "b-n2018"] in bu[0]["filters"] and bu[0]["payload"]["year"] == "2019" and not p.calls("client_boats", "insert") and p.ev("window.__mock.boats.length") == 1, p.calls("client_boats"))
+    finally:
+        p.close()
+
+
 def scenario_outside_hosts(base):
     for host in ("cdn.jsdelivr.net", "code.jquery.com", "stackpath.bootstrapcdn.com", "cdnjs.cloudflare.com"):
         p = Page(base, clients=DEALER, boats=dealer_boats(), block=["*" + host + "*"])
@@ -625,7 +705,7 @@ def main():
     if baseline:
         bsrv, bbase = serve(baseline)
     try:
-        for f in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_account, scenario_contrast):
+        for f in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_account, scenario_contrast):
             try:
                 f(base)
             except Exception as e:
