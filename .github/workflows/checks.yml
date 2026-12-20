@@ -34,8 +34,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: |
-          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/checks.yml/runs?head_sha=${BEFORE}&per_page=50" > previous_runs.json || rm -f previous_runs.json
-          python tools/verify/full_run.py --matrix "$BEFORE" --previous-runs previous_runs.json >> "$GITHUB_OUTPUT"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/checks.yml/runs?head_sha=${BEFORE}&per_page=50" > "$RUNNER_TEMP/previous_runs.json" || rm -f "$RUNNER_TEMP/previous_runs.json"
+          python tools/verify/full_run.py --matrix "$BEFORE" --previous-runs "$RUNNER_TEMP/previous_runs.json" >> "$GITHUB_OUTPUT"
 
   checks:
     name: ${{ matrix.name }}

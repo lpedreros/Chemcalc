@@ -1,7 +1,7 @@
 """Checks the decision that lets the GitHub suite skip: it skips only when no changed file is read by a check AND the Checks run for the
 previous head finished with success. Gives that decision every state of the previous run (success, success that was itself a skip,
 cancelled, failure, still running, queued, no run found, and a lookup that failed in three ways) and the two kinds of change, and checks
-that the workflow asks for the run list with the one extra permission on the plan job only.
+that the workflow asks for the run list, outside the repository, with the one extra permission on the plan job only.
 
     python tools/verify/plan_decision_check.py
 
@@ -68,7 +68,8 @@ check("a lookup that wrote no file at all counts as not success, so the suite ru
 
 workflow = (common.REPO / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8")
 plan = workflow[workflow.index("  plan:"):workflow.index("  checks:")]
-check("the workflow asks for the run list of the previous head and passes it to the plan", "workflows/checks.yml/runs?head_sha=${BEFORE}" in plan and "--previous-runs previous_runs.json" in plan and "|| rm -f previous_runs.json" in plan)
+check("the workflow asks for the run list of the previous head and passes it to the plan", "workflows/checks.yml/runs?head_sha=${BEFORE}" in plan and '--previous-runs "$RUNNER_TEMP/previous_runs.json"' in plan and '|| rm -f "$RUNNER_TEMP/previous_runs.json"' in plan)
+check("the run list is written outside the repository, so it is never counted as a changed file", "previous_runs.json" not in workflow.replace("$RUNNER_TEMP/previous_runs.json", ""))
 check("the one new permission, actions: read, is on the plan job only, next to contents: read", workflow.count("actions: read") == 1 and "actions: read" in plan and re.search(r"permissions:\s*\n\s+contents: read\s*\n\s+actions: read", plan), workflow.count("actions: read"))
 check("the checks job runs only when the plan says so, and All checks passes on a skip only when the plan itself succeeded", "if: needs.plan.outputs.run == 'true'" in workflow and 'test "${{ needs.plan.result }}" = "success"' in workflow)
 
