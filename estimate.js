@@ -1265,6 +1265,23 @@ function updateDeposit() {
   block.classList.remove('d-none');
 }
 
+/* Sets the Require Deposit tick, the percent choice and the custom percent; a percent that is not one of the choices becomes the default choice. */
+function setDepositControls(on, pct, custom) {
+  var toggle = document.getElementById('depositToggle');
+  var pctSel = document.getElementById('depositPct');
+  var customEl = document.getElementById('depositCustomPct');
+  if (toggle) toggle.checked = on === true;
+  if (pctSel) {
+    var found = -1, fallback = 0;
+    for (var i = 0; i < pctSel.options.length; i++) {
+      if (pctSel.options[i].value === String(pct)) found = i;
+      if (pctSel.options[i].defaultSelected) fallback = i;
+    }
+    pctSel.selectedIndex = found === -1 ? fallback : found;
+  }
+  if (customEl) customEl.value = custom == null ? '' : String(custom);
+}
+
 function showDepositCalc(show) {
   var block = document.getElementById('depositCalcBlock');
   if (block) {
@@ -1467,6 +1484,7 @@ function loadDraft(data, estimateId) {
   document.getElementById('boatNumber').value = data.boatNumber || '';
   document.getElementById('scopeNotes').value = data.scopeNotes || '';
   syncPrintMirror(document.getElementById('scopeNotes'));
+  setDepositControls(data.depositRequired, data.depositPct, data.depositCustomPct);
   var savedGlobalMarkup = parseFloat(data.materialsMarkup);
   document.getElementById('materialsMarkup').value = isFinite(savedGlobalMarkup) ? savedGlobalMarkup : 40;
   // Restore materials
@@ -1576,6 +1594,9 @@ function collectEstimateData() {
     boatHIN: document.getElementById('boatHIN').value,
     boatNumber: document.getElementById('boatNumber').value,
     scopeNotes: document.getElementById('scopeNotes').value,
+    depositRequired: document.getElementById('depositToggle').checked,
+    depositPct: document.getElementById('depositPct').value,
+    depositCustomPct: document.getElementById('depositCustomPct').value,
     materialsMarkup: document.getElementById('materialsMarkup').value,
     grandTotal: grandTotalValue,
     materials: materials,
@@ -1678,6 +1699,7 @@ function newEstimate() {
     document.getElementById('materialsSubtotal').textContent = '$0.00';
     document.getElementById('materialsMarkup').value = 40;
     document.getElementById('expiryWarning').classList.add('d-none');
+    setDepositControls(false, null, '');
     currentEstimateId = null;
     if (typeof clearSavedClientIds === 'function') clearSavedClientIds();
     initEstimate();
