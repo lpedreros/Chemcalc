@@ -457,13 +457,18 @@ async function scSaveClientAndBoat(form, estimateId) {
     var boat = null;
     var boatDetails = scBoatFromForm(form);
     if (scHasDetail(boatDetails, SC_BOAT_FIELDS)) {
-      var own = scBoatsOf(client.id);
-      boat = own.find(function (b) { return b.id === form.boatId && scBoatStillLinked(b, boatDetails); }) || own.find(function (b) { return scBoatMatch(b, boatDetails); }) || null;
-      if (boat) {
-        var mergedBoat = scMerge(boat, boatDetails, SC_BOAT_FIELDS);
-        if (!scSameDetails(boat, mergedBoat, SC_BOAT_FIELDS)) boat = await scUpdateBoat(boat.id, mergedBoat);
-      } else {
-        boat = await scInsertBoat(client.id, boatDetails);
+      try {
+        var own = scBoatsOf(client.id);
+        boat = own.find(function (b) { return b.id === form.boatId && scBoatStillLinked(b, boatDetails); }) || own.find(function (b) { return scBoatMatch(b, boatDetails); }) || null;
+        if (boat) {
+          var mergedBoat = scMerge(boat, boatDetails, SC_BOAT_FIELDS);
+          if (!scSameDetails(boat, mergedBoat, SC_BOAT_FIELDS)) boat = await scUpdateBoat(boat.id, mergedBoat);
+        } else {
+          boat = await scInsertBoat(client.id, boatDetails);
+        }
+      } catch (boatError) {
+        await scLinkEstimate(estimateId, form, client.id, '');
+        throw boatError;
       }
     }
 
