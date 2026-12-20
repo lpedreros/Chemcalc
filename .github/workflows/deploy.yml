@@ -66,41 +66,38 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
-      - name: FTP sync
-        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0 -- pin to SHA, not tag: this action receives a live FTP password in a public repo
+      # The FTP sync runs up to three times. An attempt that fails is followed by a 60-second wait and the next attempt;
+      # the job fails only when the third attempt fails too.
+      - name: FTP sync (attempt 1)
+        id: ftp1
+        continue-on-error: true
+        uses: ./.github/actions/ftp-sync
         with:
-          protocol: ftp
-          port: 21
           server:   ${{ secrets.STAGING_SFTP_HOST }}
           username: ${{ secrets.STAGING_SFTP_USERNAME }}
           password: ${{ secrets.STAGING_SFTP_PASSWORD }}
-          # Secret names say SFTP -- that's stale/misleading, not descriptive.
-          # Confirmed 2026-09-20: the account is plain FTP, no encryption, port 21.
-          # The account lands in .../public_html/testing, and local-dir is
-          # testing/ -- so the testing/ prefix is stripped on both sides.
-          # Getting this wrong recreates the stale testing/testing/ copy
-          # that had to be deleted by hand on 2026-09-19.
-          local-dir: ./testing/
-          server-dir: ./
-          dangerous-clean-slate: false
-          # A name with no "/" matches at any depth, so LICENSE alone also held back the licence files that ship with the
-          # vendor libraries. The "!" line takes those back out; only the one at the top of testing/ stays off the server.
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/_notes/**
-            Library/**
-            Templates/**
-            .github/**
-            **/*.py
-            **/*.sql
-            **/*.ts
-            **/*.csv
-            **/*.deprecated
-            requirements.txt
-            LICENSE
-            CNAME
-            !vendor/**/LICENSE
+      - name: Wait before attempt 2
+        if: steps.ftp1.outcome == 'failure'
+        run: sleep 60
+      - name: FTP sync (attempt 2)
+        id: ftp2
+        if: steps.ftp1.outcome == 'failure'
+        continue-on-error: true
+        uses: ./.github/actions/ftp-sync
+        with:
+          server:   ${{ secrets.STAGING_SFTP_HOST }}
+          username: ${{ secrets.STAGING_SFTP_USERNAME }}
+          password: ${{ secrets.STAGING_SFTP_PASSWORD }}
+      - name: Wait before attempt 3
+        if: steps.ftp2.outcome == 'failure'
+        run: sleep 60
+      - name: FTP sync (attempt 3)
+        if: steps.ftp2.outcome == 'failure'
+        uses: ./.github/actions/ftp-sync
+        with:
+          server:   ${{ secrets.STAGING_SFTP_HOST }}
+          username: ${{ secrets.STAGING_SFTP_USERNAME }}
+          password: ${{ secrets.STAGING_SFTP_PASSWORD }}
 
   production:
     name: Deploy to chemcalc.co — MANUAL ONLY

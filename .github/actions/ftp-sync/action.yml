@@ -1,0 +1,52 @@
+name: FTP sync to staging
+description: Deletes the local sync-state file, then uploads testing/ to the staging server over FTP.
+
+inputs:
+  server:
+    description: FTP host
+    required: true
+  username:
+    description: FTP user name
+    required: true
+  password:
+    description: FTP password
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # The FTP action writes its sync-state file into local-dir before it connects, so this removes the one a failed attempt leaves.
+    - name: Remove the local sync-state file
+      shell: bash
+      run: rm -f ./testing/.ftp-deploy-sync-state.json
+    - name: FTP sync
+      uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
+      with:
+        protocol: ftp
+        port: 21
+        server: ${{ inputs.server }}
+        username: ${{ inputs.username }}
+        password: ${{ inputs.password }}
+        # The secret names say SFTP; the connection is plain FTP on port 21.
+        # The server account lands in .../public_html/testing and local-dir is testing/, so the testing/ prefix is stripped on both sides.
+        local-dir: ./testing/
+        server-dir: ./
+        dangerous-clean-slate: false
+        # A name with no "/" matches at any depth, so LICENSE alone also held back the licence files that ship with the
+        # vendor libraries. The "!" line takes those back out; only the one at the top of testing/ stays off the server.
+        exclude: |
+          **/.git*
+          **/.git*/**
+          **/_notes/**
+          Library/**
+          Templates/**
+          .github/**
+          **/*.py
+          **/*.sql
+          **/*.ts
+          **/*.csv
+          **/*.deprecated
+          requirements.txt
+          LICENSE
+          CNAME
+          !vendor/**/LICENSE
