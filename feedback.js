@@ -10,6 +10,7 @@ function getCalculatorName() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    let feedbackDoneTimer = null; // closes the modal a moment after a successful send
     const feedbackButton = document.getElementById("feedbackBtn");
     const feedbackModal = document.getElementById("feedbackModal");
 
@@ -19,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (feedbackModal) {
                 const msg = document.getElementById("feedbackMsg");
                 if (msg) { msg.style.display = "none"; }
+                clearTimeout(feedbackDoneTimer);
 
                 if (typeof window.openModal === 'function') {
                     openModal('feedbackModal');
@@ -72,6 +74,7 @@ document.addEventListener("DOMContentLoaded", () => {
             btn.innerHTML = "Sending...";
             btn.disabled = true;
             msg.style.display = "none";
+            clearTimeout(feedbackDoneTimer);
 
             try {
                 if (typeof _sb === 'undefined' || !_sb) {
@@ -96,7 +99,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 msg.style.display = "block";
                 feedbackForm.reset();
 
-                setTimeout(function() {
+                feedbackDoneTimer = setTimeout(function() {
                     closeModal('feedbackModal');
                     msg.style.display = "none";
                 }, 1500);

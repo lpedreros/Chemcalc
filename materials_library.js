@@ -145,7 +145,8 @@ function showLibStatus(msg, type, elId, ms) {
   if (!el) return;
   el.textContent = msg;
   el.className = 'lib-status ' + (type === 'ok' ? 'lib-ok' : 'lib-error');
-  setTimeout(() => { el.textContent = ''; el.className = 'lib-status'; }, ms || 3000);
+  clearTimeout(el._statusTimer);
+  el._statusTimer = setTimeout(() => { el.textContent = ''; el.className = 'lib-status'; }, ms || 3000);
 }
 /* ── Save row item to library (from estimator row) ───────── */
 async function saveRowToLibrary(btn) {
@@ -180,7 +181,8 @@ async function saveRowToLibrary(btn) {
     btn.title = 'Saved to library!';
   }
   btn.style.color = '#7ed47e';
-  setTimeout(() => { btn.style.color = ''; btn.title = 'Save to My Library'; }, 2000);
+  clearTimeout(btn._flashTimer);
+  btn._flashTimer = setTimeout(() => { btn.style.color = ''; btn.title = 'Save to My Library'; }, 2000);
 }
 /* ── Typeahead: attach to a name input ───────────────────── */
 function attachTypeahead(input) {

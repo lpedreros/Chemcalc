@@ -19,7 +19,8 @@ function scStatus(message, type, elementId, ms) {
   if (!el) return;
   el.textContent = message;
   el.className = 'lib-status ' + (type === 'ok' ? 'lib-ok' : 'lib-error');
-  setTimeout(function () { el.textContent = ''; el.className = 'lib-status'; }, ms || 3000);
+  clearTimeout(el._statusTimer);
+  el._statusTimer = setTimeout(function () { el.textContent = ''; el.className = 'lib-status'; }, ms || 3000);
 }
 /* The company, else the first and last name. */
 function scClientName(company, first, last) {
