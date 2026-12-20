@@ -1245,7 +1245,8 @@ function updateDeposit() {
     custom.classList.add('d-none');
   }
 
-  if (!toggle.checked) {
+  // The deposit lines show only for a Pro user; the controls keep whatever was loaded.
+  if (!_checkPro() || !toggle.checked) {
     block.classList.add('d-none');
     return;
   }
@@ -1288,12 +1289,7 @@ function showDepositCalc(show) {
     if (show) block.classList.remove('d-none');
     else      block.classList.add('d-none');
   }
-  if (!show) {
-    var summaryBlock = document.getElementById('depositSummaryBlock');
-    if (summaryBlock) summaryBlock.classList.add('d-none');
-    var toggle = document.getElementById('depositToggle');
-    if (toggle) toggle.checked = false;
-  }
+  updateDeposit();
 }
 
 function calcSectionCost(bodyId) {
