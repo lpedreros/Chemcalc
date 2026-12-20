@@ -10,7 +10,8 @@ import { createServer } from 'node:net';
 import { spawnSync } from 'node:child_process';
 
 export const ENV = 'CHEMCALC_CHECKS_DIR';
-const PORTS = Array.from({ length: 40 }, (_, i) => 9372 + i);
+const [PORT_LOW, PORT_HIGH] = (process.env.CHEMCALC_DEVTOOLS_PORTS || '9372-9411').split('-').map(Number);
+const PORTS = Array.from({ length: PORT_HIGH - PORT_LOW + 1 }, (_, i) => PORT_LOW + i);
 const PER_RUN = ['profiles', 'work', 'tmp'];
 
 // Windows: the value saved for the user, which a program started before it was saved does not have in its environment

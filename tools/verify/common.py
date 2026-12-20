@@ -30,7 +30,12 @@ REPO = HERE.parents[1]                      # repository root
 SITE = Path(os.environ.get("CHEMCALC_SITE", REPO / "testing"))
 
 CHECKS_ENV = "CHEMCALC_CHECKS_DIR"
-DEVTOOLS_PORTS = tuple(range(9372, 9412))   # the ports the browser checks use
+def _devtools_ports():
+    low, _, high = os.environ.get("CHEMCALC_DEVTOOLS_PORTS", "9372-9411").partition("-")
+    return tuple(range(int(low), int(high) + 1))
+
+
+DEVTOOLS_PORTS = _devtools_ports()   # the ports the browser checks use; CHEMCALC_DEVTOOLS_PORTS=LOW-HIGH picks another range
 PER_RUN = ("profiles", "work", "tmp")       # folders whose entries each belong to one run
 KEPT = ("snaps", "frozen")                  # folders filled by serve.py and freeze.py on request
 

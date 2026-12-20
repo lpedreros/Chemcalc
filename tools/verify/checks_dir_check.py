@@ -3,13 +3,15 @@ what a stopped run left, that an unavailable folder stops a run before anything 
 
     python tools/verify/checks_dir_check.py
 
-Runs small stand-in programs in a folder of its own under the checks folder; no browser. CHECKS_SCAN_DIR points the scan of the
+Runs small stand-in programs in a folder of its own under the checks folder, looking at DevTools ports 9412-9419 only (no check browser uses them), so it gives the same result while other checks run; no browser. CHECKS_SCAN_DIR points the scan of the
 scripts at another copy of tools/verify. Exit code 0 only if every check passes.
 """
 import sys
 sys.dont_write_bytecode = True
 import ast, http.server, os, re, subprocess, threading
 from pathlib import Path
+
+os.environ["CHEMCALC_DEVTOOLS_PORTS"] = "9412-9419"   # the stand-in programs below and this check look only at ports no other check uses
 
 import common
 
