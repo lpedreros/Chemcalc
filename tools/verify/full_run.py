@@ -36,7 +36,7 @@ RECORD = VERIFY / "last_full_run.md"
 INPUTS = VERIFY / "check_inputs.json"
 PYTHON_CHECKS = """vendor_check help_parity s1_text_check batch_1212_check awlgrip_reducer_check mekp_system_switch_check save_in_place_check
 contact_form_check contrast_check batch_1213_check batch_1214_check trello_card_amounts_check supabase_library_check amounts_check
-outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check checks_dir_check plan_decision_check""".split()
+outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check checks_dir_check plan_decision_check annotations_check""".split()
 MUTATIONS = "saved_clients_mutation estimate_pdf_mutation logo_import_mutation estimate_logo_mutation estimate_snapshot_client_mutation".split()
 LIMIT = 1e9     # bytes the checks folder may hold when the run ends, snaps/ and frozen/ aside
 # What a check reads that its own process does not open: the files it asks git about, and the folders it lists through git.
@@ -62,7 +62,7 @@ GITHUB_JOBS = {
     "mutation-estimate-pdf": ["estimate_pdf_mutation"],
     "mutation-logo": ["logo_import_mutation", "estimate_logo_mutation"],
     "static": ["sync_library", "vendor_check", "help_parity", "training_page_check", "script_tags_check", "retry_once_check", "icons_check",
-               "css_integrity", "css_dead", "css_orphans", "css_inventory", "comment_rule_check", "htaccess_check", "build_compare", "checks_dir_check", "plan_decision_check"],
+               "css_integrity", "css_dead", "css_orphans", "css_inventory", "comment_rule_check", "htaccess_check", "build_compare", "checks_dir_check", "plan_decision_check", "annotations_check"],
     "node": [],     # every node_* check, added by github_jobs()
 }
 # Checks that run only on this PC, and why: {check: reason}.
@@ -117,6 +117,25 @@ def result_of(name, output):
 def failing(output, code):
     found = list(dict.fromkeys(l.rstrip() for l in output.splitlines() if l.startswith("FAIL") or l.lstrip().startswith("✖ ")))
     return found or ([l.rstrip() for l in output.splitlines() if l.strip()][-5:] if code else [])
+
+
+GITHUB_ERROR_LIMIT = 10     # error annotations GitHub shows for one step
+
+
+def annotation_text(value, in_property=False):
+    out = value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    return out.replace(":", "%3A").replace(",", "%2C") if in_property else out
+
+
+def github_annotations(failures):
+    """The ::error lines for the failing lines of every check, given [(check, [lines])]: all of them when there are at most GITHUB_ERROR_LIMIT,
+    else the first GITHUB_ERROR_LIMIT - 1 and one line that counts the rest. Nothing when no check failed."""
+    lines = [(name, line) for name, bad in failures for line in bad]
+    shown = lines if len(lines) <= GITHUB_ERROR_LIMIT else lines[:GITHUB_ERROR_LIMIT - 1]
+    out = ["::error title=%s::%s" % (annotation_text(name, True), annotation_text(line.strip())) for name, line in shown]
+    if len(shown) < len(lines):
+        out.append("::error title=Checks::%d more failing lines are not shown here; the run summary and the log list all of them" % (len(lines) - len(shown)))
+    return out
 
 
 def known_failures():
@@ -377,9 +396,6 @@ def main():
             if bad:
                 failures.append((name, bad))
                 print("\n".join("    " + l for l in bad), flush=True)
-                if os.environ.get("GITHUB_ACTIONS"):
-                    for l in bad[:8]:
-                        print("::error title=%s::%s" % (name, l.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")), flush=True)
 
     if jobs > 1:
         with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -402,6 +418,11 @@ def main():
         failures.append(("inputs_map", mapped))
     state = checks_state()
     left_over = guard(state, debris)
+    if left_over:
+        failures.append(("checks_folder", left_over))
+    if os.environ.get("GITHUB_ACTIONS"):
+        for annotation in github_annotations(failures):
+            print(annotation, flush=True)
     write_summary(rows, failures)
     if only is not None:
         sys.exit(1 if any(r[2] for r in rows) or left_over or mapped else 0)
