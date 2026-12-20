@@ -355,7 +355,7 @@
       '  <div id="subInfoBlock">' +
       '    <p class="sub-tier-display">Current Plan: <strong id="subTierName">Free</strong></p>' +
       '    <div id="subUpgradeBlock">' +
-      '      <p class="modal-sub">Upgrade to Pro for cloud saving, materials library, Trello integration, and more.</p>' +
+      '      <p class="modal-sub">Upgrade to Pro for cloud saving, materials library, saved clients, Trello integration, and more.</p>' +
       '      <div class="plan-toggle-row">' +
       '        <button class="btn-plan-toggle active" id="planToggleMonthly" onclick="setUpgradePlan(\'monthly\')">Monthly — $5/mo</button>' +
       '        <button class="btn-plan-toggle" id="planToggleAnnual" onclick="setUpgradePlan(\'annual\')">Annual — $39/yr</button>' +
@@ -449,6 +449,20 @@
       '      <tbody id="libTableBody"><tr><td colspan="6" style="text-align:center;color:#888;padding:1rem;">Loading...</td></tr></tbody>' +
       '    </table>' +
       '  </div>' +
+      buildSavedClientsSection() +
+      '</div>';
+  }
+
+  function buildSavedClientsSection() {
+    return '' +
+      '<div class="acct-clients d-none" id="acctClients">' +
+      '  <h4 class="acct-section-title">Saved Clients <span class="pro-badge-inline">Pro</span></h4>' +
+      '  <div class="row g-2 mb-2">' +
+      '    <div class="col-12 col-md-8"><input type="text" id="clientsSearch" class="est-input" placeholder="Search clients" aria-label="Search clients" /></div>' +
+      '    <div class="col-12 col-md-4"><button type="button" class="btn-modal-secondary w-100" id="clientsAddBtn">Add client</button></div>' +
+      '  </div>' +
+      '  <p class="lib-status" id="clientsStatus" role="status"></p>' +
+      '  <div class="clients-list" id="clientsList"></div>' +
       '</div>';
   }
 
@@ -500,6 +514,7 @@
   window.openAccountModal = async function () {
     if (_sessionReady) await _sessionReady;
     populateAccountModal();
+    if (typeof refreshSavedClientsAccount === 'function') refreshSavedClientsAccount();
     openModal('accountModal');
   };
 

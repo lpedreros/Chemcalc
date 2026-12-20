@@ -140,12 +140,12 @@ async function addLibraryItemFromForm() {
     showLibStatus('Item added to library.', 'ok');
   }
 }
-function showLibStatus(msg, type) {
-  var el = document.getElementById('libStatus');
+function showLibStatus(msg, type, elId, ms) {
+  var el = document.getElementById(elId || 'libStatus');
   if (!el) return;
   el.textContent = msg;
   el.className = 'lib-status ' + (type === 'ok' ? 'lib-ok' : 'lib-error');
-  setTimeout(() => { el.textContent = ''; el.className = 'lib-status'; }, 3000);
+  setTimeout(() => { el.textContent = ''; el.className = 'lib-status'; }, ms || 3000);
 }
 /* ── Save row item to library (from estimator row) ───────── */
 async function saveRowToLibrary(btn) {
@@ -217,28 +217,30 @@ function attachTypeahead(input) {
   input.addEventListener('input', () => showSuggestions(input.value));
   input.addEventListener('focus', () => showSuggestions(input.value));
   input.addEventListener('blur',  () => setTimeout(() => { dropdown.style.display = 'none'; }, 150));
-  input.addEventListener('keydown', function(e) {
-    if (dropdown.style.display === 'none') return;
-    var items = dropdown.querySelectorAll('.lib-typeahead-item');
-    var active = dropdown.querySelector('.lib-typeahead-item.active');
-    var idx = Array.from(items).indexOf(active);
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      if (active) active.classList.remove('active');
-      var next = items[idx + 1] || items[0];
-      if (next) next.classList.add('active');
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (active) active.classList.remove('active');
-      var prev = items[idx - 1] || items[items.length - 1];
-      if (prev) prev.classList.add('active');
-    } else if (e.key === 'Enter' && active) {
-      e.preventDefault();
-      active.dispatchEvent(new MouseEvent('mousedown'));
-    } else if (e.key === 'Escape') {
-      dropdown.style.display = 'none';
-    }
-  });
+  input.addEventListener('keydown', e => typeaheadKeydown(e, dropdown));
+}
+/* ── Typeahead: arrow keys, Enter and Escape on a suggestion list ── */
+function typeaheadKeydown(e, dropdown) {
+  if (dropdown.style.display === 'none') return;
+  var items = dropdown.querySelectorAll('.lib-typeahead-item');
+  var active = dropdown.querySelector('.lib-typeahead-item.active');
+  var idx = Array.from(items).indexOf(active);
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (active) active.classList.remove('active');
+    var next = items[idx + 1] || items[0];
+    if (next) next.classList.add('active');
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (active) active.classList.remove('active');
+    var prev = items[idx - 1] || items[items.length - 1];
+    if (prev) prev.classList.add('active');
+  } else if (e.key === 'Enter' && active) {
+    e.preventDefault();
+    active.dispatchEvent(new MouseEvent('mousedown'));
+  } else if (e.key === 'Escape') {
+    dropdown.style.display = 'none';
+  }
 }
 /* ── Fill row fields from a library item ─────────────────── */
 function fillRowFromLibrary(nameInput, item) {

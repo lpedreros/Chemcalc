@@ -91,6 +91,8 @@ function bucketLabelForTags(tags) {
 // none of whose keys has a usable link (no heading over an empty list).
 function renderGroupedMaterialLinks(listEl, keys, baseKeys, allowedBucketLabels) {
   listEl.innerHTML = '';
+  // draws nothing while the list is empty
+  if (typeof affiliateLinksData === 'undefined' || Object.keys(affiliateLinksData).length === 0) return false;
   const baseKeySet = new Set(baseKeys);
   const sectionOrder = ['Your Materials']
     .concat(MATERIAL_BUCKETS.filter(function (b) { return allowedBucketLabels.indexOf(b.label) !== -1; }).map(function (b) { return b.label; }))

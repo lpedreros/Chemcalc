@@ -2393,6 +2393,7 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
      its cost and gross profit block.
   ============================================================ */
   body.est-page .print-blank { display: none !important; }
+  body.est-page .saved-client-row { display: none !important; }
   body.print-summary .print-rate-field,
   body.print-itemized .print-rate-field,
   body.free-user .print-rate-field,
@@ -2669,28 +2670,45 @@ body.customer-view.fmt-itemized #customerSummary { display: none !important; }
 .btn-lib-save {
   background: none;
   border: none;
-  color: #2E9A5C;
+  color: #1E7A45;
   font-size: 1rem;
   cursor: pointer;
   padding: 2px 5px;
 }
-.btn-lib-save:hover { color: #1E7A45; }
+.btn-lib-save:hover { color: #155C36; }
 .btn-lib-del {
   background: none;
   border: none;
-  color: #e05c5c;
+  color: #B3261E;
   font-size: 0.85rem;
   cursor: pointer;
   padding: 2px 5px;
 }
-.btn-lib-del:hover { color: #c23b3b; }
+.btn-lib-del:hover { color: #8C1C16; }
 .lib-status {
   font-size: 0.82rem;
   min-height: 1.2rem;
   margin: 4px 0 8px;
 }
-.lib-ok    { color: #2E9A5C; }
-.lib-error { color: #e05c5c; }
+.lib-ok    { color: #1E7A45; }
+.lib-error { color: #B3261E; }
+
+/* Saved clients: the Find a saved client field and the My Account section */
+.saved-client-input { position: relative; }
+.saved-boat-row { margin-bottom: 0.75rem; }
+.saved-client-find .est-input::placeholder, .saved-boat-row .est-input::placeholder, .acct-clients .est-input::placeholder { color: var(--chrome-ink-600); opacity: 1; }
+.acct-clients { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--chrome-paper-line); }
+.clients-list { max-height: 360px; overflow-y: auto; }
+.client-item { border: 1px solid var(--chrome-paper-line); border-radius: 6px; padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; }
+.client-head, .client-boat { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
+.client-boat-info { display: flex; flex-direction: column; min-width: 0; flex: 1 1 12rem; }
+.client-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.client-act { padding: 0.2rem 0.6rem; font-size: 0.8rem; }
+.client-boats { margin: 0.4rem 0 0 1rem; }
+.client-boat { padding: 0.3rem 0; border-top: 1px solid var(--chrome-paper-line); }
+.client-editor { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
+.client-editor .est-input { flex: 1 1 8rem; min-width: 0; }
+.client-empty { color: var(--chrome-ink-600); font-size: 0.9rem; margin: 0.5rem 0; }
 
 /* btn-modal-secondary */
 .btn-modal-secondary {
@@ -3233,7 +3251,7 @@ body,
   background: var(--chrome-signal-400); color: var(--chrome-ink-950); border-color: var(--chrome-signal-400); font-weight: 700;
 }
 .plan-toggle-save {
-  font-size: 0.72rem; background: #2E9A5C; color: #ffffff;
+  font-size: 0.72rem; background: #1E7A45; color: #ffffff;
   padding: 0.1rem 0.35rem; border-radius: 4px; margin-left: 0.3rem; font-weight: 700;
 }
 

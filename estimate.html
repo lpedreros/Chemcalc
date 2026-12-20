@@ -53,11 +53,12 @@
 <!-- Web app manifest ("Add to Home Screen") -->
 <link rel="manifest" href="/manifest.json">
 
-<!-- Favicon -->
-<link rel="icon" type="image/png" href="/images/Think-and-Engage-Logo1c-Black-Seal.png">
+<!-- Tab icon: 32 px icon file, and the vector icon for browsers that use it -->
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/icons/chemcalc-icon.svg">
 
 <!-- Apple touch icon (iOS "Add to Home Screen"), 180x180 -->
-<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<link rel="apple-touch-icon" href="/icons/chemcalc-apple-touch-icon-180.png">
 
 <!-- Google Fonts: Inter and IBM Plex Mono -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -300,7 +301,7 @@
       <button class="help-icon" onclick="showHelp('helpClientInfo', this)" title="Help">?</button>
     </div>
     <div class="help-popover" id="helpClientInfo">
-      Enter your client's contact details. These appear on all printed and exported estimates. You can use a first and last name, or a company name -- or both. Company name takes priority on the PDF and filename when provided.
+      Enter your client's contact details. These appear on all printed and exported estimates. You can use a first and last name, or a company name -- or both. Company name takes priority on the PDF and filename when provided. Pro: start typing in Find a saved client to fill these fields in. Clients are saved when you save the estimate.
     </div>
     <!-- Company Name has its own row -->
     <div class="row g-3">
@@ -340,7 +341,7 @@
       <button class="help-icon" onclick="showHelp('helpVesselInfo', this)" title="Help">?</button>
     </div>
     <div class="help-popover" id="helpVesselInfo">
-      Document the boat being worked on. Make, model, and year help identify the vessel on the estimate. The HIN (Hull ID Number) is optional but useful for insurance, warranty records, sourcing parts, and matching gelcoat or paint.
+      Document the boat being worked on. Make, model, and year help identify the vessel on the estimate. The HIN (Hull ID Number) is optional but useful for insurance, warranty records, sourcing parts, and matching gelcoat or paint. Pro: after you choose a client, pick one of their saved boats to fill these fields in. Boats are saved with the client when you save the estimate.
     </div>
     <div class="row g-3">
       <div class="col-md-6 vessel-col vessel-make">
@@ -719,6 +720,7 @@
           <li class="feat-yes">&#10003; Estimate history &amp; database</li>
           <li class="feat-yes">&#10003; Trello card auto-creation</li>
           <li class="feat-yes">&#10003; Materials library</li>
+          <li class="feat-yes">&#10003; Saved clients and boats</li>
         </ul>
         <button id="stripeCheckoutBtn" class="btn-plan btn-plan-pro" onclick="launchStripeCheckout()">Upgrade to Pro</button>
       </div>
@@ -758,8 +760,6 @@
   A Think &amp; Engage Brand <img src="images/Think-and-Engage-Logo1c-white-Seal.png" alt="Think &amp; Engage" style="height:1.1em;vertical-align:middle;" onerror="this.style.display='none'" />
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="task_presets.js"></script>
 <script src="affiliate_links.js"></script>
 <script src="auth.js"></script>
@@ -768,6 +768,7 @@
 <script src="estimate.js"></script>
 <script src="trello.js"></script>
 <script src="/materials_library.js"></script>
+<script src="/clients.js"></script>
 <script src="/stripe-checkout.js"></script>
 <!-- ===== FLOATING ACTION PANEL ===== -->
 <div class="fap d-print-none" id="floatActionPanel">
@@ -837,7 +838,7 @@
         <li><strong>Print &amp; share</strong> &mdash; Hit &ldquo;Save as PDF&rdquo; to generate a clean summary for your client.</li>
       </ol>
       <div class="help-modal-cta-box">
-        <p><strong>Want to quote even faster?</strong> Upgrade to Pro to unlock unlimited tasks, save and load your estimates, build your own custom materials library, and access the Internal Copy view to see your exact profit margins on the dock.</p>
+        <p><strong>Want to quote even faster?</strong> Upgrade to Pro to unlock unlimited tasks, save and load your estimates, build your own custom materials library, save your clients, and access the Internal Copy view to see your exact profit margins on the dock.</p>
         <button class="btn-plan btn-plan-pro" onclick="closeModal('helpModal'); openModal('upgradeModal')">Upgrade to Pro</button>
       </div>
     </div>
@@ -849,10 +850,11 @@
       <p class="modal-sub">Your Pro tools:</p>
       <ul class="help-modal-bullets">
         <li><strong>Save your materials</strong> &mdash; Click the &#9733; icon on any material row to save it to your personal library. Start typing a name next time and it auto-fills your exact cost and markup.</li>
+        <li><strong>Save your clients</strong> &mdash; Clients and their boats are saved automatically when you save an estimate. Start typing a name, company, phone or email in Find a saved client next time, and their details fill in.</li>
         <li><strong>Save your estimates</strong> &mdash; Use the &ldquo;Save Estimate&rdquo; button in the toolbar to store your work. Load it later from any device.</li>
         <li><strong>Control what the client sees</strong> &mdash; Use the Format buttons at the top. <strong>Summary</strong> hides all material details to prevent haggling. <strong>Itemized</strong> breaks everything down for insurance claims or corporate accounts.</li>
         <li><strong>Create custom templates</strong> &mdash; Once you build a repair task you do often, click &ldquo;Save as Template&rdquo; on the task header to reuse it on future estimates.</li>
-        <li><strong>Manage your materials library</strong> &mdash; Click <strong>&#9998; My Account</strong> in the toolbar to view, edit, add, or remove items from your personal materials library.</li>
+        <li><strong>Manage your materials library and clients</strong> &mdash; Click <strong>&#9998; My Account</strong> in the toolbar to view, edit, add, or remove your saved materials and clients.</li>
         <li><strong>Connect to Trello</strong> &mdash; Send estimates directly to a Trello board. <a href="/trello-setup.html" target="_blank">Full setup guide &#8599;</a></li>
       </ul>
     </div>
