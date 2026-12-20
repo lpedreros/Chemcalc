@@ -1678,6 +1678,15 @@ function newEstimate() {
     document.getElementById('materialsSubtotal').textContent = '$0.00';
     document.getElementById('materialsMarkup').value = 40;
     document.getElementById('expiryWarning').classList.add('d-none');
+    var depositToggle = document.getElementById('depositToggle');
+    var depositPct = document.getElementById('depositPct');
+    var depositCustom = document.getElementById('depositCustomPct');
+    if (depositToggle) depositToggle.checked = false;
+    if (depositPct) {
+      depositPct.selectedIndex = 0;
+      for (var i = 0; i < depositPct.options.length; i++) { if (depositPct.options[i].defaultSelected) depositPct.selectedIndex = i; }
+    }
+    if (depositCustom) depositCustom.value = '';
     currentEstimateId = null;
     if (typeof clearSavedClientIds === 'function') clearSavedClientIds();
     initEstimate();
