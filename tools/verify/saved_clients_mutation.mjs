@@ -1,6 +1,6 @@
 // Mutation check for the saved clients tables, the import and the estimator's matching code: changes ONE rule at a time in a copy
 // and requires the rehearsal tests (PGlite) to fail.
-//   node tools/verify/saved_clients_mutation.mjs [--only <substring>] [--jobs 8] [--every-test]
+//   node tools/verify/saved_clients_mutation.mjs [--only <substring>] [--jobs 8] [--browsers 4] [--every-test]
 // The copy holds supabase/migrations/proposed/saved_clients, the replica of supabase/migrations/proposed/trello_vault (with its node_modules)
 // and testing/clients.js. A mutant the tests do not notice is a SURVIVOR and the script exits 1; so does one that cannot be built.
 // Not mutated: the WITH CHECK of the clients update policy. Postgres also applies the select policy to the new row, so dropping or loosening it changes nothing.
@@ -21,6 +21,7 @@ const SC = 'supabase/migrations/proposed/saved_clients';
 const SCHEMA = `${SC}/20261218000000_saved_clients_schema.sql`;
 const IMPORT = `${SC}/20261218000100_saved_clients_import.sql`;
 const JS = 'testing/clients.js';
+const CHECK = join(REPO, 'tools/verify/saved_clients_check.py');
 
 const MUTANTS = [
   ['schema: a boat insert no longer requires the client to be the caller\'s', SCHEMA, `    (select auth.uid()) = user_id
@@ -80,6 +81,54 @@ create policy "Users can delete their own client boats"`],
 const TEST_FILES = ['schema.test.mjs', 'import.test.mjs'];
 const SEES = { [SCHEMA]: TEST_FILES, [IMPORT]: ['import.test.mjs'], [JS]: ['import.test.mjs'] };   // the test files that load each mutated file
 
+/* Mutants of the estimator's pages: each runs one scenario of saved_clients_check.py in a headless browser, on a copy of testing/ (CHEMCALC_SITE),
+   and must fail it. [name, file, from, to, scenario] */
+const BROWSER_MUTANTS = [
+  ['browser: the estimate is never linked to the client its save used', JS, "    await scLinkEstimate(estimateId, form, client.id, boat ? boat.id : '');\n", '', 'scenario_estimate_links'],
+  ['browser: the link write ignores a newer save of the estimate', JS, ".eq('estimate_data->>loggedAt', form.loggedAt)", '', 'scenario_estimate_links'],
+  ['browser: stored ids are trusted on load', JS, '  if (_clientId && _clientsAvailable) {\n    var linked', '  if (false) {\n    var linked', 'scenario_estimate_links'],
+  ['browser: a boat that cannot be saved leaves the estimate unlinked from its client', JS, "        await scLinkEstimate(estimateId, form, client.id, '');\n        throw boatError;", '        throw boatError;', 'scenario_estimate_links'],
+  ['browser: the arrow keys throw when the shared list helper is missing', JS, "if (typeof typeaheadKeydown === 'function') typeaheadKeydown(e, dropdown);", 'typeaheadKeydown(e, dropdown);', 'scenario_keyboard'],
+  ['browser: the lists escape nothing', 'testing/materials_library.js', "return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');", 'return String(str);', 'scenario_hostile'],
+  ['browser: New Estimate keeps the deposit', 'testing/estimate.js', "    if (depositToggle) depositToggle.checked = false;\n", '', 'scenario_estimate_links'],
+];
+const browsers = process.argv.includes('--browsers') ? Number(process.argv[process.argv.indexOf('--browsers') + 1]) : 4;
+
+function runCheck(site, scenario) {
+  return new Promise((resolve) => {
+    const p = spawn('python', [CHECK, '--only', scenario], { env: { ...process.env, CHEMCALC_SITE: site, PYTHONIOENCODING: 'utf-8' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
+    const timer = setTimeout(() => p.kill(), 300000);
+    p.on('close', (code) => { clearTimeout(timer); resolve({ code, out }); });
+  });
+}
+
+async function runBrowserMutants() {
+  const list = BROWSER_MUTANTS.filter(([name]) => !only || name.includes(only));
+  const out = new Array(list.length);
+  let at = 0;
+  await Promise.all(Array.from({ length: Math.min(browsers, list.length) }, async () => {
+    while (at < list.length) {
+      const i = at++;
+      const [name, file, from, to, scenario] = list[i];
+      const dir = workDir('saved-clients-browser-mutation-');
+      try {
+        cpSync(join(REPO, 'testing'), join(dir, 'testing'), { recursive: true });
+        const path = join(dir, file);
+        const text = readFileSync(path, 'utf8');
+        const parts = text.split(from);
+        if (parts.length !== 2) { out[i] = { name, error: `${name} (the text to change occurs ${parts.length - 1} times)` }; continue; }
+        writeFileSync(path, parts.join(to));
+        const r = await runCheck(join(dir, 'testing'), scenario);
+        const failed = /^FAIL /m.test(r.out);
+        out[i] = r.code !== 0 && failed ? { name, killed: true, killedBy: [scenario] } : r.code === 0 ? { name, killed: false, killedBy: [] } : { name, error: `${name} (the browser run failed without a failing check)` };
+      } finally { removeTree(dir); }
+    }
+  }));
+  return out;
+}
+
 const workers = Array.from({ length: Math.max(1, Math.min(jobs, MUTANTS.length)) }, (_, i) => {
   const dir = workDir('saved-clients-mutation-');
   for (const rel of [`${SC}`, 'supabase/migrations/proposed/trello_vault']) cpSync(join(REPO, rel), join(dir, rel), { recursive: true });
@@ -111,6 +160,7 @@ console.log('PASS  the unmutated copy passes its tests');
 const todo = MUTANTS.filter(([name]) => !only || name.includes(only));
 const results = new Array(todo.length);
 let next = 0;
+const browserRun = runBrowserMutants();
 await Promise.all(workers.map(async (dir) => {
   while (next < todo.length) {
     const i = next++;
@@ -129,9 +179,10 @@ await Promise.all(workers.map(async (dir) => {
   }
 }));
 for (const w of workers) removeTree(w);
+const browserResults = await browserRun;
 
 let killed = 0; const survivors = [], errors = [];
-for (const r of results) {
+for (const r of results.concat(browserResults)) {
   if (r.error) { errors.push(r.error); console.log(`ERROR ${r.name}`); }
   else if (r.killed) { killed++; console.log(`PASS  killed: ${r.name}${everyTest ? '  [' + r.killedBy.join(', ') + ']' : ''}`); }
   else { survivors.push(r.name); console.log(`FAIL  SURVIVOR: ${r.name}`); }
