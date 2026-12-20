@@ -17,19 +17,22 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.jobs.outputs.matrix }}
+      run: ${{ steps.jobs.outputs.run }}
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - id: jobs
-        run: python tools/verify/full_run.py --matrix >> "$GITHUB_OUTPUT"
+        run: python tools/verify/full_run.py --matrix "${{ github.event.before }}" >> "$GITHUB_OUTPUT"
 
   checks:
     name: ${{ matrix.name }}
     needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -57,10 +60,11 @@ jobs:
 
   result:
     name: All checks
-    needs: checks
+    needs: [plan, checks]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "checks: ${{ needs.checks.result }}"
-          test "${{ needs.checks.result }}" = "success"
+          echo "plan: ${{ needs.plan.result }}, run: ${{ needs.plan.outputs.run }}, checks: ${{ needs.checks.result }}"
+          test "${{ needs.plan.result }}" = "success"
+          test "${{ needs.checks.result }}" = "success" || { test "${{ needs.plan.outputs.run }}" = "false" && test "${{ needs.checks.result }}" = "skipped"; }

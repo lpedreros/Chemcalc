@@ -7,7 +7,8 @@
     python tools/verify/full_run.py --only NAME ...   run the named checks and print their results; nothing is written
     python tools/verify/full_run.py --list            print every check name
     python tools/verify/full_run.py --matrix          print the jobs of .github/workflows/checks.yml as a GitHub matrix; fails when a check is in no job
-    python tools/verify/full_run.py --write-map       a full run that also rewrites tools/verify/check_inputs.json from what the checks read
+    python tools/verify/full_run.py --matrix BASE     also print run=false when no file changed since the commit BASE is read by a check, run=true otherwise
+    python tools/verify/full_run.py --write-map       a full run that also rewrites tools/verify/check_inputs.json from what the checks read (with --only, only those checks' entries)
     python tools/verify/full_run.py --logs FOLDER     keep each check's full output in FOLDER
 
 The record holds the commit, the date, the environment, one row per check with its result and exit code, every failing
@@ -15,7 +16,7 @@ line word for word, the checks that were not run, and the "Known failures" secti
 record already there. CHEMCALC_SITE points the checks that support it at another tree.
 
 check_inputs.json lists, for each check, the repository files it reads: a path, `dir/**` for everything below a folder, `**` for any
-file, and `+dir/*` or `+**` for a file added to or removed from that folder. --changed runs a check when a changed file matches one of
+file, `re:EXPRESSION` for the paths it matches, and `+dir/*`, `+**` or `+re:EXPRESSION` for a file added to or removed from that place. --changed runs a check when a changed file matches one of
 its entries. Every run records what each check read and fails with an `inputs_map` line when a check read a file its entry does not
 list or wrote to the repository. With GITHUB_STEP_SUMMARY set, the results are also written there as a table.
 """
@@ -32,13 +33,13 @@ RECORD = VERIFY / "last_full_run.md"
 INPUTS = VERIFY / "check_inputs.json"
 PYTHON_CHECKS = """vendor_check help_parity s1_text_check batch_1212_check awlgrip_reducer_check mekp_system_switch_check save_in_place_check
 contact_form_check contrast_check batch_1213_check batch_1214_check trello_card_amounts_check supabase_library_check amounts_check
-outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check""".split()
+outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check checks_dir_check""".split()
 MUTATIONS = "saved_clients_mutation estimate_pdf_mutation logo_import_mutation estimate_logo_mutation estimate_snapshot_client_mutation".split()
 LIMIT = 1e9     # bytes the checks folder may hold when the run ends, snaps/ and frozen/ aside
 # What a check reads that its own process does not open: the files it asks git about, and the folders it lists through git.
 EXTRA_INPUTS = {
-    "comment_rule_check": ["**"],
-    "htaccess_check": ["**"],
+    "comment_rule_check": ["+re:^(testing/[^/]+\\.(html|js|css)|testing/Library/[^/]+\\.lbi|testing/sync_library\\.py|tools/.*\\.(py|mjs|js|html|css)|supabase/functions/.*\\.(ts|js|mjs))$"],
+    "htaccess_check": ["+**"],
     "batch_1213_check": ["testing/*.html", "testing/sitemap.xml"],
     "sync_library": ["testing/*.html", "testing/Library/*", "testing/sync_library.py"],
 }
@@ -58,13 +59,13 @@ GITHUB_JOBS = {
     "mutation-estimate-pdf": ["estimate_pdf_mutation"],
     "mutation-logo": ["logo_import_mutation", "estimate_logo_mutation"],
     "static": ["sync_library", "vendor_check", "help_parity", "training_page_check", "script_tags_check", "retry_once_check", "icons_check",
-               "css_integrity", "css_dead", "css_orphans", "css_inventory", "comment_rule_check", "htaccess_check", "build_compare"],
+               "css_integrity", "css_dead", "css_orphans", "css_inventory", "comment_rule_check", "htaccess_check", "build_compare", "checks_dir_check"],
     "node": [],     # every node_* check, added by github_jobs()
 }
 # Checks that run only on this PC, and why: {check: reason}.
 LOCAL_ONLY = {}
 # Changing one of these changes how every check runs, so --changed runs them all.
-RUNNER_FILES = ("tools/verify/full_run.py", "tools/verify/check_inputs.json", "tools/verify/read_trace.mjs", "tools/verify/trace/sitecustomize.py", "tools/verify/common.py")
+RUNNER_FILES = (".github/workflows/checks.yml", "tools/verify/full_run.py", "tools/verify/check_inputs.json", "tools/verify/read_trace.mjs", "tools/verify/trace/sitecustomize.py", "tools/verify/common.py")
 
 
 def commands():
@@ -167,6 +168,8 @@ def matches(path, pattern, status="M"):
     """True when path (changed with status A added, D removed or M modified) is named by the pattern."""
     if pattern.startswith("+"):
         return status in "AD" and matches(path, pattern[1:])
+    if pattern.startswith("re:"):
+        return re.search(pattern[3:], path) is not None
     if pattern == "**":
         return True
     if pattern.endswith("/**"):
@@ -301,6 +304,13 @@ def main():
         return
     if args[:1] == ["--matrix"]:
         print("matrix=" + json.dumps({"include": [{"name": job, "checks": " ".join(checks)} for job, checks in github_jobs().items()]}))
+        base = args[1] if len(args) > 1 else ""
+        reading = None
+        inputs = load_inputs()
+        if base and inputs is not None and git("rev-parse", "--verify", "-q", base + "^{commit}"):
+            reading = select([n for n, *_ in every], changed_files(base), inputs)
+            print("changed since %s: %d file(s); %d checks read them; not read by any check: %s" % (base, len(changed_files(base)), len(reading[0]), ", ".join(reading[2]) or "none"), file=sys.stderr)
+        print("run=" + ("true" if reading is None or reading[0] else "false"))
         return
     only = args[1:] if args[:1] == ["--only"] else None
     inputs = load_inputs()
@@ -356,8 +366,9 @@ def main():
     rows.sort(key=lambda r: order[r[0]])
     traces = read_traces(trace_dir)
     empty = {"read": set(), "listed": set(), "written": set()}
-    if write_map and args[:1] == []:
-        inputs = {name: entries_from(traces.get(name, empty), name, script_of(command, folder)) for name, command, folder, _ in every}
+    if write_map and (args[:1] == [] or only is not None):
+        inputs = dict(inputs or {})
+        inputs.update({name: entries_from(traces.get(name, empty), name, script_of(command, folder)) for name, command, folder, _ in every if only is None or name in only})
         INPUTS.write_text("{\"checks\": {\n" + ",\n".join(" %s: %s" % (json.dumps(n), json.dumps(v)) for n, v in sorted(inputs.items())) + "\n}}\n", encoding="utf-8")
         print("wrote %s: %d checks" % (INPUTS.name, len(inputs)), flush=True)
     mapped = verify_inputs(inputs, traces, [r[0] for r in rows]) if inputs is not None else []
@@ -370,7 +381,7 @@ def main():
     write_summary(rows, failures)
     if only is not None:
         sys.exit(1 if any(r[2] for r in rows) or left_over or mapped else 0)
-    skipped = [] if os.environ.get("ESTIMATE_PDF_CORPUS") else ["estimate_pdf_corpus_check.mjs: needs ESTIMATE_PDF_CORPUS, a folder of real request bodies that is not in the repository"]
+    skipped = ["estimate_pdf_corpus_check.mjs: local only, run by hand with ESTIMATE_PDF_CORPUS set to a folder of real request bodies, which is not in the repository"]
     text = ["# Last full check run", "",
             "- Commit: `%s`%s" % (commit, " with %d uncommitted change(s)" % len(changed_now) if changed_now else ""),
             "- Date: %s" % datetime.date.today().isoformat(),
