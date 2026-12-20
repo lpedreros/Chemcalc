@@ -332,7 +332,7 @@ function scAttachTypeahead(input, options) {
   input.addEventListener('input', function () { show(input.value); });
   input.addEventListener('focus', function () { if (options.listOnFocus) show(''); else if (input.value) show(input.value); });
   input.addEventListener('blur', function () { setTimeout(function () { dropdown.style.display = 'none'; }, 150); });
-  input.addEventListener('keydown', function (e) { typeaheadKeydown(e, dropdown); });
+  input.addEventListener('keydown', function (e) { if (typeof typeaheadKeydown === 'function') typeaheadKeydown(e, dropdown); });
 }
 
 /* The Find a saved client field. */
