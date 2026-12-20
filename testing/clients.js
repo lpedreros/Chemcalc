@@ -6,6 +6,29 @@
    both tables answer.
    ============================================================ */
 
+/* ── Helpers from the other scripts: each is used when its script loaded and has a plain version here when it did not ── */
+/* Text for HTML: the shared escape when present, else the same four replacements. */
+function scEscape(value) {
+  if (typeof _libEscHtml === 'function') return _libEscHtml(value);
+  return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+/* A message under a field that clears itself: the shared one when present, else the same with plain text. */
+function scStatus(message, type, elementId, ms) {
+  if (typeof showLibStatus === 'function') { showLibStatus(message, type, elementId, ms); return; }
+  var el = document.getElementById(elementId);
+  if (!el) return;
+  el.textContent = message;
+  el.className = 'lib-status ' + (type === 'ok' ? 'lib-ok' : 'lib-error');
+  setTimeout(function () { el.textContent = ''; el.className = 'lib-status'; }, ms || 3000);
+}
+/* The company, else the first and last name. */
+function scClientName(company, first, last) {
+  if (typeof estimateClientName === 'function') return estimateClientName(company, first, last);
+  var name = String(company == null ? '' : company).replace(/^\s+|\s+$/g, '');
+  if (name) return name;
+  return [first, last].map(function (v) { return String(v == null ? '' : v).replace(/^\s+|\s+$/g, ''); }).filter(Boolean).join(' ');
+}
+
 /* ── Matching rule (the same rule runs in the database import) ── */
 var SC_CLIENT_FIELDS = ['company', 'first_name', 'last_name', 'phone', 'email'];
 var SC_BOAT_FIELDS = ['name', 'make', 'model', 'number', 'year', 'hin'];
@@ -133,7 +156,7 @@ function scBoatMatchesQuery(b, query) {
 }
 
 function scClientLabel(c) {
-  return estimateClientName(c.company, c.first_name, c.last_name) || scTrim(c.email) || scTrim(c.phone) || 'Unnamed client';
+  return scClientName(c.company, c.first_name, c.last_name) || scTrim(c.email) || scTrim(c.phone) || 'Unnamed client';
 }
 function scBoatLabel(b) {
   var makeModel = [scTrim(b.make), scTrim(b.model)].filter(Boolean).join(' ');
@@ -318,8 +341,8 @@ function scAttachTypeahead(input, options) {
       var meta = options.meta(item);
       var li = document.createElement('li');
       li.className = 'lib-typeahead-item';
-      li.innerHTML = '<span class="lib-ta-name">' + _libEscHtml(options.name(item)) + '</span>' +
-        (meta ? '<span class="lib-ta-meta">' + _libEscHtml(meta) + '</span>' : '');
+      li.innerHTML = '<span class="lib-ta-name">' + scEscape(options.name(item)) + '</span>' +
+        (meta ? '<span class="lib-ta-meta">' + scEscape(meta) + '</span>' : '');
       li.addEventListener('mousedown', function (e) {
         e.preventDefault();
         options.choose(item);
@@ -479,10 +502,10 @@ async function scSaveClientAndBoat(form, estimateId) {
       scRefreshEstimatorUi();
     }
     scRenderAccountList();
-    showLibStatus('Client saved.', 'ok', 'savedClientStatus', 4000);
+    scStatus('Client saved.', 'ok', 'savedClientStatus', 4000);
   } catch (e) {
     scRenderAccountList();
-    showLibStatus('Estimate saved. The client could not be saved; save again to retry.', 'error', 'savedClientStatus', 8000);
+    scStatus('Estimate saved. The client could not be saved; save again to retry.', 'error', 'savedClientStatus', 8000);
   }
 }
 
@@ -544,7 +567,7 @@ function scEditorHtml(fields, placeholders, values, attrs) {
   return '<div class="client-editor" ' + attrs + '>' +
     fields.map(function (f) {
       return '<input type="text" class="est-input" data-field="' + f + '" maxlength="' + (f === 'email' ? SC_EMAIL_LIMIT : SC_LIMIT) +
-        '" placeholder="' + placeholders[f] + '" aria-label="' + placeholders[f] + '" value="' + _libEscHtml(values[f] || '') + '" />';
+        '" placeholder="' + placeholders[f] + '" aria-label="' + placeholders[f] + '" value="' + scEscape(values[f] || '') + '" />';
     }).join('') +
     '<button type="button" class="btn-modal-primary client-act" data-act="save-edit">Save</button>' +
     '<button type="button" class="btn-modal-secondary client-act" data-act="cancel-edit">Cancel</button>' +
@@ -557,8 +580,8 @@ function scBoatRowHtml(b) {
   }
   var meta = [scTrim(b.number), scTrim(b.year), scTrim(b.hin)].filter(Boolean).join(' \u2022 ');
   return '<div class="client-boat" data-boat-id="' + b.id + '">' +
-    '<span class="client-boat-info"><span class="lib-ta-name">' + _libEscHtml(scBoatLabel(b)) + '</span>' +
-    (meta ? '<span class="lib-ta-meta">' + _libEscHtml(meta) + '</span>' : '') + '</span>' +
+    '<span class="client-boat-info"><span class="lib-ta-name">' + scEscape(scBoatLabel(b)) + '</span>' +
+    (meta ? '<span class="lib-ta-meta">' + scEscape(meta) + '</span>' : '') + '</span>' +
     '<span class="client-actions">' +
     '<button type="button" class="btn-modal-secondary client-act" data-act="edit-boat" data-id="' + b.id + '">Edit</button>' +
     '<button type="button" class="btn-modal-secondary client-act" data-act="delete-boat" data-id="' + b.id + '">Delete</button>' +
@@ -571,8 +594,8 @@ function scClientRowHtml(c) {
   var meta = [scTrim(c.company) ? person : '', scTrim(c.phone), scTrim(c.email)].filter(Boolean).join(' \u2022 ');
   var head = editing
     ? scEditorHtml(SC_CLIENT_FIELDS, SC_CLIENT_PLACEHOLDERS, c, 'data-editor="client" data-id="' + c.id + '"')
-    : '<div class="client-head"><span class="client-boat-info"><span class="lib-ta-name">' + _libEscHtml(scClientLabel(c)) + '</span>' +
-      (meta ? '<span class="lib-ta-meta">' + _libEscHtml(meta) + '</span>' : '') + '</span>' +
+    : '<div class="client-head"><span class="client-boat-info"><span class="lib-ta-name">' + scEscape(scClientLabel(c)) + '</span>' +
+      (meta ? '<span class="lib-ta-meta">' + scEscape(meta) + '</span>' : '') + '</span>' +
       '<span class="client-actions">' +
       '<button type="button" class="btn-modal-secondary client-act" data-act="edit-client" data-id="' + c.id + '">Edit</button>' +
       '<button type="button" class="btn-modal-secondary client-act" data-act="add-boat" data-id="' + c.id + '">Add boat</button>' +
@@ -615,7 +638,7 @@ async function scAccountClick(e) {
   if (!btn) return;
   var act = btn.getAttribute('data-act');
   var id = btn.getAttribute('data-id');
-  var status = function (msg, type) { showLibStatus(msg, type, 'clientsStatus'); };
+  var status = function (msg, type) { scStatus(msg, type, 'clientsStatus'); };
   try {
     if (act === 'edit-client') { _clientEditing = { kind: 'client', id: id }; }
     else if (act === 'edit-boat') { _clientEditing = { kind: 'boat', id: id }; }
