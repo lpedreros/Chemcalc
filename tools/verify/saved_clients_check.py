@@ -26,7 +26,7 @@ sip.PORT = 9381
 FAKE = r"""
 (() => {
   const cfg = %s;
-  const st = window.__mock = { user: cfg.user, profile: cfg.profile, clients: cfg.clients, boats: cfg.boats, estimates: [], calls: [], next: 1, mode: cfg.mode, failClients: false, hold: null };
+  const st = window.__mock = { user: cfg.user, profile: cfg.profile, clients: cfg.clients, boats: cfg.boats, estimates: [], calls: [], next: 1, mode: cfg.mode, failClients: false, failBoats: false, hold: null };
   if (cfg.hold) st.hold = new Promise(r => { st.release = r; });
   window.__errs = []; window.__alerts = [];
   window.addEventListener('error', e => window.__errs.push('error: ' + e.message));
@@ -56,7 +56,7 @@ FAKE = r"""
       if (st.mode === 'network') throw new TypeError('Failed to fetch');
       const rows = q.table === 'clients' ? st.clients : st.boats;
       if (q.op === 'select') return { data: rows.map(copy), error: null };
-      if (st.failClients && q.op !== 'delete') return { data: null, error: { message: 'boom: write failed' } };
+      if ((st.failClients || (st.failBoats && q.table === 'client_boats')) && q.op !== 'delete') return { data: null, error: { message: 'boom: write failed' } };
       if (q.op === 'insert') {
         const row = Object.assign({ id: (q.table === 'clients' ? 'c' : 'b') + (st.next++), user_id: st.user.id, created_at: stamp(), updated_at: stamp() }, q.payload);
         rows.push(row);
@@ -791,6 +791,20 @@ def scenario_estimate_links(base):
 
     p = Page(base, clients=[], boats=[])
     try:
+        fill_new(p); p.ev("window.__mock.failBoats = true; 1"); p.clear(); p.save(1.5)
+        cid = p.ev("window.__mock.clients[0] && window.__mock.clients[0].id")
+        d = stored(p)
+        check("a save that stores the client but not its boat: the estimate is saved and linked to the client, with no boat", cid and d.get("clientId") == cid and "boatId" not in d, [cid, d.get("clientId"), d.get("boatId")])
+        check("...the failure line is shown and the only alert is the existing one", p.status()[0] == "Estimate saved. The client could not be saved; save again to retry." and "lib-error" in p.status()[1]
+              and len(p.ev("window.__alerts")) == 1 and p.ev("window.__mock.boats.length") == 0, [p.status(), p.ev("window.__alerts")])
+        p.ev("window.__mock.failBoats = false; 1"); p.clear(); p.save(1.5)
+        d = stored(p)
+        check("...saving again adds the boat and links it", d.get("clientId") == cid and d.get("boatId") == p.ev("window.__mock.boats[0].id") and len(p.ev("window.__mock.clients")) == 1, [d.get("boatId"), p.ev("window.__mock.boats")])
+    finally:
+        p.close()
+
+    p = Page(base, clients=[], boats=[])
+    try:
         fill_new(p); p.ev("window.__f = collectEstimateData(); 1"); p.clear(); p.ev("window.__mock.estimates.push({ id: 'E-new', user_id: currentUser.id, estimate_data: { loggedAt: 'a-newer-save', estimateName: 'newer' } }); 1")
         p.ev("saveClientsAfterEstimate(window.__f, 'E-new'); 1"); time.sleep(1.0)
         e = p.ev("window.__mock.estimates.find(r => r.id === 'E-new').estimate_data")
@@ -822,6 +836,102 @@ def scenario_estimate_links(base):
     try:
         p.setf(estimateName="Old job"); p.ev("newEstimate(); 1")
         check("New Estimate empties the Estimate Name", p.val("estimateName") == [""] and p.ev("collectEstimateData().estimateName") == "" and p.ev("document.getElementById('printEstNameBlock').style.display") == "none", [p.val("estimateName"), p.ev("document.getElementById('printEstNameBlock').style.display")])
+        p.ev("(() => { const t = document.getElementById('depositToggle'); t.checked = true; const s = document.getElementById('depositPct'); s.value = 'custom'; const c = document.getElementById('depositCustomPct'); c.value = '12'; document.getElementById('hourlyRate').value = '135'; updateDeposit(); return 1; })()")
+        on = p.ev("!document.getElementById('depositSummaryBlock').classList.contains('d-none')")
+        p.ev("newEstimate(); 1")
+        st = p.ev("({ on: document.getElementById('depositToggle').checked, pct: document.getElementById('depositPct').value, custom: document.getElementById('depositCustomPct').value, customShown: !document.getElementById('depositCustomPct').classList.contains('d-none'), summary: !document.getElementById('depositSummaryBlock').classList.contains('d-none'), rate: document.getElementById('hourlyRate').value })")
+        check("New Estimate turns Require Deposit off, back to 50% with no custom percent, hides the deposit lines, and keeps the hourly rate", on and st == {"on": False, "pct": "50", "custom": "", "customShown": False, "summary": False, "rate": "135"}, [on, st])
+    finally:
+        p.close()
+
+
+def key(p, name):
+    codes = {"ArrowDown": 40, "ArrowUp": 38, "Enter": 13, "Escape": 27}
+    for kind in ("keyDown", "keyUp"):
+        p.br.ws.call("Input.dispatchKeyEvent", {"type": kind, "key": name, "code": name, "windowsVirtualKeyCode": codes[name], "nativeVirtualKeyCode": codes[name]})
+    time.sleep(0.15)
+
+
+def active(p, row):
+    return p.ev("Array.from(document.querySelectorAll('%s .lib-typeahead-item')).map(l => l.classList.contains('active'))" % row)
+
+
+def scenario_keyboard(base):
+    p = Page(base)
+    try:
+        p.find("e")
+        check("the Find list holds the two clients with an e, none highlighted", p.ev("Array.from(document.querySelectorAll('.saved-client-find .lib-typeahead-item')).length") == 2 and active(p, ".saved-client-find") == [False, False], active(p, ".saved-client-find"))
+        seq = []
+        for k in ("ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp"):
+            key(p, k); seq.append(active(p, ".saved-client-find"))
+        check("Find a saved client: ArrowDown moves down and wraps to the top, ArrowUp moves up and wraps to the bottom",
+              seq == [[True, False], [False, True], [True, False], [False, True], [True, False]], seq)
+        key(p, "ArrowDown"); key(p, "Enter")
+        check("Enter chooses the highlighted client and fills the five client fields", p.val(*CLIENT_IDS) == ["", "Tom", "Lee", "(555) 222-3333", "tom@lee.test"] and p.ev("savedClientIds().clientId") == "c-lee", [p.val(*CLIENT_IDS), p.ev("savedClientIds()")])
+        check("...and closes the list", p.ev("document.querySelector('.saved-client-find .lib-typeahead-dropdown').style.display") == "none")
+        p.find("e"); key(p, "ArrowDown")
+        key(p, "Escape")
+        check("Escape closes the Find list", p.ev("document.querySelector('.saved-client-find .lib-typeahead-dropdown').style.display") == "none", p.ev("document.querySelector('.saved-client-find .lib-typeahead-dropdown').style.display"))
+        p.boat_list(); p.ev("document.getElementById('savedBoatSearch').focus(); 1"); key(p, "ArrowDown"); key(p, "Enter")
+        check("Saved boats: ArrowDown and Enter choose a boat", p.ev("savedClientIds().boatId") == "b-reef" and p.val("boatName")[0] == "Reef", [p.ev("savedClientIds()"), p.val("boatName")])
+        p.ev("window.typeaheadKeydown = undefined; 1"); p.find("e")
+        for k in ("ArrowDown", "Enter", "Escape"):
+            key(p, k)
+        check("with the shared list helper missing: the keys do nothing and throw nothing, and typing and clicking still choose", not p.errors() and p.find("tom") == ["Tom Lee"], p.errors())
+        p.pick("Tom Lee")
+        check("...the click chose the client", p.ev("savedClientIds().clientId") == "c-lee")
+    finally:
+        p.close()
+    p = Page(base)
+    try:
+        p.ev("addRow('materialsBody', 'materialsMarkup', 'materialsSubtotal', 'sumMaterials', null, true); 1")
+        p.ev("_matLib.push({ id: 'm1', name: 'Epoxy A', source: 'custom', unit: 'each', cost: 10 }, { id: 'm2', name: 'Epoxy B', source: 'custom', unit: 'each', cost: 12 }); 1")
+        p.ev("(() => { const i = document.querySelector('#materialsBody .item-name-input'); i.focus(); i.value = 'epoxy'; i.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()")
+        act = lambda: p.ev("Array.from(document.querySelectorAll('#materialsBody .lib-typeahead-item')).map(l => l.classList.contains('active'))")
+        key(p, "ArrowDown"); a1 = act(); key(p, "ArrowDown"); a2 = act(); key(p, "ArrowDown"); a3 = act(); key(p, "ArrowUp"); a4 = act()
+        check("the materials list: ArrowDown and ArrowUp move and wrap", [a1, a2, a3, a4] == [[True, False], [False, True], [True, False], [False, True]], [a1, a2, a3, a4])
+        key(p, "Escape")
+        check("...Escape closes it", p.ev("document.querySelector('#materialsBody .lib-typeahead-dropdown').style.display") == "none")
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
+M1 = "<script>window.__pwn=(window.__pwn||0)+1</script>"
+M2 = "<img src=x onerror=\"window.__pwn=(window.__pwn||0)+1\">"
+M3 = "<svg onload=\"window.__pwn=(window.__pwn||0)+1\"></svg>"
+M4 = "\"><img src=x onerror=\"window.__pwn=(window.__pwn||0)+1\">"
+HOSTILE_CLIENT = [{"id": "c-evil", "user_id": USER["id"], "company": M1, "first_name": M2, "last_name": M3, "phone": M4, "email": M1 + M2, "created_at": "2026-01-01T00:00:01Z", "updated_at": "2026-01-01T00:00:01Z"}]
+HOSTILE_BOATS = [
+    {"id": "b-evil1", "client_id": "c-evil", "user_id": USER["id"], "name": M1, "make": M2, "model": M3, "number": M4, "year": M1, "hin": M2, "created_at": "2026-01-01T00:00:02Z", "updated_at": "2026-01-01T00:00:02Z"},
+    {"id": "b-evil2", "client_id": "c-evil", "user_id": USER["id"], "name": M3, "make": M4, "model": M1, "number": M2, "year": M3, "hin": M4, "created_at": "2026-01-01T00:00:03Z", "updated_at": "2026-01-01T00:00:03Z"},
+]
+RAN = "({ pwn: window.__pwn === undefined ? 0 : window.__pwn, added: document.querySelectorAll('img[onerror], svg[onload], #savedClientFindRow script, #savedBoatRow script, #clientsList script, #clientsList img, #clientsList svg, .lib-typeahead-dropdown img, .lib-typeahead-dropdown svg').length, scripts: Array.from(document.scripts).filter(s => s.textContent.indexOf('__pwn') !== -1).length })"
+
+
+def scenario_hostile(base):
+    p = Page(base, clients=HOSTILE_CLIENT, boats=HOSTILE_BOATS)
+    try:
+        none = p.ev(RAN)
+        check("the page starts with nothing run", none["pwn"] == 0 and none["scripts"] == 0, none)
+        listed = p.find("script")
+        check("a client whose every field holds markup is listed in Find a saved client as text, and nothing ran or was added", listed == [M1] and p.ev(RAN) == none, [listed, p.ev(RAN)])
+        p.pick(M1)
+        boats = p.boat_list()
+        check("...its two boats are listed in Saved boats as text, and nothing ran or was added", len(boats) == 2 and any(M3 in b for b in boats) and p.ev(RAN) == none, [boats, p.ev(RAN)])
+        check("...the client fields hold the markup as typed text", [p.val(*CLIENT_IDS)[i] for i in (0, 1, 2, 4)] == [M1, M2, M3, M1 + M2], p.val(*CLIENT_IDS))
+        p.ev("openAccountModal(); 1"); time.sleep(0.5)
+        p.ev("document.querySelector('[data-panel=acctPanelLibrary]').click(); 1")
+        txt = p.ev("document.getElementById('clientsList').textContent")
+        check("My Account shows the client and both boats as text, and nothing ran or was added", M1 in txt and M3 in txt and p.ev(RAN) == none, [txt[:120], p.ev(RAN)])
+        click_in(p, "#clientsList .client-item[data-client-id=c-evil] .client-act", "Edit")
+        values = p.ev("Array.from(document.querySelectorAll('#clientsList [data-editor=client] [data-field]')).map(e => e.value)")
+        check("the client editor holds every field exactly as saved, and nothing ran or was added", values == [M1, M2, M3, M4, M1 + M2] and p.ev(RAN) == none, [values, p.ev(RAN)])
+        click_in(p, "#clientsList [data-editor=client] .client-act", "Cancel")
+        click_in(p, "#clientsList .client-boat[data-boat-id=b-evil2] .client-act", "Edit")
+        values = p.ev("Array.from(document.querySelectorAll('#clientsList [data-editor=boat] [data-field]')).map(e => e.value)")
+        check("the boat editor holds every field exactly as saved, and nothing ran or was added", sorted(values) == sorted([M3, M4, M1, M2, M3, M4]) and p.ev(RAN) == none, [values, p.ev(RAN)])
+        check("no errors on the page", not p.errors(), p.errors())
     finally:
         p.close()
 
@@ -841,7 +951,7 @@ def main():
         bsrv, bbase = serve(baseline)
     try:
         only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
-        for f in [x for x in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_stale_load, scenario_estimate_links, scenario_account, scenario_contrast) if not only or x.__name__ == only]:
+        for f in [x for x in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_stale_load, scenario_estimate_links, scenario_keyboard, scenario_hostile, scenario_account, scenario_contrast) if not only or x.__name__ == only]:
             try:
                 f(base)
             except Exception as e:
