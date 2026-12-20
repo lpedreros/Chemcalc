@@ -486,7 +486,11 @@ function validateEmail(input) {
   var errEl = document.getElementById('clientEmailError');
   if (!valid) {
     input.value = '';
-    if (errEl) { errEl.style.display = ''; setTimeout(function(){ errEl.style.display = 'none'; }, 3000); }
+    if (errEl) {
+      errEl.style.display = '';
+      clearTimeout(errEl._hideTimer);
+      errEl._hideTimer = setTimeout(function(){ errEl.style.display = 'none'; }, 3000);
+    }
   } else {
     if (errEl) errEl.style.display = 'none';
   }
@@ -1965,10 +1969,10 @@ async function saveTaskAsTemplate(cardId) {
   // Visual feedback on the button
   var btn = card.querySelector('.btn-save-template');
   if (btn) {
-    var orig = btn.innerHTML;
+    if (btn._savedTimer) clearTimeout(btn._savedTimer); else btn._savedLabel = btn.innerHTML;
     btn.innerHTML = '&#10003; Saved!';
     btn.style.color = '#7ed47e';
-    setTimeout(function() { btn.innerHTML = orig; btn.style.color = ''; }, 2000);
+    btn._savedTimer = setTimeout(function() { btn.innerHTML = btn._savedLabel; btn.style.color = ''; btn._savedTimer = null; }, 2000);
   }
 }
 
