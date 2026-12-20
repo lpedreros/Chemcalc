@@ -84,13 +84,18 @@ const SEES = { [SCHEMA]: TEST_FILES, [IMPORT]: ['import.test.mjs'], [JS]: ['impo
 /* Mutants of the estimator's pages: each runs one scenario of saved_clients_check.py in a headless browser, on a copy of testing/ (CHEMCALC_SITE),
    and must fail it. [name, file, from, to, scenario] */
 const BROWSER_MUTANTS = [
-  ['browser: the estimate is never linked to the client its save used', JS, "    await scLinkEstimate(estimateId, form, client.id, boat ? boat.id : '');\n", '', 'scenario_estimate_links'],
+  ['browser: the estimate is never linked to the client its save used', JS, "\n    await scLinkEstimate(estimateId, form, client.id, boat ? boat.id : '');\n    if (gen", "\n    if (gen", 'scenario_estimate_links'],
   ['browser: the link write ignores a newer save of the estimate', JS, ".eq('estimate_data->>loggedAt', form.loggedAt)", '', 'scenario_estimate_links'],
   ['browser: stored ids are trusted on load', JS, '  if (_clientId && _clientsAvailable) {\n    var linked', '  if (false) {\n    var linked', 'scenario_estimate_links'],
-  ['browser: a boat that cannot be saved leaves the estimate unlinked from its client', JS, "        await scLinkEstimate(estimateId, form, client.id, '');\n        throw boatError;", '        throw boatError;', 'scenario_estimate_links'],
+  ['browser: a boat that cannot be saved leaves the estimate unlinked from its client', JS, "        await scLinkEstimate(estimateId, form, client.id, boat ? boat.id : '');\n        throw boatError;", '        throw boatError;', 'scenario_estimate_links'],
+  ['browser: a failed boat update drops the linked boat from the stored estimate', JS, "        await scLinkEstimate(estimateId, form, client.id, boat ? boat.id : '');\n        throw boatError;", "        await scLinkEstimate(estimateId, form, client.id, '');\n        throw boatError;", 'scenario_boat_link'],
+  ['browser: the deposit is not saved with the estimate', 'testing/estimate.js', "    depositRequired: document.getElementById('depositToggle').checked,\n", '', 'scenario_deposit'],
+  ['browser: the deposit is not restored when an estimate is loaded', 'testing/estimate.js', "  setDepositControls(data.depositRequired, data.depositPct, data.depositCustomPct);\n", '', 'scenario_deposit'],
+  ['browser: an estimate with no stored deposit keeps the previous screen\'s deposit', 'testing/estimate.js', "  if (toggle) toggle.checked = on === true;\n", "  if (toggle && on !== undefined) toggle.checked = on === true;\n", 'scenario_deposit'],
+  ['browser: without the shared escape, client text is inserted as markup', JS, "  return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n/* A message under", "  return String(value == null ? '' : value);\n}\n/* A message under", 'scenario_missing_helpers'],
   ['browser: the arrow keys throw when the shared list helper is missing', JS, "if (typeof typeaheadKeydown === 'function') typeaheadKeydown(e, dropdown);", 'typeaheadKeydown(e, dropdown);', 'scenario_keyboard'],
   ['browser: the lists escape nothing', 'testing/materials_library.js', "return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');", 'return String(str);', 'scenario_hostile'],
-  ['browser: New Estimate keeps the deposit', 'testing/estimate.js', "    if (depositToggle) depositToggle.checked = false;\n", '', 'scenario_estimate_links'],
+  ['browser: New Estimate keeps the deposit', 'testing/estimate.js', "    setDepositControls(false, null, '');\n", '', 'scenario_estimate_links'],
 ];
 const browsers = process.argv.includes('--browsers') ? Number(process.argv[process.argv.indexOf('--browsers') + 1]) : 4;
 

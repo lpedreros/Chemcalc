@@ -936,6 +936,99 @@ def scenario_hostile(base):
         p.close()
 
 
+DEP = "({ on: document.getElementById('depositToggle').checked, pct: document.getElementById('depositPct').value, custom: document.getElementById('depositCustomPct').value, customShown: !document.getElementById('depositCustomPct').classList.contains('d-none'), summary: !document.getElementById('depositSummaryBlock').classList.contains('d-none'), label: document.getElementById('depositLabel').textContent })"
+OFF = {"on": False, "pct": "50", "custom": "", "customShown": False, "summary": False}
+
+
+def deposit_state(p):
+    d = p.ev(DEP)
+    d.pop("label")
+    return d
+
+
+def scenario_deposit(base):
+    p = Page(base)
+    try:
+        p.ev("(() => { document.getElementById('depositToggle').checked = true; const s = document.getElementById('depositPct'); s.value = 'custom'; document.getElementById('depositCustomPct').value = '12'; updateDeposit(); return 1; })()")
+        p.clear(); p.save(1.2)
+        d = stored(p)
+        check("a saved estimate stores its three deposit settings", [d.get("depositRequired"), d.get("depositPct"), d.get("depositCustomPct")] == [True, "custom", "12"], [d.get("depositRequired"), d.get("depositPct"), d.get("depositCustomPct")])
+        eid = p.ev("window.__mock.estimates[0].id")
+        p.ev("newEstimate(); 1")
+        check("New Estimate turns the deposit off", deposit_state(p) == OFF, deposit_state(p))
+        p.clear()
+        p.ev("loadDraft(window.__mock.estimates[0].estimate_data, window.__mock.estimates[0].id); 1")
+        got = p.ev(DEP)
+        check("loading it restores the tick, the custom percent and the deposit lines on the page", got["on"] and got["pct"] == "custom" and got["custom"] == "12" and got["customShown"] and got["summary"] and got["label"] == "Deposit Required (12%)", got)
+        pdf = p.ev("(() => { const c = _snapCloneLive('summary'); const b = c.querySelector('#depositSummaryBlock'); return { shown: !!b && !b.classList.contains('d-none'), label: (c.querySelector('#depositLabel') || {}).textContent }; })()")
+        check("...and the Trello PDF copy of the page shows the restored deposit", pdf == {"shown": True, "label": "Deposit Required (12%)"}, pdf)
+        check("...loading writes nothing and saves nothing", not p.calls("estimates") and not p.calls("clients", "insert") and not p.calls("clients", "update"), [(c["table"], c["op"]) for c in p.calls()])
+        old = {k: v for k, v in stored(p).items() if not k.startswith("deposit")}
+        p.ev("loadDraft(%s, 'E-old'); 1" % json.dumps(old))
+        check("an estimate saved before deposits were stored opens with the deposit off, the default percent and no custom percent, even after one with a deposit", deposit_state(p) == OFF, deposit_state(p))
+        p.ev("(() => { document.getElementById('depositToggle').checked = true; document.getElementById('depositPct').value = '25'; updateDeposit(); return 1; })()")
+        p.ev("loadDraft(window.__mock.estimates[0].estimate_data, 'E-new'); 1")
+        got = p.ev(DEP)
+        check("loading another estimate replaces what the screen had", got["on"] and got["pct"] == "custom" and got["custom"] == "12", got)
+        p.ev("loadDraft(%s, 'E-odd'); 1" % json.dumps(dict(old, depositRequired=True, depositPct="77", depositCustomPct=None)))
+        check("a stored percent that is not one of the choices opens at the default percent", p.ev(DEP)["pct"] == "50" and p.ev(DEP)["on"] is True, p.ev(DEP))
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+    p = Page(base, profile=FREE)
+    try:
+        check("a free user still sees no deposit controls", p.ev("document.getElementById('depositCalcBlock').classList.contains('d-none')"))
+    finally:
+        p.close()
+
+
+def scenario_boat_link(base):
+    p = Page(base, clients=QA_CLIENT, boats=QA_BOATS)
+    try:
+        p.find("qa dealer"); p.pick("QA Dealer")
+        p.clear(); p.save(1.2)
+        check("a picked client and boat are saved once with both ids", stored(p).get("clientId") == "c-qa" and stored(p).get("boatId") == "b-qa1", [stored(p).get("clientId"), stored(p).get("boatId")])
+        p.setf(boatYear="2021"); p.ev("window.__mock.failBoats = true; 1"); p.clear(); p.save(1.5)
+        d = stored(p)
+        check("a failed update of the picked boat: the stored estimate keeps the client and that boat", d.get("clientId") == "c-qa" and d.get("boatId") == "b-qa1", [d.get("clientId"), d.get("boatId")])
+        check("...the failure line is shown, there is one alert and one estimate", p.status()[0] == "Estimate saved. The client could not be saved; save again to retry." and "lib-error" in p.status()[1]
+              and len(p.ev("window.__alerts")) == 1 and p.ev("window.__mock.estimates.length") == 1 and p.ev("window.__mock.boats[0].year") == "2020", [p.status(), p.ev("window.__alerts"), p.ev("window.__mock.estimates.length")])
+        p.ev("window.__mock.failBoats = false; 1"); p.clear(); p.save(1.5)
+        check("...after boat writes recover, one more save gives the boat the new year and there is still one estimate", p.ev("window.__mock.boats[0].year") == "2021" and p.ev("window.__mock.estimates.length") == 1
+              and stored(p).get("boatId") == "b-qa1", [p.ev("window.__mock.boats[0].year"), p.ev("window.__mock.estimates.length")])
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
+def scenario_missing_helpers(base):
+    p = Page(base, clients=CLIENTS + HOSTILE_CLIENT, boats=BOATS + HOSTILE_BOATS, block=("*materials_library.js*",))
+    try:
+        none = p.ev(RAN)
+        gone = p.ev("[typeof _libEscHtml, typeof showLibStatus, typeof typeaheadKeydown]")
+        names = p.find("tom")
+        key(p, "ArrowDown"); key(p, "Enter")
+        keyed = p.ev("savedClientIds().clientId")
+        p.find("tom"); p.pick("Tom Lee")
+        picked = p.ev("savedClientIds().clientId")
+        listed = p.find("script")
+        p.pick(M1)
+        boats = p.boat_list()
+        key(p, "ArrowDown"); key(p, "Enter")
+        fill_new(p); p.clear(); p.save(1.2)
+        status = p.status()
+        p.ev("openAccountModal(); 1"); time.sleep(0.4)
+        p.ev("document.querySelector('[data-panel=acctPanelLibrary]').click(); 1")
+        txt = p.ev("document.getElementById('clientsList').textContent")
+        check("with materials_library.js not loaded at all, its helpers are gone", gone == ["undefined", "undefined", "undefined"], gone)
+        check("...typing in Find, the arrow keys and Enter throw nothing (the keys choose nothing), and clicking still chooses the client", names == ["Tom Lee"] and keyed == "" and picked == "c-lee" and not p.errors(), [names, keyed, picked, p.errors()])
+        check("...a saved client shows 'Client saved.' as the status message", status[0] == "Client saved." and "lib-ok" in status[1], status)
+        check("...hostile client and boat names are shown as text, and nothing ran or was added", listed == [M1] and len(boats) == 2 and M1 in txt and p.ev(RAN) == none, [listed, boats, p.ev(RAN), none])
+        check("...no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
 def serve(root):
     handler = type("S", (Site,), {"root": str(root)})
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -951,7 +1044,7 @@ def main():
         bsrv, bbase = serve(baseline)
     try:
         only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
-        for f in [x for x in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_stale_load, scenario_estimate_links, scenario_keyboard, scenario_hostile, scenario_account, scenario_contrast) if not only or x.__name__ == only]:
+        for f in [x for x in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_stale_load, scenario_estimate_links, scenario_keyboard, scenario_hostile, scenario_deposit, scenario_boat_link, scenario_missing_helpers, scenario_account, scenario_contrast) if not only or x.__name__ == only]:
             try:
                 f(base)
             except Exception as e:
