@@ -75,6 +75,9 @@ FAKE = r"""
         return { data: null, error: null };
       }
     }
+    if ((q.table === 'custom_materials' || q.table === 'user_task_templates') && q.op === 'insert') {
+      const row = Object.assign({ id: 'm' + (st.next++) }, q.payload); return { data: q.single ? row : [row], error: null };
+    }
     if (q.table === 'estimates') {
       if (q.op === 'insert') { const row = Object.assign({ id: 'E' + (st.next++) }, q.payload); st.estimates.push(row); return { data: q.single ? row : [row], error: null }; }
       if (q.op === 'update') {
@@ -1029,6 +1032,106 @@ def scenario_missing_helpers(base):
         p.close()
 
 
+CLOCK = """(() => { let now = 0, id = 1000, q = []; window.setTimeout = (fn, ms) => { q.push({ id: ++id, at: now + (ms || 0), fn }); return id; };
+  window.clearTimeout = i => { q = q.filter(t => t.id !== i); };
+  window.__tick = ms => { const end = now + ms; for (;;) { const due = q.filter(t => t.at <= end).sort((a, b) => a.at - b.at)[0]; if (!due) break; q = q.filter(t => t !== due); now = due.at; due.fn(); } now = end; return 1; }; return 1; })()"""
+
+
+def tick(p, ms):
+    p.ev("window.__tick(%d)" % ms)
+
+
+def scenario_deposit_tier(base):
+    p = Page(base)
+    try:
+        p.ev("(() => { document.getElementById('depositToggle').checked = true; const s = document.getElementById('depositPct'); s.value = 'custom'; document.getElementById('depositCustomPct').value = '12'; updateDeposit(); return 1; })()")
+        p.clear(); p.save(1.2)
+        data = stored(p)
+        p.ev("newEstimate(); 1"); p.ev("loadDraft(%s, 'E-pro'); 1" % json.dumps(data))
+        p.br.ws.call("Emulation.setEmulatedMedia", {"media": "print"})
+        shown = p.ev("getComputedStyle(document.getElementById('depositSummaryBlock')).display")
+        p.br.ws.call("Emulation.setEmulatedMedia", {"media": ""})
+        check("a Pro user loading an estimate with a deposit still sees the deposit lines, on screen and in print", p.ev(DEP)["summary"] and shown != "none", [p.ev(DEP), shown])
+    finally:
+        p.close()
+    p = Page(base, profile=FREE)
+    try:
+        p.clear(); p.ev("loadDraft(%s, 'E-free'); 1" % json.dumps(data))
+        p.br.ws.call("Emulation.setEmulatedMedia", {"media": "print"})
+        print_display = p.ev("getComputedStyle(document.getElementById('depositSummaryBlock')).display")
+        p.br.ws.call("Emulation.setEmulatedMedia", {"media": ""})
+        screen = p.ev("getComputedStyle(document.getElementById('depositSummaryBlock')).display")
+        pdf = p.ev("(() => { const b = _snapCloneLive('summary').querySelector('#depositSummaryBlock'); return !b || b.classList.contains('d-none'); })()")
+        check("a user who is not Pro loading an estimate that stores a deposit sees no deposit lines: not on screen, not in print, not in the Trello PDF copy", screen == "none" and print_display == "none" and pdf, [screen, print_display, pdf])
+        d = p.ev("collectEstimateData()")
+        check("...the stored deposit settings are unchanged (the tick, the custom percent and the amount are still held), and nothing is written", [d["depositRequired"], d["depositPct"], d["depositCustomPct"]] == [True, "custom", "12"] and not p.calls("estimates"), [d["depositRequired"], d["depositPct"], d["depositCustomPct"], [(c["table"], c["op"]) for c in p.calls()]])
+        p.ev("setUserTier('free'); updateSummary(); 1")
+        d = p.ev("collectEstimateData()")
+        check("...a later tier update does not clear them", d["depositRequired"] is True and d["depositPct"] == "custom" and d["depositCustomPct"] == "12" and p.ev("getComputedStyle(document.getElementById('depositSummaryBlock')).display") == "none", [d["depositRequired"], d["depositPct"], d["depositCustomPct"]])
+        check("...no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+
+
+def scenario_status_timers(base):
+    p = Page(base)
+    try:
+        p.ev(CLOCK)
+        p.ev("showLibStatus('First', 'ok', 'savedClientStatus'); 1"); tick(p, 2000)
+        p.ev("showLibStatus('Second', 'ok', 'savedClientStatus'); 1"); tick(p, 1500)
+        mid = p.ev("document.getElementById('savedClientStatus').textContent")
+        tick(p, 1600)
+        check("a library status message: a second message shown 2 s after the first is still there when the first one's time is up, and clears after its own", mid == "Second" and p.ev("document.getElementById('savedClientStatus').textContent") == "", mid)
+        p.ev("(() => { const i = document.getElementById('clientEmail'); i.value = 'x'; validateEmail(i); return 1; })()"); tick(p, 2000)
+        p.ev("(() => { const i = document.getElementById('clientEmail'); i.value = 'y'; validateEmail(i); return 1; })()"); tick(p, 1500)
+        shown = p.ev("document.getElementById('clientEmailError').style.display")
+        tick(p, 1600)
+        check("the invalid email line: the same, a second message keeps its full time", shown == "" and p.ev("document.getElementById('clientEmailError').style.display") == "none", shown)
+        p.ev("""(() => { const t = document.createElement('table'); t.innerHTML = '<tbody><tr><td><input class="item-name-input"><input class="cost-input" value="2"><input class="markup-row-input" value="40"><button id="zBtn">save</button></td></tr></tbody>'; document.body.appendChild(t);
+                  window.__row = n => { const tr = t.querySelector('tr'); tr.querySelector('.item-name-input').value = n; return saveRowToLibrary(document.getElementById('zBtn')); }; return 1; })()""")
+        p.ev("window.__row('Item A').then(() => 1)", wait=True); tick(p, 1500)
+        p.ev("window.__row('Item B').then(() => 1)", wait=True); tick(p, 1000)
+        mid = p.ev("document.getElementById('zBtn').style.color")
+        tick(p, 1100)
+        check("the Save to My Library button: a second save keeps its mark for its full time", mid != "" and p.ev("document.getElementById('zBtn').style.color") == "" and p.ev("document.getElementById('zBtn').title") == "Save to My Library", mid)
+        p.ev("addRepairTask('Fairing', []); 1")
+        card = p.ev("(() => { const c = document.querySelector('.btn-save-template').closest('[id^=repairCard]'); return c.id.replace('repairCard', ''); })()")
+        p.ev("""(() => { const id = %s; window.__tpl = n => { document.getElementById('repairCard' + id).querySelector('.repair-name-input').value = n; return saveTaskAsTemplate(id); }; return 1; })()""" % json.dumps(card))
+        before = p.ev("document.querySelector('.btn-save-template').innerHTML")
+        p.ev("window.__tpl('Tpl A').then(() => 1)", wait=True); tick(p, 1500)
+        p.ev("window.__tpl('Tpl B').then(() => 1)", wait=True); tick(p, 1000)
+        mid = p.ev("document.querySelector('.btn-save-template').innerHTML")
+        tick(p, 1100)
+        after = p.ev("document.querySelector('.btn-save-template').innerHTML")
+        check("the Save as Template button: a second save keeps its mark for its full time, and the button goes back to its own label", "Saved" in mid and after == before, [before, mid, after])
+        check("no errors on the page", not p.errors(), p.errors())
+    finally:
+        p.close()
+    p = Page(base, block=("*materials_library.js*",))
+    try:
+        p.ev(CLOCK)
+        p.ev("scStatus('First', 'ok', 'savedClientStatus'); 1"); tick(p, 2000)
+        p.ev("scStatus('Second', 'ok', 'savedClientStatus'); 1"); tick(p, 1500)
+        mid = p.ev("document.getElementById('savedClientStatus').textContent")
+        tick(p, 1600)
+        check("the saved-client status message without the library script: a second message keeps its full time", mid == "Second" and p.ev("document.getElementById('savedClientStatus').textContent") == "", mid)
+    finally:
+        p.close()
+    p = Page(base, path="/alexseal.html")
+    try:
+        p.ev(CLOCK)
+        p.ev("""(() => { document.getElementById('feedbackDescription').value = 'hello'; document.getElementById('feedbackModal').style.display = 'flex'; return 1; })()""")
+        send = "document.getElementById('feedbackForm').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); 1"
+        p.ev(send); time.sleep(0.4); tick(p, 1000)
+        p.ev("document.getElementById('feedbackDescription').value = 'again'; 1")
+        p.ev(send); time.sleep(0.4); tick(p, 600)
+        msg = p.ev("[document.getElementById('feedbackMsg').style.display, document.getElementById('feedbackModal').style.display]")
+        tick(p, 1500)
+        check("the feedback thank-you line: a second send 1 s after the first keeps its message and the form open for its full time", msg == ["block", "flex"] and p.ev("document.getElementById('feedbackMsg').style.display") == "none", msg)
+    finally:
+        p.close()
+
+
 def serve(root):
     handler = type("S", (Site,), {"root": str(root)})
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -1044,7 +1147,7 @@ def main():
         bsrv, bbase = serve(baseline)
     try:
         only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
-        for f in [x for x in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_stale_load, scenario_estimate_links, scenario_keyboard, scenario_hostile, scenario_deposit, scenario_boat_link, scenario_missing_helpers, scenario_account, scenario_contrast) if not only or x.__name__ == only]:
+        for f in [x for x in (scenario_visibility, scenario_find_and_fill, scenario_save, scenario_rule_and_failure, scenario_new_and_load, scenario_boat_rules, scenario_dealer_boats, scenario_outside_hosts, scenario_unlink, scenario_stale_load, scenario_estimate_links, scenario_keyboard, scenario_hostile, scenario_deposit, scenario_deposit_tier, scenario_status_timers, scenario_boat_link, scenario_missing_helpers, scenario_account, scenario_contrast) if not only or x.__name__ == only]:
             try:
                 f(base)
             except Exception as e:
