@@ -7,7 +7,10 @@
     python tools/verify/full_run.py --only NAME ...   run the named checks and print their results; nothing is written
     python tools/verify/full_run.py --list            print every check name
     python tools/verify/full_run.py --matrix          print the jobs of .github/workflows/checks.yml as a GitHub matrix; fails when a check is in no job
-    python tools/verify/full_run.py --matrix BASE     also print run=false when no file changed since the commit BASE is read by a check, run=true otherwise
+    python tools/verify/full_run.py --matrix BASE [--previous-runs FILE]
+                                                      also print run=false when no file changed since the commit BASE is read by a check and FILE (the
+                                                      GitHub list of Checks runs for BASE) shows the newest run finished with success; with no FILE the
+                                                      previous run is not asked about
     python tools/verify/full_run.py --write-map       a full run that also rewrites tools/verify/check_inputs.json from what the checks read (with --only, only those checks' entries)
     python tools/verify/full_run.py --logs FOLDER     keep each check's full output in FOLDER
 
@@ -33,7 +36,7 @@ RECORD = VERIFY / "last_full_run.md"
 INPUTS = VERIFY / "check_inputs.json"
 PYTHON_CHECKS = """vendor_check help_parity s1_text_check batch_1212_check awlgrip_reducer_check mekp_system_switch_check save_in_place_check
 contact_form_check contrast_check batch_1213_check batch_1214_check trello_card_amounts_check supabase_library_check amounts_check
-outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check checks_dir_check""".split()
+outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check checks_dir_check plan_decision_check""".split()
 MUTATIONS = "saved_clients_mutation estimate_pdf_mutation logo_import_mutation estimate_logo_mutation estimate_snapshot_client_mutation".split()
 LIMIT = 1e9     # bytes the checks folder may hold when the run ends, snaps/ and frozen/ aside
 # What a check reads that its own process does not open: the files it asks git about, and the folders it lists through git.
@@ -59,7 +62,7 @@ GITHUB_JOBS = {
     "mutation-estimate-pdf": ["estimate_pdf_mutation"],
     "mutation-logo": ["logo_import_mutation", "estimate_logo_mutation"],
     "static": ["sync_library", "vendor_check", "help_parity", "training_page_check", "script_tags_check", "retry_once_check", "icons_check",
-               "css_integrity", "css_dead", "css_orphans", "css_inventory", "comment_rule_check", "htaccess_check", "build_compare", "checks_dir_check"],
+               "css_integrity", "css_dead", "css_orphans", "css_inventory", "comment_rule_check", "htaccess_check", "build_compare", "checks_dir_check", "plan_decision_check"],
     "node": [],     # every node_* check, added by github_jobs()
 }
 # Checks that run only on this PC, and why: {check: reason}.
@@ -245,6 +248,22 @@ def changed_files(base):
     return {p: s for p, s in sorted(out.items()) if p and not p.startswith("Claude outputs/") and p != "tools/verify/last_full_run.md"}
 
 
+def previous_run_passed(path):
+    """True only when the file holds the GitHub list of Checks runs for the previous head and the newest of them finished with success;
+    a missing or unreadable file, no run, or any other state is False."""
+    try:
+        runs = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))["workflow_runs"]
+        newest = sorted(runs, key=lambda r: r["created_at"])[-1]
+        return newest["status"] == "completed" and newest["conclusion"] == "success"
+    except Exception:
+        return False
+
+
+def run_needed(selected, previous_passed):
+    """False (skip the suite) only when no changed file is read by a check and the previous head's run passed."""
+    return bool(selected) or not previous_passed
+
+
 def select(names, changed, inputs):
     """(checks to run, {check: first changed file that selects it}, changed files no check reads); changed is {path: A, D or M}."""
     if any(f in RUNNER_FILES for f in changed):
@@ -295,6 +314,10 @@ def main():
     if "--jobs" in args:
         i = args.index("--jobs")
         jobs = int(args[i + 1]); del args[i:i + 2]
+    previous_file = None
+    if "--previous-runs" in args:
+        i = args.index("--previous-runs")
+        previous_file = args[i + 1]; del args[i:i + 2]
     write_map = "--write-map" in args
     if write_map:
         args.remove("--write-map")
@@ -310,7 +333,8 @@ def main():
         if base and inputs is not None and git("rev-parse", "--verify", "-q", base + "^{commit}"):
             reading = select([n for n, *_ in every], changed_files(base), inputs)
             print("changed since %s: %d file(s); %d checks read them; not read by any check: %s" % (base, len(changed_files(base)), len(reading[0]), ", ".join(reading[2]) or "none"), file=sys.stderr)
-        print("run=" + ("true" if reading is None or reading[0] else "false"))
+        previous_passed = previous_file is None or previous_run_passed(previous_file)
+        print("run=" + ("true" if reading is None or run_needed(reading[0], previous_passed) else "false"))
         return
     only = args[1:] if args[:1] == ["--only"] else None
     inputs = load_inputs()
