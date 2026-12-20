@@ -467,7 +467,7 @@ async function scSaveClientAndBoat(form, estimateId) {
           boat = await scInsertBoat(client.id, boatDetails);
         }
       } catch (boatError) {
-        await scLinkEstimate(estimateId, form, client.id, '');
+        await scLinkEstimate(estimateId, form, client.id, boat ? boat.id : '');
         throw boatError;
       }
     }
