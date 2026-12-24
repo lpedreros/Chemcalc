@@ -15,6 +15,7 @@
     MEKP volume field has min="0" and step="any"
     llms.txt names Awlgrip Topcoat for the Pro-Cure accelerator
     alexseal.html markup starts the reducer slider at 37.5
+    Alexseal 501 spray shows the supplied-air line, with the product links loaded or not; 501 brush, 442 and 161 never do
 
     python tools/verify/batch_1212_check.py                 every section (exit code 0 only if every check passes)
     python tools/verify/batch_1212_check.py --only NAMES    only those sections (comma separated section names, as printed in the results)
@@ -480,6 +481,47 @@ def f2(p):
     check("F2 alexseal.html markup starts the slider and its label at 37.5", d["markupValue"] == "37.5" and d["markupLabel"] == "37.5", d)
     check("F2 the live page also starts at 37.5 (script and markup agree)", d["liveValue"] == "37.5" and d["liveLabel"] == "37.5", d)
     check("F2 no page errors", p.errs() == [], p.errs())
+
+
+AIR_LINE = "Alexseal requires a supplied-air respirator for spraying 501."
+AIR_KEY = "3m_full_face_respirator_large_model_ultimate_fx_ff402_filter_kit_linked_below"
+AIR_URL = "https://example.invalid/respirator"
+AIR_STATE = """(() => { const line = document.getElementById('alexsealSuppliedAir'); const link = document.querySelector('#affiliateLinksList a[href="%s"]');
+  const seen = !!line && line.getClientRects().length > 0;
+  return { line: seen ? line.textContent.trim() : null, underLink: seen && !!link && link.parentNode === line.parentNode,
+           linkText: link ? link.textContent : null, result: document.getElementById('resultPaint').textContent.trim() }; })()""" % AIR_URL
+
+
+def air_pick(p, prod, method):
+    """Change only the product and the method; the amount already typed stays."""
+    p.setv("alexsealProduct", prod, ("change",))
+    p.click('button.mp-unit-btn[data-appmethod="%s"]' % method)
+    return p.ev(AIR_STATE)
+
+
+@section("AIR")
+def air(p):
+    p.go("/alexseal.html")
+    p.setv("unitType", "gallons", ("change",)); p.setv("inputValue", "1"); time.sleep(0.3)
+    combos = (("501", "spray"), ("501", "brush"), ("442", "spray"), ("161", "spray"), ("501", "spray"))
+    for prod, method in combos:
+        st = air_pick(p, prod, method)
+        want = AIR_LINE if (prod, method) == ("501", "spray") else None
+        check("AIR no product links, %s %s result: the supplied-air line %s" % (prod, method, "shows" if want else "does not show"),
+              st["result"] != "\u2014" and st["line"] == want and st["linkText"] is None, st)
+    p.setv("inputValue", ""); time.sleep(0.2); st = p.ev(AIR_STATE)
+    check("AIR no product links, amount cleared: no result and no line", st["result"] == "\u2014" and st["line"] is None, st)
+    # the links arrive (the page's own hooks), before any amount is typed again
+    p.ev("(() => { const d = { latex_gloves: 'Gloves', '%s': 'Respirator' }; Object.keys(d).forEach(k => { affiliateLinksData[k] = { id: k, name: d[k], url: k === 'latex_gloves' ? 'https://example.invalid/gloves' : '%s', tags: [] }; }); window.dispatchEvent(new CustomEvent('affiliateLinksReady')); return 1; })()" % (AIR_KEY, AIR_URL))
+    time.sleep(0.3); st = p.ev(AIR_STATE)
+    check("AIR links arrive with no result: the line is under the respirator link for 501 spray", st["line"] == AIR_LINE and st["underLink"], st)
+    p.setv("inputValue", "1"); time.sleep(0.3)
+    for prod, method in combos:
+        st = air_pick(p, prod, method)
+        spray501 = (prod, method) == ("501", "spray")
+        check("AIR product links loaded, %s %s result: %s" % (prod, method, "the line shows under the respirator link, whose text is unchanged" if spray501 else "no supplied-air line"),
+              (st["line"] == AIR_LINE and st["underLink"] and st["linkText"] == "Respirator") if spray501 else st["line"] is None, st)
+    check("AIR no page errors", p.errs() == [], p.errs())
 
 
 def main():
