@@ -16,8 +16,8 @@ ChemCalc has five free calculators that need no account, with amounts checked ag
 ## Kits, Materials & Safety
 
 - [Marine Repair Kits & Boat Building Supplies](https://chemcalc.co/kits.html): Curated marine repair kits, fiberglass supplies, Awlgrip paint, epoxy and tools, each linked to Amazon or the supplier through affiliate links; custom kits can be requested.
-- [Awlgrip Topcoats Safety Guidelines](https://chemcalc.co/awlgrip-safety.html): Handling, storage, first aid, exposure controls, fire fighting, accidental release and disposal for Awlgrip topcoats.
-- [MEKP Safety Guidelines](https://chemcalc.co/mekp-safety.html): Handling, storage, first aid, exposure controls, fire fighting and disposal for MEKP.
+- [Awlgrip Topcoat Safety Guide](https://chemcalc.co/awlgrip-safety.html): Isocyanates in the converters, respirators for spraying and brushing, first aid, storage, spills, fire and disposal for Awlgrip topcoats, with isocyanate notes on other two-part paints and sources.
+- [MEKP Safety Guide](https://chemcalc.co/mekp-safety.html): What not to mix with MEKP, handling, storage, protective equipment, first aid, spills, fire and disposal, with sources.
 
 ## Services
 

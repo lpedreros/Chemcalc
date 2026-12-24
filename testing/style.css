@@ -6188,3 +6188,26 @@ h2.trello-setup-title{
 .mp-inline-link:hover,.mp-inline-link:active{
   color:var(--chrome-ink-950);margin-top:0;font-size:1em;font-weight:600;font-style:normal;text-decoration:underline;
 }
+
+/* ============================================================
+   SAFETY GUIDE PAGES (mekp-safety.html, awlgrip-safety.html)
+   .safety-first: the "Before you start" box -- an .mp-note with a heavier
+   border and body-size text.
+   .safety-sources: the sources table. Below 576px each row stacks, and each
+   cell after the first starts with its column's name.
+   ============================================================ */
+.safety-first{border-width:2px;padding:1rem 1.25rem;margin-top:1.25rem;}
+.mp-prose .safety-first ul{margin:0;padding-left:1.1rem;}
+.mp-prose .safety-first li{color:var(--chrome-ink-900);font-weight:500;}
+.mp-prose h2[id]{scroll-margin-top:1rem;}
+.safety-sources{width:100%;border-collapse:collapse;margin:0 0 1.25rem;font-size:.85rem;line-height:1.5;color:var(--chrome-ink-600);overflow-wrap:break-word;}
+.safety-sources th,.safety-sources td{padding:.55rem .75rem .55rem 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--chrome-paper-line);}
+.safety-sources th{color:var(--chrome-ink-900);font-weight:700;}
+.safety-sources th:nth-child(3),.safety-sources td:nth-child(3){width:7.5rem;padding-right:0;}
+@media screen and (max-width:575.98px){
+  .safety-sources thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+  .safety-sources,.safety-sources tbody,.safety-sources tr,.safety-sources td{display:block;}
+  .safety-sources tr{padding:.7rem 0;border-bottom:1px solid var(--chrome-paper-line);}
+  .safety-sources td,.safety-sources td:nth-child(3){width:auto;padding:0 0 .2rem;border:0;}
+  .safety-sources td[data-label]::before{content:attr(data-label) ": ";font-weight:700;color:var(--chrome-ink-900);}
+}
