@@ -163,7 +163,7 @@ function injectEmailCaptureUI(containerId, calculatorName, resultElementIdsArray
         if (!user) {
             return `
         <div class="email-capture-box mt-4 p-3" style="${boxStyle}">
-            <h6 style="margin-bottom: 10px; color: #2c3e50;">Save Your Results</h6>
+            <h3 style="margin-bottom: 10px; color: #2c3e50;">Save Your Results</h3>
             <p style="font-size: 0.85rem; color: #5f6b6c; margin-bottom: 10px;">Log in or sign up (it's free) to email these results to yourself.</p>
             <button type="button" class="btn btn-primary" id="btnEmailLogin" onclick="openModal('loginModal')">Log In / Sign Up</button>
         </div>
@@ -171,7 +171,7 @@ function injectEmailCaptureUI(containerId, calculatorName, resultElementIdsArray
         }
         return `
         <div class="email-capture-box mt-4 p-3" style="${boxStyle}">
-            <h6 style="margin-bottom: 10px; color: #2c3e50;">Save Your Results</h6>
+            <h3 style="margin-bottom: 10px; color: #2c3e50;">Save Your Results</h3>
             <p style="font-size: 0.85rem; color: #5f6b6c; margin-bottom: 10px;">We'll email these results to ${escapeEmailBoxHtml(user.email)}.</p>
             <div class="mb-2">
                 <button class="btn btn-primary" id="btnEmailResults" onclick="sendResultsEmail('${calculatorName}', ${JSON.stringify(resultElementIdsArray).replace(/"/g, "'")}${recapArg})">Email Me</button>

@@ -796,9 +796,9 @@ main.mp-calc-app{
    3 cards (Product Line, Application Method, Total Volume and Units)
    stacked full-width. */
 
-/* The coverage and whole-kit notes are .mp-note inside the results panel and
-   take the darker ink. */
-#epifanesCoverageNote,#epifanesKitNote{color:var(--chrome-ink-700);}
+/* The coverage, whole-kit and supplied-air notes are .mp-note inside the results
+   panel and take the darker ink. */
+#epifanesCoverageNote,#epifanesKitNote,#alexsealSuppliedAir{color:var(--chrome-ink-700);}
 
 /* ============================================================
    ALEXSEAL PAGE-SPECIFIC STYLES
@@ -3644,6 +3644,8 @@ body,
   cursor:pointer;white-space:nowrap;transition:background-color .15s var(--chrome-ease-smooth),color .15s var(--chrome-ease-smooth);
 }
 .mp-report-btn:hover{background:var(--chrome-ink-900);color:#fff;}
+/* Below 360px the button's label wraps to fit the card. */
+@media (max-width:359.98px){.mp-report-btn{white-space:normal;}}
 
 .sr-only{
   position:absolute;width:1px;height:1px;padding:0;margin:-1px;
@@ -6211,3 +6213,8 @@ h2.trello-setup-title{
   .safety-sources td,.safety-sources td:nth-child(3){width:auto;padding:0 0 .2rem;border:0;}
   .safety-sources td[data-label]::before{content:attr(data-label) ": ";font-weight:700;color:var(--chrome-ink-900);}
 }
+
+/* The supplied-air line under a product link in the Alexseal results panel. */
+.mp-affiliate-list .mp-note{margin:.4rem 0 .2rem;}
+/* The heading of the email box under calculator results is body-text size. */
+.email-capture-box h3{font-size:1rem;}
