@@ -154,6 +154,9 @@ document.addEventListener("DOMContentLoaded", function() {
   var acceleratorCheckboxLabel = document.getElementById("acceleratorEnabledLabel");
 
   var note442 = document.getElementById("alexsealNote442Metal");
+  var suppliedAirLine = document.getElementById("alexsealSuppliedAir");
+  var respiratorKey = "3m_full_face_respirator_large_model_ultimate_fx_ff402_filter_kit_linked_below";
+  var hasResult = false;
 
   if (!sys || !method || !product || !reducerSlider || !outP || !outC || !outR || !outCov) {
     console.error("One or more essential DOM elements for the Alexseal calculator are missing. Functionality may be impaired.");
@@ -164,7 +167,25 @@ document.addEventListener("DOMContentLoaded", function() {
   // Re-renders the related product links once the affiliate links have loaded.
   window.addEventListener('affiliateLinksReady', function() {
     displayAffiliateLinks(product.value, method.value);
+    updateSuppliedAirLine();
   }, { once: true });
+
+  // ── Supplied-air line (501 spray) ──
+  // Shown while a 501 spray result, or the respirator link for 501 spray, is on screen: under that link,
+  // or above the Related Products block when the link is not drawn.
+  function updateSuppliedAirLine() {
+    if (!suppliedAirLine || !affiliateLinksContainer) return;
+    var respiratorItem = affiliateLinksList ? affiliateLinksList.querySelector('li[data-aff="' + respiratorKey + '"]') : null;
+    var show = product.value === "501" && method.value === "spray" && (hasResult || !!respiratorItem);
+    if (show && respiratorItem) respiratorItem.appendChild(suppliedAirLine);
+    else affiliateLinksContainer.parentNode.insertBefore(suppliedAirLine, affiliateLinksContainer);
+    suppliedAirLine.style.display = show ? "block" : "none";
+  }
+
+  // The supplied-air requirement for the printed sheet; empty unless the sheet is for 501 spray.
+  function printSafetyLine() {
+    return product.value === "501" && method.value === "spray" && suppliedAirLine ? suppliedAirLine.textContent.trim() : "";
+  }
 
   // ── Conversions ─────────────────────────────────────────────────────
   var cv = {
@@ -407,7 +428,7 @@ document.addEventListener("DOMContentLoaded", function() {
     if (methodType === "spray") {
       linksToShowKeys.push("3m_performance_spray_gun_kit");
       linksToShowKeys.push("masking_plastic_24inch_with_dispenser");
-      linksToShowKeys.push("3m_full_face_respirator_large_model_ultimate_fx_ff402_filter_kit_linked_below");
+      linksToShowKeys.push(respiratorKey);
     } else {
       linksToShowKeys.push("foam_rollers_6inch_20pack");
       linksToShowKeys.push("roller_tray_with_liners_and_roller_frame_6inch_11pack");
@@ -418,6 +439,7 @@ document.addEventListener("DOMContentLoaded", function() {
       var linkData = affiliateLinksData[key];
       if (linkData && linkData.url && linkData.name) {
         var li = document.createElement("li");
+        li.setAttribute("data-aff", key);
         var a = document.createElement("a");
         a.href = linkData.url;
         a.textContent = linkData.name;
@@ -610,7 +632,9 @@ document.addEventListener("DOMContentLoaded", function() {
       outCov.textContent = "Coverage info not available for this selection.";
     }
 
+    hasResult = true;
     displayAffiliateLinks(productType, methodType);
+    updateSuppliedAirLine();
 
     // ── Analytics: log this calculation (fire-and-forget) ──
     if (typeof logCalculation === 'function' && inVal > 0) {
@@ -668,6 +692,7 @@ document.addEventListener("DOMContentLoaded", function() {
           { label: outALabel.textContent, value: outA.textContent, hidden: !accelChecked }
         ],
         advisory: outCov.textContent,
+        safetyLine: printSafetyLine(),
         disclaimer: 'Reference only — always confirm mix ratios against Alexseal’s technical data sheet.'
       });
     }
@@ -690,6 +715,8 @@ document.addEventListener("DOMContentLoaded", function() {
     outCov.textContent = "";
     if (affiliateLinksList) affiliateLinksList.innerHTML = "";
     if (affiliateLinksContainer) affiliateLinksContainer.style.display = "none";
+    hasResult = false;
+    updateSuppliedAirLine();
     calculatedAreaDisplaySpan.textContent = "—";
 
     if (typeof ChemCalcPrintLetterhead !== 'undefined') {
@@ -707,6 +734,7 @@ document.addEventListener("DOMContentLoaded", function() {
           { label: 'Reducer', value: msg }
         ],
         advisory: '',
+        safetyLine: printSafetyLine(),
         disclaimer: 'Reference only — always confirm mix ratios against Alexseal’s technical data sheet.'
       });
     }
