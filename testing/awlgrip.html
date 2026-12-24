@@ -490,6 +490,9 @@
 
           <div id="awlgripEmailCapture" class="mp-email-capture"></div>
 
+          <!-- Shown by the calculator script for an HDT Clear result -->
+          <p class="mp-note" id="awlgripSuppliedAir" style="display:none;">Awlgrip's data sheet calls for a supplied-air respirator for spraying HDT Clear.</p>
+
           <!-- Affiliate Links Placeholder -->
           <div class="mp-affiliate-block" id="affiliateLinksContainer" style="display:none;">
             <h3>Related Products</h3>
@@ -801,7 +804,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function() {
-    injectEmailCaptureUI('awlgripEmailCapture', 'Awlgrip Paint Mix', ['awlgripEmailBasis', 'awlgripEmailPaint', 'awlgripEmailConverter', 'awlgripEmailReducer', 'awlgripEmailReducerNote', 'awlgripEmailAccelerator', 'resultCoverage'], 'awlgripEmailRecap');
+    injectEmailCaptureUI('awlgripEmailCapture', 'Awlgrip Paint Mix', ['awlgripEmailBasis', 'awlgripEmailPaint', 'awlgripEmailConverter', 'awlgripEmailReducer', 'awlgripEmailReducerNote', 'awlgripEmailAccelerator', 'resultCoverage', 'awlgripSuppliedAir'], 'awlgripEmailRecap');
   });
 </script>
 <!-- Bootstrap JS -->

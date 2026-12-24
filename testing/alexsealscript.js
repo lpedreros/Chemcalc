@@ -182,6 +182,11 @@ document.addEventListener("DOMContentLoaded", function() {
     suppliedAirLine.style.display = show ? "block" : "none";
   }
 
+  // The supplied-air requirement for the printed sheet; empty unless the sheet is for 501 spray.
+  function printSafetyLine() {
+    return product.value === "501" && method.value === "spray" && suppliedAirLine ? suppliedAirLine.textContent.trim() : "";
+  }
+
   // ── Conversions ─────────────────────────────────────────────────────
   var cv = {
     squareFootage: { squareMeters: 0.092903 },
@@ -687,6 +692,7 @@ document.addEventListener("DOMContentLoaded", function() {
           { label: outALabel.textContent, value: outA.textContent, hidden: !accelChecked }
         ],
         advisory: outCov.textContent,
+        safetyLine: printSafetyLine(),
         disclaimer: 'Reference only — always confirm mix ratios against Alexseal’s technical data sheet.'
       });
     }
@@ -728,6 +734,7 @@ document.addEventListener("DOMContentLoaded", function() {
           { label: 'Reducer', value: msg }
         ],
         advisory: '',
+        safetyLine: printSafetyLine(),
         disclaimer: 'Reference only — always confirm mix ratios against Alexseal’s technical data sheet.'
       });
     }

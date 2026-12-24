@@ -240,11 +240,32 @@ document.addEventListener("DOMContentLoaded", function() {
   var affiliateLinksList = document.getElementById("affiliateLinksList");
   var affiliateLinksContainer = document.getElementById("affiliateLinksContainer");
   var resultsCard = document.getElementById("resultsCard");
+  var suppliedAirLine = document.getElementById("awlgripSuppliedAir");
+  var respiratorKey = "3m_full_face_respirator_large_model_ultimate_fx_ff402_filter_kit_linked_below";
+  var hasResult = false;
 
   // Re-renders the related product links once the affiliate links have loaded.
   window.addEventListener('affiliateLinksReady', function() {
     displayAffiliateLinks(paint.value, method.value);
+    updateSuppliedAirLine();
   }, { once: true });
+
+  // ── Supplied-air line (HDT Clear) ──
+  // Shown while an HDT Clear result, or the respirator link for HDT Clear, is on screen: under that link,
+  // or above the Related Products block when the link is not drawn.
+  function updateSuppliedAirLine() {
+    if (!suppliedAirLine || !affiliateLinksContainer) return;
+    var respiratorItem = affiliateLinksList ? affiliateLinksList.querySelector('li[data-aff="' + respiratorKey + '"]') : null;
+    var show = paint.value === "awlgriphdtclear" && (hasResult || !!respiratorItem);
+    if (show && respiratorItem) respiratorItem.appendChild(suppliedAirLine);
+    else affiliateLinksContainer.parentNode.insertBefore(suppliedAirLine, affiliateLinksContainer);
+    suppliedAirLine.style.display = show ? "block" : "none";
+  }
+
+  // The supplied-air requirement for the printed sheet; empty for every other product.
+  function printSafetyLine() {
+    return paint.value === "awlgriphdtclear" && suppliedAirLine ? suppliedAirLine.textContent.trim() : "";
+  }
 
   // Conversions
   var cv = {
@@ -449,7 +470,7 @@ document.addEventListener("DOMContentLoaded", function() {
       isResinJob: false,
       identityTags: [],
       cleanupKeys: ['lacquer_thinner_1gallon'],
-      respiratorKey: '3m_full_face_respirator_large_model_ultimate_fx_ff402_filter_kit_linked_below'
+      respiratorKey: respiratorKey
     });
     universalKeys.forEach(function(key) {
       linksToShowKeys.push(key);
@@ -728,7 +749,9 @@ document.addEventListener("DOMContentLoaded", function() {
       outCov.textContent = "Coverage info not available for this selection.";
     }
 
+    hasResult = true;
     displayAffiliateLinks(paintType, methodType);
+    updateSuppliedAirLine();
 
     // ── Analytics: log this calculation (fire-and-forget) ──
     // Guard: only log when user has entered a real input value
@@ -798,6 +821,7 @@ document.addEventListener("DOMContentLoaded", function() {
           { label: outALabel.textContent, value: outA.textContent, hidden: !hasAccelerator }
         ],
         advisory: outCov.textContent,
+        safetyLine: printSafetyLine(),
         disclaimer: 'Reference only — always confirm mix ratios against the product’s technical data sheet. Recalculate before every batch; application method and product line both change the reducer ratio.'
       });
       printGuidance(guidanceLines(advice));
@@ -826,6 +850,8 @@ document.addEventListener("DOMContentLoaded", function() {
     outCov.textContent = "";
     if (affiliateLinksList) affiliateLinksList.innerHTML = "";
     if (affiliateLinksContainer) affiliateLinksContainer.style.display = "none";
+    hasResult = false;
+    updateSuppliedAirLine();
     calculatedAreaDisplaySpan.textContent = "—";
 
     if (typeof ChemCalcPrintLetterhead !== 'undefined') {
@@ -845,6 +871,7 @@ document.addEventListener("DOMContentLoaded", function() {
           { label: 'Reducer', value: msg }
         ],
         advisory: '',
+        safetyLine: printSafetyLine(),
         disclaimer: 'Reference only — always confirm mix ratios against the product’s technical data sheet. Recalculate before every batch; application method and product line both change the reducer ratio.'
       });
       printGuidance(guidanceLines(advice));

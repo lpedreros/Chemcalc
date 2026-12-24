@@ -125,6 +125,7 @@ function renderGroupedMaterialLinks(listEl, keys, baseKeys, allowedBucketLabels)
         return;
       }
       const li = document.createElement('li');
+      li.setAttribute('data-aff', key);
       const a = document.createElement('a');
       a.href = linkData.url;
       a.textContent = linkData.name;

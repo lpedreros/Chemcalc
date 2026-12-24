@@ -78,6 +78,9 @@
 
     host.appendChild(dl(config.compare, 'compare', true));
 
+    // A respirator requirement for the product on the sheet, when the calculator passes one
+    if (config.safetyLine) host.appendChild(el('p', 'print-lh-safety', config.safetyLine));
+
     host.appendChild(el('p', 'print-lh-advisory', config.advisory || ''));
 
     var footer = el('div', 'print-lh-footer');
