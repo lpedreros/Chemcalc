@@ -4,7 +4,8 @@
     python tools/verify/full_run.py --jobs 3          the same, three checks at a time
     python tools/verify/full_run.py --changed [REV]   run only the checks that read a file changed since REV (default origin/clear-testing) and
                                                       print their results; nothing is written
-    python tools/verify/full_run.py --only NAME ...   run the named checks and print their results; nothing is written
+    python tools/verify/full_run.py --only NAME ...   run the named checks and print their results; nothing is written. It exits with a
+                                                      message, and runs nothing, when a name is not a check or no name is given
     python tools/verify/full_run.py --list            print every check name
     python tools/verify/full_run.py --matrix          print the jobs of .github/workflows/checks.yml as a GitHub matrix; fails when a check is in no job
     python tools/verify/full_run.py --matrix BASE [--previous-runs FILE]
@@ -356,6 +357,12 @@ def main():
         print("run=" + ("true" if reading is None or run_needed(reading[0], previous_passed) else "false"))
         return
     only = args[1:] if args[:1] == ["--only"] else None
+    if only is not None:
+        unknown = [n for n in only if n not in {c[0] for c in every}]
+        if unknown:
+            sys.exit("full_run.py --only: no check is named %s. Names are separated by spaces; --list prints them. Nothing was run." % ", ".join(unknown))
+        if not only:
+            sys.exit("full_run.py --only: there is no check to run. Give one or more names; --list prints them.")
     inputs = load_inputs()
     if args[:1] == ["--changed"]:
         if inputs is None:

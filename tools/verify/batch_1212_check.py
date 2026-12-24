@@ -16,6 +16,8 @@
     llms.txt names Awlgrip Topcoat for the Pro-Cure accelerator
     alexseal.html markup starts the reducer slider at 37.5
     Alexseal 501 spray shows the supplied-air line, with the product links loaded or not; 501 brush, 442 and 161 never do
+    Awlgrip HDT Clear shows its supplied-air line, with the product links loaded or not; the other four products never do
+    the printed sheet and the email copy carry the line for 501 spray and HDT Clear only (the email request is answered in the page)
 
     python tools/verify/batch_1212_check.py                 every section (exit code 0 only if every check passes)
     python tools/verify/batch_1212_check.py --only NAMES    only those sections (comma separated section names, as printed in the results)
@@ -522,6 +524,95 @@ def air(p):
         check("AIR product links loaded, %s %s result: %s" % (prod, method, "the line shows under the respirator link, whose text is unchanged" if spray501 else "no supplied-air line"),
               (st["line"] == AIR_LINE and st["underLink"] and st["linkText"] == "Respirator") if spray501 else st["line"] is None, st)
     check("AIR no page errors", p.errs() == [], p.errs())
+
+
+HDT_LINE = "Awlgrip's data sheet calls for a supplied-air respirator for spraying HDT Clear."
+LINES = {"awlgrip": ("awlgripSuppliedAir", HDT_LINE), "alexseal": ("alexsealSuppliedAir", AIR_LINE)}
+AWL_PRODUCTS = ("awlgriphdtclear", "awlgrip", "awlcraft2000", "545primer", "awlcraftse", "awlgriphdtclear")
+
+
+def inject_links(p):
+    """The page's own hooks, with a gloves row and a respirator row."""
+    p.ev("(() => { const d = { latex_gloves: 'Gloves', '%s': 'Respirator' }; Object.keys(d).forEach(k => { affiliateLinksData[k] = { id: k, name: d[k], url: k === 'latex_gloves' ? 'https://example.invalid/gloves' : '%s', tags: [] }; }); window.dispatchEvent(new CustomEvent('affiliateLinksReady')); return 1; })()" % (AIR_KEY, AIR_URL))
+    time.sleep(0.3)
+
+
+def awl_state(p):
+    return p.ev(AIR_STATE.replace("alexsealSuppliedAir", "awlgripSuppliedAir"))
+
+
+def awl_pick(p, paint):
+    """Change only the product; the amount already typed stays."""
+    p.setv("paintType", paint, ("change",))
+    return awl_state(p)
+
+
+@section("HDT")
+def hdt(p):
+    p.go("/awlgrip.html")
+    p.setv("unitType", "gallons", ("change",)); p.setv("inputValue", "1"); time.sleep(0.3)
+    for paint in AWL_PRODUCTS:
+        st = awl_pick(p, paint)
+        want = HDT_LINE if paint == "awlgriphdtclear" else None
+        check("HDT no product links, %s result: the supplied-air line %s" % (paint, "shows" if want else "does not show"),
+              st["result"] != "\u2014" and st["line"] == want and st["linkText"] is None, st)
+    p.setv("inputValue", ""); time.sleep(0.2); st = awl_state(p)
+    check("HDT no product links, amount cleared: no result and no line", st["result"] == "\u2014" and st["line"] is None, st)
+    inject_links(p); st = awl_state(p)
+    check("HDT links arrive with no result: the line is under the respirator link for HDT Clear", st["line"] == HDT_LINE and st["underLink"], st)
+    p.setv("inputValue", "1"); time.sleep(0.3)
+    for paint in AWL_PRODUCTS:
+        st = awl_pick(p, paint)
+        hdt_clear = paint == "awlgriphdtclear"
+        check("HDT product links loaded, %s result: %s" % (paint, "the line shows under the respirator link, whose text is unchanged" if hdt_clear else "the respirator link is there with no supplied-air line"),
+              (st["line"] == HDT_LINE and st["underLink"] and st["linkText"] == "Respirator") if hdt_clear else (st["line"] is None and st["linkText"] == "Respirator"), st)
+    check("HDT no page errors", p.errs() == [], p.errs())
+
+
+# Signs the page in as a made-up visitor and answers the send-results request inside the page, keeping its body.
+SEND_STUB = """(() => { window.__sent = [];
+  window.getAuthState = () => ({ user: { id: 'check', email: 'check@example.invalid' } });
+  const real = window.fetch.bind(window);
+  window.fetch = (input, init) => { if (String(input && input.url || input).includes('/functions/v1/send-results')) { window.__sent.push(init && init.body);
+      return Promise.resolve(new Response('{"success":true}', { status: 200, headers: { 'Content-Type': 'application/json' } })); }
+    return real(input, init); };
+  window.dispatchEvent(new CustomEvent('chemcalc:authchange', { detail: { user: window.getAuthState().user, profile: null } })); return 1; })()"""
+
+
+def sent_and_sheet(p):
+    """(the email's resultsHtml, the printed sheet's safety line as the print layout draws it)."""
+    p.ev("window.__sent.length = 0; 1")
+    p.click("#btnEmailResults"); time.sleep(0.6)
+    body = p.ev("window.__sent[0] || null")
+    p.br.ws.call("Emulation.setEmulatedMedia", {"media": "print"})
+    sheet = p.ev("(() => [...document.querySelectorAll('#printLetterhead .print-lh-safety')].filter(e => e.getClientRects().length).map(e => e.textContent.trim()))()")
+    p.br.ws.call("Emulation.setEmulatedMedia", {"media": ""})
+    return (json.loads(body)["resultsHtml"] if body else None), sheet
+
+
+@section("SEND")
+def send(p):
+    cases = {"alexseal": [("501", "spray", True), ("501", "brush", False), ("442", "spray", False), ("161", "spray", False), ("501", "spray", True)],
+             "awlgrip": [("awlgriphdtclear", None, True), ("awlgrip", None, False), ("awlcraft2000", None, False), ("545primer", None, False), ("awlcraftse", None, False), ("awlgriphdtclear", None, True)]}
+    for page, rows in cases.items():
+        line = LINES[page][1]
+        p.go("/%s.html" % page)
+        p.setv("unitType", "gallons", ("change",)); p.setv("inputValue", "1"); time.sleep(0.3)
+        p.ev(SEND_STUB); time.sleep(0.3)
+        for links in (False, True):
+            if links:
+                inject_links(p)
+            for prod, method, wanted in (rows if not links else rows[-2:]):
+                if method:
+                    air_pick(p, prod, method)
+                else:
+                    awl_pick(p, prod)
+                html, sheet = sent_and_sheet(p)
+                label = "SEND %s, product links %s" % (" ".join(x for x in (page, prod, method) if x), "loaded" if links else "not loaded")
+                check(label + ": the email copy %s" % ("carries the line once" if wanted else "has no supplied-air line"),
+                      html is not None and len(html) <= 3000 and html.count(line) == (1 if wanted else 0) and ("supplied-air" in html) is wanted, html)
+                check(label + ": the printed sheet %s" % ("carries the line" if wanted else "has no supplied-air line"), sheet == ([line] if wanted else []), sheet)
+        check("SEND %s no page errors" % page, p.errs() == [], p.errs())
 
 
 def main():

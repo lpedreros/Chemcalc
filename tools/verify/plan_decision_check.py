@@ -1,7 +1,8 @@
 """Checks the decision that lets the GitHub suite skip: it skips only when no changed file is read by a check AND the Checks run for the
 previous head finished with success. Gives that decision every state of the previous run (success, success that was itself a skip,
 cancelled, failure, still running, queued, no run found, and a lookup that failed in three ways) and the two kinds of change, and checks
-that the workflow asks for the run list, outside the repository, with the one extra permission on the plan job only.
+that the workflow asks for the run list, outside the repository, with the one extra permission on the plan job only. Also checks that
+full_run.py --only exits with a message and runs nothing when a name is not a check or no name is given.
 
     python tools/verify/plan_decision_check.py
 
@@ -9,7 +10,7 @@ No browser and no network. Exit code 0 only if every check passes.
 """
 import sys
 sys.dont_write_bytecode = True
-import json, re
+import json, re, subprocess
 
 import common
 import full_run
@@ -65,6 +66,14 @@ for i, (label, text, passed) in enumerate(STATES):
     check("...with only unread files changed the suite %s" % ("skips" if passed else "runs"), full_run.run_needed(unread_selected, got) is (not passed), got)
     check("...with a file a check reads changed the suite runs", full_run.run_needed(read_selected, got) is True)
 check("a lookup that wrote no file at all counts as not success, so the suite runs", full_run.previous_run_passed(str(folder / "absent.json")) is False and full_run.run_needed(unread_selected, False) is True)
+
+for label, args, said in (("a name it does not know", ["nosuchcheck"], "no check is named nosuchcheck"),
+                          ("a known name and an unknown one", ["sync_library", "nosuchcheck"], "no check is named nosuchcheck"),
+                          ("two names joined by a comma", ["sync_library,help_parity"], "no check is named sync_library,help_parity"),
+                          ("no name at all", [], "there is no check to run")):
+    run = subprocess.run([sys.executable, str(common.REPO / "tools" / "verify" / "full_run.py"), "--only", *args], cwd=common.REPO, capture_output=True, text=True, timeout=300)
+    check("full_run.py --only with %s: a non-zero exit, a message that says why, and no check run" % label,
+          run.returncode != 0 and said in run.stderr and "| exit" not in run.stdout, (run.returncode, run.stdout[-200:], run.stderr[-200:]))
 
 workflow = (common.REPO / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8")
 plan = workflow[workflow.index("  plan:"):workflow.index("  checks:")]
