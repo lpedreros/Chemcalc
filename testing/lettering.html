@@ -204,12 +204,18 @@
 
   <main class="lc-main">
 
-    <div class="lc-mini" role="region" aria-label="Proof and price">
+    <div class="lc-mini" id="lcMini" role="region" aria-label="Proof and price">
       <div class="lc-mini-stage" id="lcMiniStage"><div class="lc-fit"><canvas id="lcMiniProof" role="img" aria-label="Preview"></canvas></div></div>
-      <div class="lc-mini-row">
-        <span class="lc-stack"><span class="lc-mini-price" id="lcMiniPrice">&mdash;</span><span class="lc-mini-size" id="lcMiniSize">&mdash;</span></span>
+      <div class="lc-mini-info">
+        <span class="lc-stack lc-mini-text">
+          <span class="lc-mini-price" id="lcMiniPrice">&mdash;</span>
+          <span class="lc-mini-size" id="lcMiniSize">&mdash;</span>
+          <span class="lc-mini-line" id="lcMiniLine" hidden></span>
+        </span>
+        <button type="button" class="mp-btn lc-cta lc-mini-order" id="lcMiniCta" disabled>Book install</button>
         <a class="mp-btn lc-cta lc-mini-btn" href="#proof">Review order</a>
       </div>
+      <span class="lc-mini-why" id="lcMiniWhy" role="status" hidden></span>
     </div>
 
     <div class="lc-col">
@@ -467,15 +473,16 @@
           <label class="mp-input-label lc-label lc-zip"><span id="lcZipLabel">Where is the boat? (ZIP code)</span>
             <input class="mp-input" id="lcZip" type="text" inputmode="numeric" maxlength="5" placeholder="32780" autocomplete="off">
           </label>
+          <p class="lc-zip-note" id="lcZipNote" role="status" hidden></p>
           <p class="lc-body">We measure on site first and confirm the size before we cut. Install, removal of old lettering, repairs, prep, measuring visit and driving are all <span data-lc="laborPerHour">$100</span> per hour. Outside Cape Canaveral to Ormond Beach, travel is at your expense.</p>
         </div>
       </section>
 
     </div>
 
-    <aside id="proof" class="mp-panel lc-proof" aria-label="Live proof">
+    <aside id="proof" class="mp-panel lc-proof" aria-labelledby="lcProofTitle">
       <div class="lc-row lc-row--between">
-        <h2 class="lc-proof-title">Live proof</h2>
+        <h2 class="lc-proof-title" id="lcProofTitle"><span class="lc-t-wide">Live proof</span><span class="lc-t-bar">Job specs</span><span class="lc-t-phone">Your order</span></h2>
         <span class="lc-pill" id="lcPill" hidden></span>
       </div>
       <div class="lc-stage" id="lcStage"><div class="lc-fit"><canvas id="lcProof" role="img" aria-label="Preview"></canvas></div></div>
@@ -484,35 +491,39 @@
         <span id="lcDim">&mdash;</span>
         <span class="lc-dim-line" aria-hidden="true"></span><span class="lc-dim-tick" aria-hidden="true"></span>
       </div>
-      <div class="lc-row lc-hullrow">
-        <span class="lc-proof-muted" id="lcBackLabel">Hull color (preview only)</span>
-        <div class="lc-hulls" id="lcHulls" role="group" aria-label="Hull color"></div>
-      </div>
-      <p class="lc-low" id="lcLow" role="status" hidden></p>
-      <div class="lc-stats">
-        <div class="lc-stat"><span class="lc-eyebrow">CAPITAL LETTERS</span><span class="lc-stat-value" id="lcStatCap">&mdash;</span></div>
-        <div class="lc-stat"><span class="lc-eyebrow">VINYL AREA</span><span class="lc-stat-value" id="lcStatArea">&mdash;</span></div>
-        <div class="lc-stat"><span class="lc-eyebrow">DETAIL LEVEL</span><span class="lc-stat-value" id="lcStatDetail">&mdash;</span></div>
-        <div class="lc-stat"><span class="lc-eyebrow">PIECES</span><span class="lc-stat-value" id="lcStatPieces">&mdash;</span></div>
-      </div>
-      <div class="lc-stack lc-stack--gap">
-        <p class="lc-life" id="lcLife"></p>
-        <span class="lc-eyebrow" id="lcPiecesTitle"></span>
-        <ul class="lc-pieces" id="lcPieces"></ul>
-      </div>
       <div class="lc-price">
         <span class="lc-eyebrow">YOUR PRICE</span>
         <span class="lc-price-big" id="lcPriceBig">&mdash;</span>
         <span class="lc-price-line" id="lcPriceLine" hidden></span>
-        <span class="lc-price-note" id="lcPriceLine2"></span>
-        <p class="lc-order-note" id="lcOrderNote" hidden></p>
       </div>
-      <div class="lc-stack lc-stack--gap">
+      <div class="lc-order">
         <button type="button" class="mp-btn lc-cta" id="lcCta" disabled>Book install</button>
         <p class="lc-cta-note">No payment now. We confirm the design and the price with you first.</p>
         <p class="lc-cta-why" id="lcCtaWhy" role="status" hidden></p>
       </div>
-      <p class="lc-proof-foot">The proof zooms to fit, so it is not to scale. Sizes are measured from the font itself.</p>
+      <div class="lc-specs" id="lcSpecs">
+        <p class="lc-low" id="lcLow" role="status" hidden></p>
+        <div class="lc-row lc-hullrow">
+          <span class="lc-proof-muted" id="lcBackLabel">Hull color (preview only)</span>
+          <div class="lc-hulls" id="lcHulls" role="group" aria-label="Hull color"></div>
+        </div>
+        <div class="lc-stats">
+          <div class="lc-stat"><span class="lc-eyebrow">CAPITAL LETTERS</span><span class="lc-stat-value" id="lcStatCap">&mdash;</span></div>
+          <div class="lc-stat"><span class="lc-eyebrow">VINYL AREA</span><span class="lc-stat-value" id="lcStatArea">&mdash;</span></div>
+          <div class="lc-stat"><span class="lc-eyebrow">DETAIL LEVEL</span><span class="lc-stat-value" id="lcStatDetail">&mdash;</span></div>
+          <div class="lc-stat"><span class="lc-eyebrow">PIECES</span><span class="lc-stat-value" id="lcStatPieces">&mdash;</span></div>
+        </div>
+        <div class="lc-stack lc-stack--gap">
+          <p class="lc-life" id="lcLife"></p>
+          <span class="lc-eyebrow" id="lcPiecesTitle"></span>
+          <ul class="lc-pieces" id="lcPieces"></ul>
+        </div>
+        <div class="lc-terms">
+          <span class="lc-price-note" id="lcPriceLine2"></span>
+          <p class="lc-order-note" id="lcOrderNote" hidden></p>
+        </div>
+        <p class="lc-proof-foot">The proof zooms to fit, so it is not to scale. Sizes are measured from the font itself.</p>
+      </div>
     </aside>
 
   </main>
@@ -615,6 +626,7 @@
         <input type="hidden" name="delivery">
         <input type="hidden" name="price">
         <input type="hidden" name="shipping">
+        <input type="hidden" name="driving">
         <div>
           <label class="mp-input-label lc-label" for="lcSendMessage">Anything else we should know? <span class="lc-need">(optional)</span></label>
           <p class="lc-small" id="lcSendHint">For example: I also need registration numbers.</p>

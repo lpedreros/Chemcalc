@@ -22,6 +22,8 @@
     nameLarge: { simple: 400, detailed: 510, fine: 770 },   // installed boat name, larger package
     regInstalledLow: 100,                                   // installed registration, per layer per set
     regInstalledHigh: 150,
+    portInstalledLow: 50,                                   // installed hailing port, per layer per set
+    portInstalledHigh: 75,
     laborPerHour: 100,
     depositPercent: 50,
     roundTo: 5                                              // prices are rounded to this step
@@ -47,6 +49,7 @@
     nameLargeWidth: 48,       // widest letters of the larger installed package
     nameSmallArea: 1.5,       // sq ft counted in the smaller package
     nameLargeArea: 2.7,       // sq ft counted in the larger package
+    rangeCap: 6,              // tallest installed capitals with a price range: registration number and hailing port
     stretchMin: 0.6,
     stretchMax: 1.6,
     sets: 20,
@@ -55,6 +58,17 @@
     otherLines: 10,
     lineChars: 28,
     otherLineChars: 60
+  };
+
+  /* ------------------------------------------------------------
+     Drive time, one way, in minutes, to the ZIP codes of the install area
+     ------------------------------------------------------------ */
+  var DRIVE = {
+    8: '32780 32796 32781 32782 32783', 12: '32754', 16: '32775', 18: '32927 32959', 22: '32953 32954',
+    23: '32926 32922 32923', 24: '32759', 30: '32920', 31: '32141', 34: '32132 32952', 35: '32168 32170',
+    37: '32931 32932', 40: '32169', 43: '32127 32128 32129 32123', 44: '32119',
+    47: '32114 32115 32116 32120 32121 32122 32125 32126 32198', 49: '32117', 50: '32124', 51: '32118',
+    53: '32174 32173 32175', 60: '32176'
   };
 
   var LIFE_YEARS = { standard: 4, metallic: 5, whiteBlack: 8, color: 6 };
@@ -195,6 +209,12 @@
   function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
   function roundPrice(n) { return PRICE.roundTo * Math.round(n / PRICE.roundTo); }
   function metalBackground(h) { return 'linear-gradient(135deg, ' + mix(h, '#FFFFFF', 0.45) + ' 0%, ' + h + ' 50%, ' + mix(h, '#000000', 0.3) + ' 100%)'; }
+  function zipDigits(value) { return value.replace(/[^0-9]/g, '').slice(0, 5); }
+  // The minutes to a ZIP code of the install area, or null.
+  function driveMinutes(zip) {
+    var found = Object.keys(DRIVE).filter(function (minutes) { return DRIVE[minutes].split(' ').indexOf(zip) >= 0; })[0];
+    return found ? Number(found) : null;
+  }
 
   /* ------------------------------------------------------------
      Text rules
@@ -420,6 +440,22 @@
   }
 
   /* ------------------------------------------------------------
+     Colors a design of more than one color is not offered in
+     ------------------------------------------------------------ */
+  function badLayers(m) {
+    if (!m.layered225) return [];
+    var layers = [{ label: 'Letters', hex: S.fill }];
+    S.outlines.forEach(function (o, i) { layers.push({ label: 'Outline ' + (i + 1), hex: o.color }); });
+    if (S.shadow.on) layers.push({ label: 'Shadow', hex: S.shadow.color });
+    return layers.filter(function (t) { return !LAYERED_SET[t.hex]; });
+  }
+  function badMessage(m) {
+    if (!m.bad.length) return '';
+    return m.bad.map(function (t) { return colorName(m, t.hex) + ' on ' + (t.label === 'Letters' ? 'the letters' : 'the ' + t.label.toLowerCase()); }).join(' and ')
+      + (m.bad.length === 1 ? ' is' : ' are') + ' not available when a design has more than one color. Pick another color, or switch to printed.';
+  }
+
+  /* ------------------------------------------------------------
      Sizes and prices of the design
      ------------------------------------------------------------ */
   function compute() {
@@ -452,6 +488,15 @@
     m.layered225 = isCast && m.layerCount > 1;
     m.sides = S.type === 'reg' ? 2 : 1;
     m.pieceCount = m.sides * S.qty;
+    m.bad = badLayers(m);
+    // driving applies to an install once five digits are typed
+    var zip = isInstall && V.zip.length === 5 ? V.zip : '';
+    var minutes = zip ? driveMinutes(zip) : null;
+    var drive = minutes === null ? '' : money(roundPrice(minutes * 2 / 60 * PRICE.laborPerHour));
+    m.zipNote = !zip ? '' : drive ? 'Driving to this ZIP code: about ' + drive + ' per visit, round trip.'
+      : 'This is outside our usual area, so we will quote the travel. We can also ship it to you.';
+    m.driving = !zip ? '' : drive ? 'about ' + drive + ' per visit' : 'Outside our usual area, to be quoted';
+    var driveLine = drive ? '+ driving, about ' + drive + ' per visit.' : '';
     if (!loaded) return m;
 
     var capU = Math.max(1, inkBox(font, 'H', 0).a);
@@ -499,8 +544,9 @@
     ];
     var pkg = null;
     if (isInstall && S.type === 'name') pkg = packages.filter(function (p) { return lettersW <= p.maxW; })[0] || null;
-    var regInstall = isInstall && S.type === 'reg';
-    var quoteName = isInstall && S.type === 'name' && !pkg;
+    var rangeType = isInstall && (S.type === 'reg' || S.type === 'port');
+    var rangeInstall = rangeType && +cap.toFixed(2) <= LIMIT.rangeCap;
+    var quoteInstall = (isInstall && S.type === 'name' && !pkg) || (rangeType && !rangeInstall);
     var usedIn = W <= LIMIT.printRoll ? Math.min(W, H) : W;
     var printTotal = usedIn * m.pieceCount / 12 * PRICE.printPerFoot;
     var pkgOne = 0;
@@ -516,24 +562,27 @@
     m.capU = capU; m.boxes = boxes; m.ys = ys; m.xs = xs; m.cum = cum; m.T = T; m.dx = dx; m.dy = dy; m.blur = blur;
     m.bx0 = bx0; m.by0 = by0; m.boxW = boxW; m.boxH = boxH; m.kW = kW; m.kH = kH;
     m.cap = cap; m.sx = sx; m.H = H; m.W = W; m.ar = boxW * sx / boxH;
-    m.detail = detail; m.area = W * H / 144 * m.pieceCount; m.shipCost = shipCost; m.quoteName = quoteName;
+    m.detail = detail; m.area = W * H / 144 * m.pieceCount; m.shipCost = shipCost;
 
-    if (quoteName || isOther) m.priceBig = 'Custom quote';
+    var range = S.type === 'port' ? [PRICE.portInstalledLow, PRICE.portInstalledHigh] : [PRICE.regInstalledLow, PRICE.regInstalledHigh];
+    if (quoteInstall || isOther) m.priceBig = 'Custom quote';
     else if (pkg) m.priceBig = money(S.qty > 1 ? roundPrice(forSets(pkgOne)) : pkgOne);
-    else if (regInstall) m.priceBig = money(PRICE.regInstalledLow * units * S.qty) + ' to ' + money(PRICE.regInstalledHigh * units * S.qty);
+    else if (rangeInstall) m.priceBig = money(range[0] * units * S.qty) + ' to ' + money(range[1] * units * S.qty);
     else if (isInstall) m.priceBig = money(oneSet * S.qty) + ' + install';
     else m.priceBig = money(shipPrice);
 
-    if (isOther) m.priceLine = 'Every job is different, so we price this one after we see your design.';
-    else if (quoteName) m.priceLine = 'Installed names over ' + f2(LIMIT.nameLargeWidth / 12) + ' ft are quoted after we measure your boat.';
-    else if (isInstall) m.priceLine = '';
+    var andDrive = driveLine ? ' ' + driveLine : '';
+    if (isOther) m.priceLine = 'Every job is different, so we price this one after we see your design.' + andDrive;
+    else if (quoteInstall) m.priceLine = (rangeType ? 'Installed letters over ' + LIMIT.rangeCap + ' in' : 'Installed names over ' + f2(LIMIT.nameLargeWidth / 12) + ' ft')
+      + ' are quoted after we measure your boat.' + andDrive;
+    else if (isInstall) m.priceLine = driveLine;
     else if (shipCost !== null) m.priceLine = '+ ' + money(shipCost) + ' shipping and handling. Total ' + money(shipPrice + shipCost) + ' before tax.';
     else m.priceLine = '+ shipping and handling, quoted for lettering over ' + LIMIT.shipLargeHeight + ' in tall.';
 
     var insideNote = isOther && !isPrint && S.inside ? ' Cut mirrored for the inside of the glass. The proof shows how it reads from outside.' : '';
     var labor = money(PRICE.laborPerHour);
     if (isInstall) {
-      m.priceLine2 = (pkg || regInstall || quoteName
+      m.priceLine2 = (pkg || rangeInstall || quoteInstall
         ? 'Removal of old lettering, repairs and prep, if needed, at ' + labor + ' per hour. '
         : 'Install, removal and prep at ' + labor + ' per hour, estimated at the measuring visit. ')
         + 'Measuring visit and driving at ' + labor + ' per hour. A ' + PRICE.depositPercent + '% deposit on labor books the job.' + insideNote;
@@ -576,7 +625,7 @@
     });
   }
 
-  function drawProof(canvas, m, maxWidth) {
+  function drawProof(canvas, m, maxHeight) {
     var room = canvas.parentElement.clientWidth;
     if (!room) return;
     if (!m.loaded) {
@@ -584,7 +633,7 @@
       canvas.style.width = '1px'; canvas.style.height = '1px';
       return;
     }
-    var cssW = Math.min(room, Math.round(maxWidth * m.ar)), cssH = cssW / m.ar;
+    var cssW = Math.min(room, Math.round(maxHeight * m.ar)), cssH = cssW / m.ar;
     var dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.style.width = cssW + 'px';
     canvas.style.height = cssH + 'px';
@@ -619,10 +668,12 @@
     drawLayer(ctx, m, S.fill, m.isPrint && S.fillMode === 'gradient' ? S.fill2 : null, 0, 0, 0);
   }
 
+  // The tallest a preview is drawn, in pixels, as the style sheet sets it for its box.
+  function previewHeight(stage, fallback) { return parseFloat(getComputedStyle(stage).getPropertyValue('--lc-mh')) || fallback; }
   function drawProofs() {
     if (!M) return;
-    drawProof(el.proof, M, 200);
-    drawProof(el.miniProof, M, 66);
+    drawProof(el.proof, M, previewHeight(el.stage, 200));
+    drawProof(el.miniProof, M, previewHeight(el.miniStage, 66));
   }
 
   /* ------------------------------------------------------------
@@ -868,12 +919,9 @@
     write(el.curName, colorName(m, cur));
     write(el.legend, m.isCast ? '\u25CF in stock \u00B7 screen colors are close, not exact' : 'Screen colors are close, not exact.');
 
-    var bad = m.layered225 ? targets.filter(function (t) { return !LAYERED_SET[t.hex]; }) : [];
-    el.bad.hidden = !bad.length;
-    if (bad.length) {
-      write(el.badText, bad.map(function (t) { return colorName(m, t.hex) + ' on ' + (t.label === 'Letters' ? 'the letters' : 'the ' + t.label.toLowerCase()); }).join(' and ')
-        + (bad.length === 1 ? ' is' : ' are') + ' not available when a design has more than one color. Pick another color, or switch to printed.');
-    }
+    var bad = badMessage(m);
+    el.bad.hidden = !bad;
+    write(el.badText, bad);
 
     function fillPalette(node, list, key) {
       rebuild(node, key, function () {
@@ -976,9 +1024,10 @@
     });
 
     var price = ready ? m.priceBig : '\u2014';
+    var line = ready ? m.priceLine : '';
     write(el.priceBig, price);
-    write(el.priceLine, ready ? m.priceLine : '');
-    el.priceLine.hidden = !ready || !(m.quoteName || m.isOther || !m.isInstall);
+    write(el.priceLine, line);
+    el.priceLine.hidden = !line;
     write(el.priceLine2, ready ? m.priceLine2 : '');
     el.priceLine2.hidden = !ready;
     var special = [];
@@ -991,14 +1040,22 @@
     else if (!m.loaded) why = 'Loading the font\u2026';
     else if (m.empty) why = 'Type your text to send this design.';
     else if (m.missing.length) why = missingMessage(m.font, m.missing);
+    else why = badMessage(m);
     var ctaLabel = m.cta || (m.isOther ? 'Ask for a quote' : m.isInstall ? 'Book install' : 'Request this order');
-    write(el.cta, ctaLabel);
-    el.cta.disabled = !!why;
-    el.ctaWhy.hidden = !why;
-    write(el.ctaWhy, why);
+    // the panel and the bar each have an order button: the same words, off for the same reason
+    [el.cta, el.miniCta].forEach(function (button) {
+      write(button, ctaLabel);
+      button.disabled = !!why;
+    });
+    [el.ctaWhy, el.miniWhy].forEach(function (node) {
+      node.hidden = !why;
+      write(node, why);
+    });
 
     write(el.miniPrice, price);
     write(el.miniSize, ready ? f2(m.W) + ' \u00D7 ' + f2(m.H) + ' in' : '\u2014');
+    write(el.miniLine, line);
+    el.miniLine.hidden = !line;
   }
 
   function render() {
@@ -1033,12 +1090,63 @@
     el.zipBlock.hidden = !m.isInstall;
     write(el.zipLabel, m.isOther ? 'Where is the job? (ZIP code)' : 'Where is the boat? (ZIP code)');
     if (el.zip.value !== V.zip) el.zip.value = V.zip;
+    write(el.zipNote, m.zipNote);
+    el.zipNote.hidden = !m.zipNote;
 
     renderProofPanel(m);
     drawProofs();
+    settle();
 
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveDesign, 200);
+  }
+
+  /* ------------------------------------------------------------
+     The bar's height, the scrolling job specs and the floating buttons
+     ------------------------------------------------------------ */
+  var settling = false;
+  // Takes the layout's measures once the page has been drawn.
+  function settle() {
+    if (settling) return;
+    settling = true;
+    requestAnimationFrame(function () {
+      settling = false;
+      measureBar();
+      markScroll();
+      clearFloating();
+    });
+  }
+  // The style sheet places what sits under the bar by the bar's height.
+  function measureBar() {
+    var height = el.mini.offsetHeight + 'px';
+    if (el.main.style.getPropertyValue('--lc-bar-h') !== height) el.main.style.setProperty('--lc-bar-h', height);
+  }
+  // The job specs take the keyboard's focus while they hold more than they show.
+  function markScroll() {
+    var more = el.specs.scrollHeight > el.specs.clientHeight + 1 && getComputedStyle(el.specs).overflowY === 'auto';
+    [['tabindex', '0'], ['role', 'region'], ['aria-label', 'Job details']].forEach(function (a) {
+      if (more) el.specs.setAttribute(a[0], a[1]);
+      else el.specs.removeAttribute(a[0]);
+    });
+  }
+  function textBoxes(node) {
+    var range = document.createRange();
+    range.selectNodeContents(node);
+    return Array.prototype.slice.call(range.getClientRects());
+  }
+  // Hides the Donate and chat buttons while they would lie over a preview, a price or a button that orders
+  // or leads to ordering, and while a window of this page is open.
+  function clearFloating() {
+    var keep = [];
+    [el.stage, el.miniStage, el.cta, el.miniCta, el.review].forEach(function (node) { keep.push(node.getBoundingClientRect()); });
+    [el.priceBig, el.priceLine, el.miniPrice, el.miniLine].forEach(function (node) { keep = keep.concat(textBoxes(node)); });
+    all('.fab-donate, #chatbot-toggle').forEach(function (button) {
+      var b = button.getBoundingClientRect(), gap = 4;
+      var left = b.right - b.height;   // the round resting size: the button widens only while pointed at or focused
+      button.classList.toggle('lc-fab-away', !!dialog || keep.some(function (r) {
+        return r.width > 0 && r.height > 0 && r.left < b.right + gap && r.right > left - gap && r.top < b.bottom + gap && r.bottom > b.top - gap;
+      }));
+    });
   }
 
   /* ------------------------------------------------------------
@@ -1057,6 +1165,7 @@
     overlay.style.display = 'flex';
     document.body.classList.add('lc-locked');
     first.focus();
+    settle();
   }
   function closeDialog() {
     if (!dialog) return;
@@ -1066,6 +1175,7 @@
     document.body.classList.remove('lc-locked');
     if (d.onClose) d.onClose();
     if (d.back && d.back.isConnected && d.back.focus) d.back.focus();
+    settle();
   }
   function dialogKeys(e) {
     if (!dialog) return;
@@ -1100,7 +1210,9 @@
     var name = colorName(m, h);
     if (m.isPrint) return name.indexOf('Custom ') === 0 ? name : name + ' (' + h + ')';
     if (m.isStandard) return name + ' (ORACAL 651)';
+    // a design of more than one color is cut from 225 film; Navy keeps its own film code
     var found = CAST_ALL.filter(function (c) { return c.hex === h; })[0];
+    if (found && (found.code === '225' || (m.layered225 && name !== 'Navy'))) return name + ' (225 film)';
     return name + (found ? ' (' + found.code + ')' : '');
   }
   function describeColors(m) {
@@ -1137,6 +1249,7 @@
     var shipping = '';
     if (!m.isOther && !m.isInstall) shipping = m.shipCost !== null ? money(m.shipCost) : 'Quoted for lettering over ' + LIMIT.shipLargeHeight + ' in tall';
     f.namedItem('shipping').value = shipping;
+    f.namedItem('driving').value = m.driving;
     f.namedItem('designLink').value = designLink();
   }
 
@@ -1159,10 +1272,12 @@
     openDialog(el.send, el.sendName, null);
   }
 
-  var BLANK_LEFT_OUT = ['phone', 'zip', 'shipping', 'message'];
+  var BLANK_LEFT_OUT = ['phone', 'zip', 'shipping', 'driving', 'message'];
   function onSubmit() {
     var f = el.form.elements;
     ['name', 'email', 'phone', 'zip', 'message'].forEach(function (n) { f.namedItem(n).value = f.namedItem(n).value.trim(); });
+    V.zip = zipDigits(f.namedItem('zip').value);
+    render();
     fillHiddenFields();
     BLANK_LEFT_OUT.forEach(function (n) { f.namedItem(n).disabled = f.namedItem(n).value === ''; });
     saveDesign();
@@ -1269,7 +1384,8 @@
       'metal', 'pickRow', 'pick', 'height', 'width', 'hDown', 'hUp', 'wDown', 'wUp', 'locked', 'cap', 'capNote', 'min', 'sizeMsg', 'setNote',
       'qDown', 'qty', 'qUp', 'zipBlock', 'zipLabel', 'zip', 'pill', 'stage', 'proof', 'dim', 'backLabel', 'hulls', 'low', 'statCap', 'statArea',
       'statDetail', 'statPieces', 'life', 'piecesTitle', 'pieces', 'priceBig', 'priceLine', 'priceLine2', 'orderNote', 'cta', 'ctaWhy',
-      'miniStage', 'miniProof', 'miniPrice', 'miniSize', 'confirm', 'confirmTitle', 'confirmBody', 'confirmWarn', 'confirmCancel', 'confirmOk',
+      'mini', 'miniStage', 'miniProof', 'miniPrice', 'miniSize', 'miniLine', 'miniCta', 'miniWhy', 'zipNote', 'specs',
+      'confirm', 'confirmTitle', 'confirmBody', 'confirmWarn', 'confirmCancel', 'confirmOk',
       'send', 'sendClose', 'sendSummary', 'form', 'sendName', 'sendPhone', 'sendZip', 'phoneNeed', 'zipNeed'].forEach(function (name) {
       el[name] = $('lc' + name.charAt(0).toUpperCase() + name.slice(1));
     });
@@ -1282,7 +1398,8 @@
     all('[data-lc]').forEach(function (n) { write(n, stated[n.getAttribute('data-lc')]); });
 
     if (!takeLink(window.lcLinkHash)) S = savedDesign() || S;
-    var main = document.querySelector('.lc-main');
+    var main = el.main = document.querySelector('.lc-main');
+    el.review = document.querySelector('.lc-mini-btn');
     ['click', 'input', 'change'].forEach(function (type) {
       main.addEventListener(type, function (e) { if (e.target.closest('button, input, textarea')) V.hold = false; }, true);
     });
@@ -1369,8 +1486,9 @@
     on(el.qUp, 'click', function () { S.qty = Math.min(LIMIT.sets, S.qty + 1); render(); });
     each('fulfill', function (f) { S.fulfill = f; render(); });
     on(el.zip, 'input', function () {
-      V.zip = el.zip.value.replace(/[^0-9]/g, '').slice(0, 5);
+      V.zip = zipDigits(el.zip.value);
       el.zip.value = V.zip;
+      render();
     });
 
     on(el.confirmCancel, 'click', closeDialog);
@@ -1380,16 +1498,33 @@
       render();
     });
     on(el.cta, 'click', openSend);
+    on(el.miniCta, 'click', openSend);
     on(el.sendClose, 'click', closeDialog);
     [el.confirm, el.send].forEach(function (o) { on(o, 'click', function (e) { if (e.target === o) closeDialog(); }); });
     on(el.sendZip, 'input', function () {
-      V.zip = el.sendZip.value.replace(/[^0-9]/g, '').slice(0, 5);
+      V.zip = zipDigits(el.sendZip.value);
       el.sendZip.value = V.zip;
-      if (el.zip.value !== V.zip) el.zip.value = V.zip;
+      render();
     });
     on(el.form, 'submit', onSubmit);
     on(document, 'keydown', dialogKeys);
-    on(window, 'resize', drawProofs);
+    on(window, 'resize', function () { drawProofs(); settle(); });
+    window.addEventListener('scroll', settle, { passive: true });
+    on(window, 'load', settle);
+    new MutationObserver(settle).observe(document.body, { childList: true });   // the chat button is added to the body
+    if (window.ResizeObserver) new ResizeObserver(settle).observe(el.mini);
+
+    // A control reached with the Tab key is not left under the bar.
+    var tabbing = false;
+    on(document, 'keydown', function (e) { if (e.key === 'Tab') tabbing = true; });
+    on(document, 'pointerdown', function () { tabbing = false; });
+    on(el.main, 'focusin', function (e) {
+      if (!tabbing || !el.mini.offsetHeight || el.mini.contains(e.target)) return;
+      requestAnimationFrame(function () {
+        var edge = el.mini.getBoundingClientRect().bottom, top = e.target.getBoundingClientRect().top;
+        if (top < edge) window.scrollBy(0, top - edge - 8);
+      });
+    });
     on(window, 'pagehide', saveDesign);
     // coming back with the browser's Back button shows the design with an empty, closed form
     on(window, 'pageshow', function (e) {
