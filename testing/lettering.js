@@ -244,7 +244,7 @@
   }
   // How a character is named in a message: itself, or its code point when it cannot be seen.
   function charName(ch) {
-    if (/^[\p{C}\p{Z}\p{M}]$/u.test(ch)) return 'the character U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+    if (/^[\p{C}\p{Z}\p{M}]$/u.test(ch)) return 'character U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
     return '\u201C' + ch + '\u201D';
   }
   function missingMessage(font, chars) {
@@ -370,7 +370,7 @@
 
   // S is the design; V holds what is only on screen and is never saved or linked.
   var S = defaultDesign();
-  var V = { target: 'fill', hDraft: null, wDraft: null, sizeMsg: '', pending: null, want: null, zip: '', hold: false };
+  var V = { target: 'fill', hDraft: null, wDraft: null, sizeMsg: '', pending: null, want: null, zip: '', hold: false, said: null, sayTimer: 0 };
 
   /* ------------------------------------------------------------
      Measuring: the drawn pixels of each line, with the same font, kerning and
@@ -451,7 +451,8 @@
   }
   function badMessage(m) {
     if (!m.bad.length) return '';
-    return m.bad.map(function (t) { return colorName(m, t.hex) + ' on ' + (t.label === 'Letters' ? 'the letters' : 'the ' + t.label.toLowerCase()); }).join(' and ')
+    // "on the letters", "on the shadow", "on outline 2"
+    return m.bad.map(function (t) { return colorName(m, t.hex) + ' on ' + (t.label.indexOf('Outline') === 0 ? '' : 'the ') + t.label.toLowerCase(); }).join(' and ')
       + (m.bad.length === 1 ? ' is' : ' are') + ' not available when a design has more than one color. Pick another color, or switch to printed.';
   }
 
@@ -1006,7 +1007,7 @@
     el.life.hidden = m.isPrint;
     write(el.life, 'Florida life: ' + (m.isStandard ? 'about ' : 'up to ') + lifeYears + ' years upright, about half on flat or sun-facing surfaces.' + (m.metalLayers ? ' Metallics: upright surfaces only.' : ''));
 
-    write(el.piecesTitle, m.isPrint ? '1 PRINTED PIECE' : m.layerCount + ' CUT ' + (m.layerCount === 1 ? 'LAYER' : 'LAYERS') + ', EACH CUT, WEEDED AND ' + (m.isInstall ? 'APPLIED' : 'MASKED'));
+    write(el.piecesTitle, m.isPrint ? '1 PRINTED PIECE' : (m.layerCount === 1 ? '1 CUT LAYER, ' : m.layerCount + ' CUT LAYERS, EACH CUT, ') + 'WEEDED AND ' + (m.isInstall ? 'APPLIED' : 'MASKED'));
     var pieces = m.isPrint ? [{ label: 'Printed piece', name: 'all colors in one piece', bg: S.fill }]
       : [{ label: 'Letters', name: colorName(m, S.fill), bg: chip(m, S.fill) }].concat(
         S.outlines.map(function (o, i) { return { label: 'Outline ' + (i + 1), name: colorName(m, o.color), bg: chip(m, o.color) }; }),
@@ -1056,6 +1057,18 @@
     write(el.miniSize, ready ? f2(m.W) + ' \u00D7 ' + f2(m.H) + ' in' : '\u2014');
     write(el.miniLine, line);
     el.miniLine.hidden = !line;
+
+    if (ready || V.said !== null) announce(ready ? 'Size ' + f2(m.W) + ' inches wide, ' + f2(m.H) + ' inches tall. Price ' + price + '.' : '');
+  }
+
+  // Screen readers hear the size and price one second after the last change. The first ones, shown as the
+  // page loads, are not spoken.
+  function announce(text) {
+    if (text === V.said) return;
+    var first = V.said === null;
+    V.said = text;
+    clearTimeout(V.sayTimer);
+    if (!first) V.sayTimer = setTimeout(function () { write(el.say, text); }, 1000);
   }
 
   function render() {
@@ -1403,7 +1416,7 @@
       'metal', 'pickRow', 'pick', 'height', 'width', 'hDown', 'hUp', 'wDown', 'wUp', 'locked', 'cap', 'capNote', 'min', 'sizeMsg', 'setNote',
       'qDown', 'qty', 'qUp', 'zipBlock', 'zipLabel', 'zip', 'pill', 'stage', 'proof', 'dim', 'backLabel', 'hulls', 'low', 'statCap', 'statArea',
       'statDetail', 'statPieces', 'life', 'piecesTitle', 'pieces', 'priceBig', 'priceLine', 'priceLine2', 'orderNote', 'cta', 'ctaWhy',
-      'mini', 'miniStage', 'miniProof', 'miniPrice', 'miniSize', 'miniLine', 'miniCta', 'miniWhy', 'zipNote', 'specs',
+      'mini', 'miniStage', 'miniProof', 'miniPrice', 'miniSize', 'miniLine', 'miniCta', 'miniWhy', 'zipNote', 'specs', 'say',
       'confirm', 'confirmTitle', 'confirmBody', 'confirmWarn', 'confirmCancel', 'confirmOk',
       'send', 'sendClose', 'sendSummary', 'form', 'sendName', 'sendPhone', 'sendZip', 'phoneNeed', 'zipNeed'].forEach(function (name) {
       el[name] = $('lc' + name.charAt(0).toUpperCase() + name.slice(1));

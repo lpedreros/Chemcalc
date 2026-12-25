@@ -1,0 +1,21 @@
+The 16 font files in this folder are the unchanged Latin files from the Fontsource packages on npm,
+version 5.3.1. Source: https://fontsource.org
+
+@fontsource/alfa-slab-one
+@fontsource/anton
+@fontsource/archivo-black
+@fontsource/bebas-neue
+@fontsource/cinzel
+@fontsource/great-vibes
+@fontsource/kaushan-script
+@fontsource/lobster
+@fontsource/oleo-script
+@fontsource/oswald
+@fontsource/pacifico
+@fontsource/pirata-one
+@fontsource/playfair-display
+@fontsource/racing-sans-one
+@fontsource/russo-one
+@fontsource/yellowtail
+
+Each font's licence is the LICENSE file beside it.
