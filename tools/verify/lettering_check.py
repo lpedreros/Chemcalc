@@ -1,5 +1,7 @@
 """Lettering Creator checks: the real testing/lettering.html runs in headless Chrome/Edge. Nothing is ever sent to
-formspree.io: the browser blocks that host, every submit is cancelled in the page, and the check reads new FormData(form).
+formspree.io: a proxy setting of the browser keeps every request for that host on this computer, and every submit is
+either cancelled in the page, where the check reads new FormData(form), or pointed at a slow stand-in on the check's
+own server, which counts the posts.
 
     python tools/verify/lettering_check.py                        every section
     python tools/verify/lettering_check.py --only sizes,links     some sections
@@ -9,6 +11,11 @@ sizes     every design in lettering_expected.json: width, height and capital-let
           and is printed)
 spacing   the same designs in a browser whose canvas has no letterSpacing setting
 sent      the fields sent for a shipped order, an install, a shipping quote and other lettering; the required fields
+once      one request for any number of quick clicks; a second send after Back, after the window is opened again and
+          8 seconds after a send that never left
+blank     a required box holding only spaces stops the send; an optional one does not
+say       the status line screen readers hear: the size and price, once, a second after the last change
+words     the wording of the color and character messages and of the count of cut layers
 links     a design link opens the same design, for all four pieces; a link holds no contact details
 old       design links made by an earlier build of the page open the same designs
 driving   the ZIP code: in the install area, outside it, not finished and shipped; the field sent for each
@@ -20,7 +27,8 @@ question  the question between cut and printed vinyl, both ways
 layout    phone, tablet and desktop sizes: preview and order button in view down the six steps, never two previews,
           no sideways scroll, no console errors, contrast and keyboard; the floating buttons cover no preview,
           price or order button
-page      button labels, page head, the menu item, and no other link to the page
+page      button labels, page head, the menu item, the links to the page, its listings and the cookie item
+services  the lettering card of the services page: where its button leads, how it lines up, its link's contrast
 access    text contrast 4.5:1 or better; keyboard: every control takes focus and is not left under the bar, the
           windows hold the focus and hand it back
 
@@ -29,7 +37,7 @@ Serves the site folder itself; DevTools port 9379. Exit code 0 only if every che
 """
 import sys
 sys.dont_write_bytecode = True
-import base64, http.server, json, re, threading, time
+import base64, http.server, json, os, re, threading, time
 from pathlib import Path
 
 from common import SITE
@@ -57,7 +65,9 @@ window.__errs = []; window.__sent = [];
 addEventListener('error', e => __errs.push(String(e.message || (e.target && (e.target.src || e.target.href)) || e.type)), true);
 addEventListener('unhandledrejection', e => __errs.push('rejection: ' + e.reason));
 (() => { const was = console.error; console.error = (...a) => { __errs.push('console.error: ' + a.join(' ')); was.apply(console, a); }; })();
-addEventListener('submit', e => { e.preventDefault(); __sent.push([...new FormData(e.target)]); });
+addEventListener('pageshow', e => { window.__persisted = e.persisted; });
+// every submit the page lets through is stopped and read here, unless the check has pointed the form at its stand-in
+addEventListener('submit', e => { if (window.__live || e.defaultPrevented) return; e.preventDefault(); __sent.push([...new FormData(e.target)]); });
 
 window.q = s => document.querySelector(s);
 window.qa = s => [...document.querySelectorAll(s)];
@@ -138,6 +148,44 @@ CONTRAST = r"""(() => {
 CONTROLS = ".lc-hero a, .lc-main button, .lc-main input, .lc-main textarea, .lc-main a, .lc-table-wrap"
 
 results = []
+SLOW = 1.5   # seconds the stand-in for the form service takes to answer
+
+
+class Stand(sip.Site):
+    """The site, and in place of the form service an address that counts each post and answers slowly."""
+    posts = []
+    no_store = True   # False lets the browser keep a page in memory for Back
+
+    def end_headers(self):
+        if Stand.no_store:
+            self.send_header("Cache-Control", "no-store")
+        http.server.SimpleHTTPRequestHandler.end_headers(self)
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        Stand.posts.append(self.path)
+        time.sleep(SLOW)
+        body = b"<!doctype html><title>Sent</title><p>Sent</p>"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except OSError:     # the browser left before the answer
+            pass
+
+
+PROBE_ADDRESS = "http://form-probe.invalid/probe"
+
+
+def hold(port):
+    """Browser setting that keeps every request for the form service on this computer. A stand-in name leads to this
+    server instead, which shows the setting is in force."""
+    pac = ("function FindProxyForURL(url,host){if(host==='formspree.io')return 'PROXY 127.0.0.1:9';"
+           "if(host==='form-probe.invalid')return 'PROXY 127.0.0.1:%d';return 'DIRECT';}" % port)
+    flag = "--proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64," + base64.b64encode(pac.encode()).decode()
+    os.environ["CHEMCALC_BROWSER_FLAGS"] = (os.environ.get("CHEMCALC_BROWSER_FLAGS", "") + " " + flag).strip()
 
 
 def check(label, ok, detail=""):
@@ -532,6 +580,163 @@ def sec_blocked(page):
     check("blocked: no page errors", not page.errors(), page.errors())
 
 
+SEND = "#lcForm button[type=submit]"
+FILLED = ("press('#lcCta'); put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); "
+          "put('#lcSendPhone', '321-555-0100'); put('#lcSendZip', '32780'); 1")
+CLICK = "q('%s').click(); 1" % SEND
+# When the send button is clicked, in milliseconds from the first click.
+CLICKS = ([0], [0, 80], [0, 200], [0, 400], [0, 150, 300])
+
+
+def live(page, clicks, address="/form-stand-in"):
+    """Clicks the send button for real with the form pointed at this server; returns how many posts arrived."""
+    Stand.posts.clear()
+    page.ev("q('#lcForm').action = %s; window.__live = true; 1" % json.dumps(address))
+    action = page.ev("q('#lcForm').action")
+    if not (action.startswith(page.base) or action == PROBE_ADDRESS):
+        raise RuntimeError("the form does not point at the check's own server")
+    page.ev("%s.forEach(t => setTimeout(() => q('%s').click(), t)); 1" % (json.dumps(clicks), SEND))
+    time.sleep(max(clicks) / 1000 + SLOW + 0.8)
+    return len(Stand.posts)
+
+
+def sec_once(page):
+    page.open()
+    page.ev(FILLED)
+    live(page, [0], PROBE_ADDRESS)
+    check("once: a post to another host name is held on this computer, by the setting that holds formspree.io", Stand.posts == [PROBE_ADDRESS], Stand.posts)
+    for clicks in CLICKS:
+        page.open()
+        page.ev(FILLED)
+        got = live(page, clicks)
+        check("once: clicks at %s ms send one request" % ", ".join(map(str, clicks)), got == 1, "%d requests" % got)
+
+    page.open()
+    page.ev(FILLED)
+    Stand.posts.clear()
+    # both clicks are timed inside the page: the browser holds the check's own commands while the answer is awaited
+    page.ev("q('#lcForm').action = '/form-stand-in'; window.__live = true; setTimeout(() => q('%s').click(), 0); "
+            "setTimeout(() => { press('#lcSendClose'); press('#lcCta'); q('%s').click(); }, 200); 1" % (SEND, SEND))
+    time.sleep(SLOW + 1.0)
+    check("once: after the window is opened again the button sends", len(Stand.posts) == 2, "%d requests" % len(Stand.posts))
+
+    Stand.no_store = False
+    try:
+        page.open()
+        page.ev(FILLED)
+        first = live(page, [0])
+        page._until("document.title === 'Sent'", "show the answer")
+        page.ev("history.back(); 1")
+        page._until("document.readyState === 'complete' && !!window.lcForm", "come back")
+        time.sleep(0.6)
+        kept = page.ev("window.__persisted === true")
+        page.ev(FILLED)
+        second = live(page, [0])
+        check("once: after Back the button sends", first == 1 and second == 1, [first, second])
+        print("      the browser %s that page in memory" % ("kept" if kept else "did not keep"))
+    finally:
+        Stand.no_store = True
+
+    page.open()
+    page.ev(FILLED)
+    page.ev(CLICK)      # under way, and stopped by this check
+    page.ev("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})); 1")
+    page.ev(FILLED)
+    page.ev(CLICK)
+    check("once: a page brought back from memory sends again at once", page.ev("__sent.length") == 2, page.ev("__sent.length"))
+
+    page.open()
+    page.ev(FILLED)
+    page.ev(CLICK)      # this check stops the send in the page, so it never leaves
+    page.ev(CLICK)
+    held = [page.ev("__sent.length")]
+    time.sleep(6.8)
+    page.ev(CLICK)
+    held.append(page.ev("__sent.length"))
+    time.sleep(1.6)
+    free = page.ev("!q('#lcSendMessage').disabled")
+    page.ev(CLICK)
+    held.append(page.ev("__sent.length"))
+    check("once: a send that never left holds the button for 8 seconds, then the left-out boxes and the button work", held == [1, 1, 2] and free, [held, free])
+
+    page.open()
+    page.ev(FILLED)
+    page.ev("put('#lcSendName', ''); %s; put('#lcSendName', 'Pat Sample'); %s" % (CLICK[:-3], CLICK))
+    check("once: an attempt the browser refused does not use up the send", page.ev("__sent.length") == 1, page.ev("__sent.length"))
+    check("once: no page errors", not page.errors(), page.errors())
+
+
+def sec_blank(page):
+    state = "[__sent.length, q('%s').validationMessage]"
+    page.open()
+    page.ev(FILLED)
+    for box, good, message in (("#lcSendName", "Pat Sample", "Enter your name"), ("#lcSendPhone", "321-555-0100", "Enter a phone number")):
+        page.ev("put('%s', '   '); %s" % (box, CLICK))
+        got = page.ev(state % box)
+        check("blank: only spaces in %s stops the send and says '%s'" % (box, message), got == [0, message], got)
+        page.ev("put('%s', '%s'); 1" % (box, good))
+        check("blank: a real answer in %s clears the message" % box, page.ev("q('%s').validity.valid" % box))
+    page.ev("put('#lcSendEmail', '   '); %s" % CLICK)
+    check("blank: only spaces in the email box stops the send", page.ev("__sent.length") == 0)
+    page.ev("put('#lcSendEmail', 'pat@example.test'); q('#lcSendPhone').value = '   '; %s" % CLICK)
+    check("blank: spaces set without typing stop the send too", page.ev("__sent.length") == 0)
+
+    page.open()
+    page.ev("press('[data-fulfill=ship]'); " + FILLED)
+    page.ev("put('#lcSendPhone', '   '); put('#lcSendZip', ''); %s" % CLICK)
+    got = page.sent()
+    check("blank: a shipped order accepts spaces in the optional phone box and sends no phone", bool(got) and "phone" not in dict(got), got)
+
+    page.open()
+    page.ev(FILLED)
+    page.ev("put('#lcSendPhone', '   '); %s" % CLICK)
+    page.ev("press('#lcSendClose'); press('[data-fulfill=ship]'); press('#lcCta'); %s" % CLICK)
+    got = page.sent()
+    check("blank: a box refused on an install does not block once the order ships", bool(got) and "phone" not in dict(got), got)
+    check("blank: no page errors", not page.errors(), page.errors())
+
+
+def sec_say(page):
+    page.open()
+    time.sleep(1.6)
+    node = page.ev("(() => { const e = q('#lcSay'); if (!e) return null; const r = e.getBoundingClientRect(); return [e.getAttribute('role'), e.className, r.width, r.height, e.textContent]; })()")
+    check("say: a hidden status line, empty as the page loads", bool(node) and node[0] == "status" and "sr-only" in node[1] and node[2] <= 1 and node[3] <= 1 and node[4] == "", node)
+    page.ev("window.__said = []; window.__t = 0; new MutationObserver(() => __said.push([Math.round(performance.now() - __t), q('#lcSay').textContent]))"
+            ".observe(q('#lcSay'), {childList: true, characterData: true, subtree: true}); "
+            "[26, 28, 29, 30].forEach((w, n) => setTimeout(() => { put('#lcWidth', String(w)); window.__t = performance.now(); }, n * 250)); 1")
+    time.sleep(2.8)
+    said = page.ev("__said")
+    want = "Size %s inches wide, %s inches tall. Price %s." % tuple(page.ev("[q('#lcWidth').value, q('#lcHeight').value, q('#lcPriceBig').textContent]"))
+    check("say: four quick changes are spoken once, about a second after the last, with the size and price",
+          len(said) == 1 and said[0][1] == want and 900 <= said[0][0] <= 1700, [said, want])
+    page.ev("window.__t = performance.now(); press('[data-fulfill=ship]'); 1")
+    time.sleep(1.6)
+    said = page.ev("__said")
+    check("say: a change of price alone is spoken", len(said) == 2 and page.ev("q('#lcPriceBig').textContent") in said[1][1], said)
+    check("say: no page errors", not page.errors(), page.errors())
+
+
+def sec_words(page):
+    held = " is not available when a design has more than one color. Pick another color, or switch to printed."
+    for label, design, want in (
+            ("a numbered outline", {"v": 1, "m": "cast", "c": "#1B2A4A", "o": [["medium", "#C9A227"], ["thin", "#1D4AA8"]]}, "Royal Blue on outline 2" + held),
+            ("the shadow", {"v": 1, "m": "cast", "c": "#1B2A4A", "o": [], "sh": [1, "hard", "br", "mid", "medium", "#1D4AA8"]}, "Royal Blue on the shadow" + held)):
+        page.open(encode(design))
+        got = page.ev(ORDER)["panel"][1]
+        check("words: a color not offered on %s is named as such" % label, got == want, got)
+    page.open()
+    page.ev("put('#lcTextMulti', 'Sea\\u202E'); 1")
+    got = page.ev("snap().missing")
+    check("words: a character with no shape is named without 'the'", got == "Anton has no character U+202E. Use another character or pick another font.", got)
+    page.open()
+    for steps, want in (("1", "2 CUT LAYERS, EACH CUT, WEEDED AND APPLIED"), ("press('.lc-remove')", "1 CUT LAYER, WEEDED AND APPLIED"),
+                        ("press('[data-fulfill=ship]')", "1 CUT LAYER, WEEDED AND MASKED"), ("press('#lcAddOutline')", "2 CUT LAYERS, EACH CUT, WEEDED AND MASKED")):
+        page.ev(steps + "; 1")
+        got = page.ev("q('#lcPiecesTitle').textContent")
+        check("words: the count of cut layers reads %s" % want, got == want, got)
+    check("words: no page errors", not page.errors(), page.errors())
+
+
 def sec_hostile(page):
     page.open()
     default = page.ev("snap()")
@@ -755,6 +960,13 @@ def sec_layout(page):
         page.size(1280, 900)
 
 
+LLMS = ("- [Lettering Creator](https://chemcalc.co/lettering.html): Design boat names, hailing ports, registration numbers and other vinyl "
+        "lettering online, with true sizes, legal minimum letter heights built in, prices for boat lettering shipped or installed, and "
+        "custom quotes for windows and stickers.")
+COOKIE = "<li><strong>Lettering Creator:</strong> your design is saved in your browser so it is there when you come back.</li>"
+LINKS = {"services.html": 1, "sitemap.xml": 1, "llms.txt": 1}   # links to the page besides the menu's
+
+
 def sec_page(page):
     page.open()
     head = page.ev("""(() => { const a = (s, n) => { const e = q(s); return e ? e.getAttribute(n) : null; };
@@ -786,15 +998,62 @@ def sec_page(page):
             continue
         text = p.read_text(encoding="utf-8", errors="replace")
         menu = 'id="mainNav"' in text
-        if text.count("lettering.html") != (1 if menu else 0):
+        if text.count("lettering.html") != (1 if menu else 0) + LINKS.get(p.name, 0):
             wrong.append([p.name, text.count("lettering.html"), menu])
-    check("page: every page with the menu links to it there once; nothing else links to it, sitemap.xml and llms.txt included", not wrong, wrong)
+    check("page: the menu links to it once, the services page, sitemap.xml and llms.txt once more, and nothing else does", not wrong, wrong)
+    sitemap = (SITE / "sitemap.xml").read_text(encoding="utf-8")
+    check("page: sitemap.xml lists it after the Training page, monthly, priority 0.8",
+          bool(re.search(r"/training\.html</loc>(?:(?!</url>).)*</url>\s*<url>\s*<loc>%s</loc>\s*<lastmod>\d{4}-\d\d-\d\d</lastmod>\s*"
+                         r"<changefreq>monthly</changefreq>\s*<priority>0\.8</priority>" % re.escape(ADDRESS), sitemap, re.S)))
+    lines = (SITE / "llms.txt").read_text(encoding="utf-8").split("\n")
+    after = [i for i, line in enumerate(lines) if line.startswith("- [Training & Tele-Guiding]")]
+    check("page: llms.txt lists it right after the Training line", len(after) == 1 and lines[after[0] + 1] == LLMS, lines[after[0] + 1] if after else after)
+    cookie = (SITE / "cookie.html").read_text(encoding="utf-8")
+    check("page: the cookie policy's last item for any visitor is the saved design, with its new date",
+          COOKIE + "\n        </ul>\n        <h3>Set only if you create an account</h3>" in cookie and "Effective date: December 25, 2026" in cookie)
     check("page: the height and width boxes use the monospaced font",
           page.ev("['#lcHeight', '#lcWidth'].every(s => /mono/i.test(getComputedStyle(q(s)).fontFamily))"))
     also = [p.name for p in sorted(SITE.glob("*.html")) + sorted(SITE.glob("*.js")) + sorted(SITE.glob("*.css"))
             if p.name not in ("lettering.html", "lettering.js") and re.search(r"lettering-fonts|lettering\.js", p.read_text(encoding="utf-8", errors="replace"))]
     check("page: no other page, script or style loads the lettering fonts or script", not also, also)
     check("page: no page errors", not page.errors(), page.errors())
+
+
+# The lettering card of the services page beside the other cards of its row.
+CARD = r"""(() => {
+  const card = [...document.querySelectorAll('.mp-card')].find(c => c.querySelector('h3') && c.querySelector('h3').textContent === 'Custom Vinyl Lettering');
+  const cards = [...card.parentElement.children].filter(c => c.querySelector('.mp-btn'));
+  const at = c => { const b = c.querySelector('.mp-btn').getBoundingClientRect(), k = c.getBoundingClientRect();
+    return {row: Math.round(k.top + scrollY), inset: Math.round(b.left - k.left), under: Math.round(k.bottom - b.bottom), inside: b.right <= k.right + 0.5}; };
+  const light = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const [r, g, b] = c.match(/[\d.]+/g).map(Number); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const a = card.querySelector('.mp-card-text a'), button = card.querySelector('.mp-btn');
+  const x = a && light(getComputedStyle(a).color), y = light(getComputedStyle(card).backgroundColor);
+  return {cards: cards.map(at), link: a && [a.textContent, a.getAttribute('href'), a.className], button: [button.textContent, button.getAttribute('href')],
+    ratio: a ? (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) : 0, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth};
+})()"""
+
+
+def sec_services(page):
+    try:
+        for width in (390, 768, 1024, 1440):
+            page.size(width, 900, width < 500)
+            page.leave()
+            page.br.ws.call("Page.navigate", {"url": page.base + "/services.html"})
+            page._until("document.readyState === 'complete' && !!document.querySelector('.mp-card')", "become ready")
+            time.sleep(0.6)
+            got = page.ev(CARD)
+            label = "services %d px" % width
+            check("%s: the button reads Design Your Lettering and opens the page; the link asks us by message" % label,
+                  got["button"] == ["Design Your Lettering", "/lettering.html"]
+                  and got["link"] == ["Send us a message", "contact.html?subject=Inquiry%20about%20Vinyl%20Lettering&source=services-vinyl", "mp-inline-link"],
+                  [got["button"], got["link"]])
+            cards = got["cards"]
+            even = all(len({c[k] for c in cards}) == 1 for k in ("inset", "under")) and all(c["inside"] for c in cards)
+            check("%s: the card's button lines up with its neighbors" % label, len(cards) >= 4 and even, cards)
+            check("%s: the link has 4.5:1 contrast or better, and nothing scrolls sideways" % label, got["ratio"] >= 4.5 and got["wide"] <= 0, [got["ratio"], got["wide"]])
+    finally:
+        page.size(1280, 900)
 
 
 def sec_access(page):
@@ -869,7 +1128,8 @@ def sec_access(page):
     check("access: no page errors", not page.errors(), page.errors())
 
 
-SECTIONS = {"sizes": sec_sizes, "spacing": sec_spacing, "sent": sec_sent, "links": sec_links, "old": sec_old, "driving": sec_driving,
+SECTIONS = {"sizes": sec_sizes, "spacing": sec_spacing, "sent": sec_sent, "once": sec_once, "blank": sec_blank, "say": sec_say,
+            "words": sec_words, "services": sec_services, "links": sec_links, "old": sec_old, "driving": sec_driving,
             "films": sec_films, "blocked": sec_blocked, "hostile": sec_hostile, "fonts": sec_fonts,
             "question": sec_question, "layout": sec_layout, "page": sec_page, "access": sec_access}
 
@@ -881,8 +1141,9 @@ def main():
         unknown = [n for n in wanted if n not in SECTIONS]
         if unknown:
             raise SystemExit("unknown section: " + ", ".join(unknown))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), sip.Site)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stand)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    hold(server.server_address[1])
     page = Page("http://127.0.0.1:%d" % server.server_address[1])
     try:
         for name in wanted:

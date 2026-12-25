@@ -1,14 +1,16 @@
-"""Contact form checks: the real testing/contact.html runs in headless Chrome/Edge. Nothing is ever sent to formspree.io: the
-browser blocks that host, every submit is cancelled in the page, and the check reads new FormData(form) instead.
+"""Contact form checks: the real testing/contact.html runs in headless Chrome/Edge. Nothing is ever sent to formspree.io: a
+proxy setting of the browser keeps every request for that host on this computer, and every submit is either cancelled in the
+page, where the check reads new FormData(form), or pointed at a slow stand-in on the check's own server, which counts the posts.
 
-    python tools/verify/contact_form_check.py             all cases (service picker, required rules, payload, Broken Link Report, mobile)
+    python tools/verify/contact_form_check.py             all cases (service picker, required rules, payload, Broken Link Report,
+                                                          mobile, one send per request, blank answers)
 
 Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). Serves the site folder itself; DevTools port 9372.
 Exit code 0 only if every case passes.
 """
 import sys
 sys.dont_write_bytecode = True
-import http.server, json, re, sys, threading, time
+import base64, http.server, json, os, re, sys, threading, time
 from urllib.parse import quote
 
 from common import SITE
@@ -26,7 +28,10 @@ SUBJECTS = [("Inquiry about Repair Services", "Professional Repair Services"), (
 HOOK = r"""
 (() => {
   window.__payload = null; window.__submits = 0;
+  window.addEventListener('pageshow', e => { window.__persisted = e.persisted; });
+  // every submit the page lets through is stopped and read here, unless the check has pointed the form at its stand-in
   window.addEventListener('submit', e => {
+    if (window.__live || e.defaultPrevented) return;
     e.preventDefault(); window.__submits++;
     window.__payload = Array.from(new FormData(e.target).entries());
   });
@@ -39,9 +44,51 @@ def check(label, ok, detail=""):
     results.append(bool(ok)); print(("PASS  " if ok else "FAIL  ") + label + ((" -- " + str(detail)) if not ok and detail != "" else ""))
 
 
+SLOW = 1.5   # seconds the stand-in for the form service takes to answer
+PROBE_ADDRESS = "http://form-probe.invalid/probe"
+SEND = "#contactForm button[type=submit]"
+CLICK = "document.querySelector('%s').click(); 1" % SEND
+BLANK_MESSAGE = "Please fill out this field."
+
+
+class Stand(Site):
+    """The site, and in place of the form service an address that counts each post and answers slowly."""
+    posts = []
+    no_store = True   # False lets the browser keep a page in memory for Back
+
+    def end_headers(self):
+        if Stand.no_store:
+            self.send_header("Cache-Control", "no-store")
+        http.server.SimpleHTTPRequestHandler.end_headers(self)
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        Stand.posts.append(self.path)
+        time.sleep(SLOW)
+        body = b"<!doctype html><title>Sent</title><p>Sent</p>"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except OSError:     # the browser left before the answer
+            pass
+
+
+def hold(port):
+    """Browser setting that keeps every request for the form service on this computer. A stand-in name leads to this
+    server instead, which shows the setting is in force."""
+    pac = ("function FindProxyForURL(url,host){if(host==='formspree.io')return 'PROXY 127.0.0.1:9';"
+           "if(host==='form-probe.invalid')return 'PROXY 127.0.0.1:%d';return 'DIRECT';}" % port)
+    flag = "--proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64," + base64.b64encode(pac.encode()).decode()
+    os.environ["CHEMCALC_BROWSER_FLAGS"] = (os.environ.get("CHEMCALC_BROWSER_FLAGS", "") + " " + flag).strip()
+
+
 def main():
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site); base = "http://127.0.0.1:%d" % srv.server_address[1]
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stand); base = "http://127.0.0.1:%d" % srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    hold(srv.server_address[1])
     br = Browser(width=1280, height=1000)
     br.ws.call("Network.enable"); br.ws.call("Network.setBlockedURLs", {"urls": ["*formspree.io*"]})
     br.open(base + "/contact.html", HOOK)
@@ -54,8 +101,8 @@ def main():
     def fill(**kw):
         for k, v in kw.items(): ev("(() => { const e = document.getElementById(%s); if (!e) return 0; e.value = %s; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()" % (json.dumps(k), json.dumps(v)))
     def basics(): fill(name="Pat Boater", email="pat@example.test", message="Hello there")
-    def submit():
-        return ev("(() => { window.__payload = null; const f = document.getElementById('contactForm'); const ok = f.checkValidity(); if (ok) f.requestSubmit(); return { valid: ok, payload: window.__payload }; })()")
+    def submit():      # a pageshow ends any wait from an earlier send of the same page
+        return ev("(() => { window.dispatchEvent(new PageTransitionEvent('pageshow')); window.__payload = null; const f = document.getElementById('contactForm'); const ok = f.checkValidity(); if (ok) f.requestSubmit(); return { valid: ok, payload: window.__payload }; })()")
     def keys(r): return sorted(set(k for k, _ in (r["payload"] or [])))
     def val(r, k): return [v for kk, v in (r["payload"] or []) if kk == k]
     def required(i): return ev("document.getElementById(%s).required" % json.dumps(i))
@@ -241,11 +288,164 @@ def main():
                   m["sw"] <= m["w"] and m["n"] == 10 and (w != 375 or m["minh"] >= 44), m)
         errs = ev("window.__errs")
         check("no page errors", not errs, errs)
-        check("nothing was submitted for real (every submit was cancelled in the page)", True)
+
+        br.ws.call("Emulation.setDeviceMetricsOverride", {"width": 1280, "height": 1000, "deviceScaleFactor": 1, "mobile": False})
+        send_once(br, base)
+        blank_answers(br, base, goto, fill, click, checked)
+        check("nothing was submitted for real (every submit was cancelled in the page or sent to this computer)", True)
     finally:
         br.close(); srv.shutdown()
     print("\n%d of %d checks passed" % (sum(results), len(results)))
     return 0 if all(results) else 1
+
+
+def until(br, js, what, seconds=30):
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            if br.ev(js):
+                return
+        except RuntimeError:     # the old document is being replaced
+            pass
+        time.sleep(0.1)
+    raise RuntimeError("the page did not %s" % what)
+
+
+def send_once(br, base):
+    print("=== C14: one send per request ===")
+    ev = br.ev
+    formed = "document.readyState === 'complete' && !!document.getElementById('contactForm')"
+
+    def ready():
+        br.ws.call("Page.navigate", {"url": "about:blank"}); until(br, "location.href === 'about:blank'", "close")
+        br.ws.call("Page.navigate", {"url": base + "/contact.html?subject=" + quote("Inquiry about Kit Subscriptions")})
+        until(br, formed, "become ready"); time.sleep(0.6)
+        ev("document.getElementById('name').value = 'Pat Boater'; document.getElementById('email').value = 'pat@example.test'; "
+           "document.getElementById('message').value = 'Hello there'; 1")
+
+    def live(clicks, address="/form-stand-in"):
+        """Clicks Send Message for real with the form pointed at this server; returns how many posts arrived."""
+        Stand.posts.clear()
+        ev("document.getElementById('contactForm').action = %s; window.__live = true; 1" % json.dumps(address))
+        action = ev("document.getElementById('contactForm').action")
+        if not (action.startswith(base) or action == PROBE_ADDRESS):
+            raise RuntimeError("the form does not point at the check's own server")
+        ev("%s.forEach(t => setTimeout(() => document.querySelector('%s').click(), t)); 1" % (json.dumps(clicks), SEND))
+        time.sleep(max(clicks) / 1000 + SLOW + 0.8)
+        return len(Stand.posts)
+
+    ready(); live([0], PROBE_ADDRESS)
+    check("C14 a post to another host name is held on this computer, by the setting that holds formspree.io", Stand.posts == [PROBE_ADDRESS], Stand.posts)
+    for clicks in ([0], [0, 80], [0, 200], [0, 400], [0, 150, 300]):
+        ready(); got = live(clicks)
+        check("C14 clicks at %s ms send one request" % ", ".join(map(str, clicks)), got == 1, "%d requests" % got)
+
+    Stand.no_store = False
+    try:
+        ready(); first = live([0])
+        until(br, "document.title === 'Sent'", "show the answer")
+        ev("history.back(); 1")
+        until(br, formed, "come back"); time.sleep(0.6)
+        kept = ev("window.__persisted === true")
+        second = live([0])
+        check("C14 after Back the button sends", first == 1 and second == 1, [first, second])
+        print("      the browser %s that page in memory" % ("kept" if kept else "did not keep"))
+    finally:
+        Stand.no_store = True
+
+    ready()
+    ev(CLICK)      # under way, and stopped by this check
+    ev("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})); 1")
+    ev(CLICK)
+    check("C14 a page brought back from memory sends again at once", ev("window.__submits") == 2, ev("window.__submits"))
+
+    ready()
+    ev(CLICK); ev(CLICK)      # this check stops the send in the page, so it never leaves
+    held = [ev("window.__submits")]
+    time.sleep(6.8); ev(CLICK); held.append(ev("window.__submits"))
+    time.sleep(1.6)
+    free = ev("!document.getElementById('phone').disabled")
+    ev(CLICK); held.append(ev("window.__submits"))
+    check("C14 a send that never left holds the button for 8 seconds, then the left-out boxes and the button work", held == [1, 1, 2] and free, [held, free])
+
+    ready()
+    ev("document.getElementById('name').value = ''; document.querySelector('%s').click(); document.getElementById('name').value = 'Pat Boater'; %s" % (SEND, CLICK))
+    check("C14 an attempt the browser refused does not use up the send", ev("window.__submits") == 1, ev("window.__submits"))
+    errs = ev("window.__errs")
+    check("C14 no page errors", not errs, errs)
+
+
+def blank_answers(br, base, goto, fill, click, checked):
+    print("=== C15: only spaces ===")
+    ev = br.ev
+    REPAIR = "?subject=" + quote("Inquiry about Repair Services")
+
+    def settle(query):
+        br.ws.call("Page.navigate", {"url": "about:blank"}); until(br, "location.href === 'about:blank'", "close")
+        br.ws.call("Page.navigate", {"url": base + "/contact.html" + query})
+        until(br, "document.readyState === 'complete' && !!document.getElementById('contactForm')", "become ready"); time.sleep(0.6)
+
+    def fill_all():
+        fill(name="Pat Boater", email="pat@example.test", message="Hello there", phone="3215550100", boatDetails="2019 Robalo R246",
+             hin="ABC12345D404", location="1 Marina Way")
+        ev("(() => { const d = document.getElementById('availabilityDate'); d.selectedIndex = 1; d.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()")
+        fill(availabilityTimeFrom="08:00", availabilityTimeTo="11:00")
+
+    def press(box=None):
+        """Clicks Send Message; returns how many sends have gone through and what the box says."""
+        ev(CLICK)
+        return [ev("window.__submits"), ev("document.getElementById(%s).validationMessage" % json.dumps(box)) if box else ""]
+
+    def sent_keys():
+        return sorted(set(k for k, _ in (ev("window.__payload") or [])))
+
+    settle(REPAIR); fill_all()
+    wrong = []
+    for box in ("name", "message", "phone", "boatDetails", "hin", "location"):
+        good = ev("document.getElementById(%s).value" % json.dumps(box))
+        for blank in (["   ", "\n \n"] if box in ("message", "location") else ["   "]):
+            fill(**{box: blank})
+            got = press(box)
+            if got != [0, BLANK_MESSAGE]:
+                wrong.append([box, repr(blank), got])
+        fill(**{box: good})
+        if not ev("document.getElementById(%s).validity.valid" % json.dumps(box)):
+            wrong.append([box, "a real answer does not clear the message"])
+    check("C15 repair: only spaces in any required text box stops the send with a message, and a real answer clears it", not wrong, wrong)
+    fill(email="   ")
+    check("C15 only spaces in the email box stops the send", press()[0] == 0)
+    fill(email="pat@example.test")
+    ev("document.getElementById('hin').value = '   '; 1")
+    check("C15 spaces set without typing stop the send too", press("hin") == [0, BLANK_MESSAGE], press("hin"))
+    fill(hin="ABC12345D404")
+    check("C15 with real answers it sends", press()[0] == 1)
+
+    settle(REPAIR); fill_all(); fill(hin="   ", location="   "); first = press("hin")
+    click("Professional Repair Services"); click("Kit Subscriptions"); fill(phone="   ", boatDetails="   ")
+    got = press()
+    check("C15 a box that stops being required no longer blocks, and spaces in optional boxes are accepted and not sent",
+          first == [0, BLANK_MESSAGE] and got[0] == 1 and sent_keys() == ["email", "message", "name", "services"], [first, got, sent_keys()])
+
+    settle("?offer=hands-on-half-day"); fill(name="Pat Boater", email="pat@example.test", message="Hello there", phone="   ", location="1 Marina Way")
+    phone = press("phone"); fill(phone="3215550100", location="   "); place = press("location")
+    fill(trainingOffer="Not sure yet")
+    got = press()
+    check("C15 training: spaces are refused for the phone, and for the address of a hands-on lesson only",
+          phone == [0, BLANK_MESSAGE] and place == [0, BLANK_MESSAGE] and got[0] == 1 and "location" not in sent_keys(), [phone, place, got, sent_keys()])
+
+    settle("?subject=" + quote("Inquiry about Custom Estimator")); fill(name="Pat Boater", email="pat@example.test", message="Hello there", businessName="   ")
+    got = press()
+    check("C15 spaces in the optional business name are accepted and not sent", got[0] == 1 and "businessName" not in sent_keys(), [got, sent_keys()])
+
+    settle("?subject=" + quote("Broken Link Report") + "&name=%20%20&email=lee@example.test")
+    first = press("name")
+    fill(name="Lee Tester", message="   "); second = press("message")
+    fill(message="Still broken")
+    got = press()
+    check("C15 broken link report: spaces are refused for a prefilled name and for the message, then it sends",
+          first == [0, BLANK_MESSAGE] and second == [0, BLANK_MESSAGE] and got[0] == 1, [first, second, got])
+    errs = ev("window.__errs")
+    check("C15 no page errors", not errs, errs)
 
 
 if __name__ == "__main__":

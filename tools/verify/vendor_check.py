@@ -1,7 +1,7 @@
 """Checks the third-party libraries chemcalc.co hosts itself under testing/vendor/.
 
     1  testing/vendor/ holds exactly the recorded files, with no version-named supabase-js@ folder
-       (the lettering fonts and their licences among them, each with its recorded SHA-256)
+       (the lettering fonts, their licences and their source note among them, each with its recorded SHA-256)
     2  testing/vendor/supabase-js/supabase.js and LICENSE are the files of the npm package for the version in package.json
     3  no page, library item or script under testing/ loads supabase-js or qrcodejs from another site, every Supabase
        script tag names /vendor/supabase-js/supabase.js, and every /vendor/ address they use points at a file that exists
@@ -70,6 +70,8 @@ LETTERING = {}
 for file, font, licence in LETTERING_FONTS:
     LETTERING["lettering-fonts/" + file] = font
     LETTERING["lettering-fonts/LICENSE-%s.txt" % file.rsplit("-", 1)[0]] = licence
+# The note saying where the lettering fonts came from.
+LETTERING["lettering-fonts/SOURCE.txt"] = "1c02bef0ec87566a44f3ea5594c8bd18470cd38e1eadfda6fcd334c788f266bf"
 
 passed = failed = 0
 
