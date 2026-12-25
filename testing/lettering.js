@@ -1260,11 +1260,20 @@
     el.sendZip.required = install;
     write(el.phoneNeed, install ? '(required)' : '(optional)');
     write(el.zipNeed, install ? '(required)' : '(optional)');
+    checkFilled();
+  }
+
+  // A required box holding only spaces stops the send with a message.
+  function checkFilled() {
+    [[el.sendName, 'Enter your name'], [el.sendPhone, 'Enter a phone number']].forEach(function (x) {
+      var box = x[0];
+      box.setCustomValidity(box.required && box.value && !box.value.trim() ? x[1] : '');
+    });
   }
 
   function openSend() {
     if (!M || el.cta.disabled) return;
-    enableFields();
+    releaseSend();
     setRequired();
     el.sendZip.value = V.zip;
     fillHiddenFields();
@@ -1273,7 +1282,17 @@
   }
 
   var BLANK_LEFT_OUT = ['phone', 'zip', 'shipping', 'driving', 'message'];
-  function onSubmit() {
+  var sending = 0;   // while a send is under way, the timer that ends the wait
+  function releaseSend() {
+    clearTimeout(sending);
+    sending = 0;
+    enableFields();
+  }
+  function onSubmit(e) {
+    // One send per request: further clicks do nothing until the page or the window is shown again, or
+    // 8 seconds pass.
+    if (sending) { e.preventDefault(); return; }
+    sending = setTimeout(releaseSend, 8000);
     var f = el.form.elements;
     ['name', 'email', 'phone', 'zip', 'message'].forEach(function (n) { f.namedItem(n).value = f.namedItem(n).value.trim(); });
     V.zip = zipDigits(f.namedItem('zip').value);
@@ -1507,6 +1526,9 @@
       render();
     });
     on(el.form, 'submit', onSubmit);
+    on(el.sendName, 'input', checkFilled);
+    on(el.sendPhone, 'input', checkFilled);
+    on(el.form.querySelector('button[type="submit"]'), 'click', checkFilled);   // runs before the browser checks the form
     on(document, 'keydown', dialogKeys);
     on(window, 'resize', function () { drawProofs(); settle(); });
     window.addEventListener('scroll', settle, { passive: true });
@@ -1528,7 +1550,7 @@
     on(window, 'pagehide', saveDesign);
     // coming back with the browser's Back button shows the design with an empty, closed form
     on(window, 'pageshow', function (e) {
-      enableFields();
+      releaseSend();
       if (e.persisted) { closeDialog(); el.form.reset(); }
     });
     on(window, 'hashchange', function () {
