@@ -3833,6 +3833,14 @@ body,
   .site-header-dark .nav-auth-login,
   .site-header-dark .nav-auth-name { width: 100%; justify-content: center; }
 }
+/* From 992px to 1199px the menu is set closer, to stay on one line beside the
+   brand. A long first name is cut short with an ellipsis. */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .site-header-inner { column-gap: 0.75rem; padding-left: 1rem; padding-right: 1rem; }
+  .site-header-dark .nav { gap: 0; }
+  .site-header-dark .nav a { padding-left: 0.45rem; padding-right: 0.45rem; }
+  .site-header-dark .nav-auth-name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+}
 /* Cancels the body's own left/right margin (1em by default, 0 at <=575.98px),
    leaving the full-bleed bar with no gap down each side. */
 @media (max-width: 575.98px) {
