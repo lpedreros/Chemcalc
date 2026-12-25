@@ -1,0 +1,1704 @@
+[
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, anton",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 6.61,
+   "capitalsIn": 6.11,
+   "areaSqFt": 1.65,
+   "detail": "Simple",
+   "price": "$105",
+   "priceLine": "+ $15 shipping and handling. Total $120 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, bebas",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Bebas Neue",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 6.42,
+   "capitalsIn": 6.24,
+   "areaSqFt": 1.6,
+   "detail": "Simple",
+   "price": "$105",
+   "priceLine": "+ $15 shipping and handling. Total $120 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, russo",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Russo One",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 3.99,
+   "capitalsIn": 3.88,
+   "areaSqFt": 1,
+   "detail": "Simple",
+   "price": "$85",
+   "priceLine": "+ $15 shipping and handling. Total $100 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, oswald",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Oswald",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 5.9,
+   "capitalsIn": 5.74,
+   "areaSqFt": 1.47,
+   "detail": "Simple",
+   "price": "$100",
+   "priceLine": "+ $15 shipping and handling. Total $115 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, archivo",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Archivo Black",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 3.8,
+   "capitalsIn": 3.54,
+   "areaSqFt": 0.95,
+   "detail": "Simple",
+   "price": "$85",
+   "priceLine": "+ $15 shipping and handling. Total $100 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, racing",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Racing Sans One",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 4.08,
+   "capitalsIn": 3.81,
+   "areaSqFt": 1.02,
+   "detail": "Simple",
+   "price": "$90",
+   "priceLine": "+ $15 shipping and handling. Total $105 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, alfa",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Alfa Slab One",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 4.14,
+   "capitalsIn": 4,
+   "areaSqFt": 1.03,
+   "detail": "Simple",
+   "price": "$90",
+   "priceLine": "+ $15 shipping and handling. Total $105 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, pirata",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Pirata One",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 6.52,
+   "capitalsIn": 6.28,
+   "areaSqFt": 1.63,
+   "detail": "Detailed",
+   "price": "$115",
+   "priceLine": "+ $15 shipping and handling. Total $130 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, playfair",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Playfair Display",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 4.76,
+   "capitalsIn": 4.23,
+   "areaSqFt": 1.19,
+   "detail": "Detailed",
+   "price": "$100",
+   "priceLine": "+ $15 shipping and handling. Total $115 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, cinzel",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Cinzel",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 3.68,
+   "capitalsIn": 3.49,
+   "areaSqFt": 0.92,
+   "detail": "Detailed",
+   "price": "$90",
+   "priceLine": "+ $15 shipping and handling. Total $105 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, lobster",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Lobster",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 5.35,
+   "capitalsIn": 5.2,
+   "areaSqFt": 1.34,
+   "detail": "Fine",
+   "price": "$125",
+   "priceLine": "+ $15 shipping and handling. Total $140 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, pacifico",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Pacifico",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 6.01,
+   "capitalsIn": 5.55,
+   "areaSqFt": 1.5,
+   "detail": "Fine",
+   "price": "$130",
+   "priceLine": "+ $15 shipping and handling. Total $145 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, oleo",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Oleo Script",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 4.94,
+   "capitalsIn": 4.71,
+   "areaSqFt": 1.23,
+   "detail": "Fine",
+   "price": "$120",
+   "priceLine": "+ $15 shipping and handling. Total $135 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, yellowtail",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Yellowtail",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 5.63,
+   "capitalsIn": 5.39,
+   "areaSqFt": 1.41,
+   "detail": "Fine",
+   "price": "$125",
+   "priceLine": "+ $15 shipping and handling. Total $140 before tax."
+  }
+ },
+ {
+  "case": "Second Wind, 36 in wide, one color, shipped, kaushan",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Kaushan Script",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 6.17,
+   "capitalsIn": 5.06,
+   "areaSqFt": 1.54,
+   "detail": "Fine",
+   "price": "$135",
+   "priceLine": "+ $15 shipping and handling. Total $150 before tax."
+  }
+ },
+ {
+  "case": "Great Vibes is raised to 10 in capitals",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Great Vibes",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": 6,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 62.72,
+   "heightIn": 11.67,
+   "capitalsIn": 10,
+   "areaSqFt": 5.08,
+   "detail": "Fine",
+   "price": "$300",
+   "priceLine": "+ $15 shipping and handling. Total $315 before tax."
+  }
+ },
+ {
+  "case": "24 in, one color, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 24,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 24,
+   "heightIn": 4.4,
+   "capitalsIn": 4.07,
+   "areaSqFt": 0.73,
+   "detail": "Simple",
+   "price": "$80",
+   "priceLine": "+ $15 shipping and handling. Total $95 before tax."
+  }
+ },
+ {
+  "case": "48 in, one color, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 48,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 48,
+   "heightIn": 8.81,
+   "capitalsIn": 8.15,
+   "areaSqFt": 2.94,
+   "detail": "Simple",
+   "price": "$140",
+   "priceLine": "+ $15 shipping and handling. Total $155 before tax."
+  }
+ },
+ {
+  "case": "24 in, one outline, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 24,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 24,
+   "heightIn": 4.86,
+   "capitalsIn": 3.98,
+   "areaSqFt": 0.81,
+   "detail": "Simple",
+   "price": "$125",
+   "priceLine": "+ $15 shipping and handling. Total $140 before tax."
+  }
+ },
+ {
+  "case": "36 in, one outline, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 7.29,
+   "capitalsIn": 5.97,
+   "areaSqFt": 1.82,
+   "detail": "Simple",
+   "price": "$185",
+   "priceLine": "+ $15 shipping and handling. Total $200 before tax."
+  }
+ },
+ {
+  "case": "48 in, one outline, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 48,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 48,
+   "heightIn": 9.72,
+   "capitalsIn": 7.96,
+   "areaSqFt": 3.24,
+   "detail": "Simple",
+   "price": "$270",
+   "priceLine": "+ $15 shipping and handling. Total $285 before tax."
+  }
+ },
+ {
+  "case": "36 in, two outlines, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    },
+    {
+     "size": "thin",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 7.66,
+   "capitalsIn": 5.89,
+   "areaSqFt": 1.92,
+   "detail": "Simple",
+   "price": "$265",
+   "priceLine": "+ $15 shipping and handling. Total $280 before tax."
+  }
+ },
+ {
+  "case": "36 in, one outline and a hard shadow, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": {
+    "style": "hard",
+    "distance": "mid",
+    "direction": "down and right"
+   },
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 7.76,
+   "capitalsIn": 5.87,
+   "areaSqFt": 1.94,
+   "detail": "Simple",
+   "price": "$270",
+   "priceLine": "+ $15 shipping and handling. Total $285 before tax."
+  }
+ },
+ {
+  "case": "36 in, metallic outline, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": true
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 7.29,
+   "capitalsIn": 5.97,
+   "areaSqFt": 1.82,
+   "detail": "Simple",
+   "price": "$210",
+   "priceLine": "+ $15 shipping and handling. Total $225 before tax."
+  }
+ },
+ {
+  "case": "24 in, one color, two sets, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 24,
+   "heightTyped": null,
+   "sets": 2,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 24,
+   "heightIn": 4.4,
+   "capitalsIn": 4.07,
+   "areaSqFt": 1.47,
+   "detail": "Simple",
+   "price": "$140",
+   "priceLine": "+ $15 shipping and handling. Total $155 before tax."
+  }
+ },
+ {
+  "case": "48 in, one outline, two sets, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 48,
+   "heightTyped": null,
+   "sets": 2,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 48,
+   "heightIn": 9.72,
+   "capitalsIn": 7.96,
+   "areaSqFt": 6.48,
+   "detail": "Simple",
+   "price": "$520",
+   "priceLine": "+ $15 shipping and handling. Total $535 before tax."
+  }
+ },
+ {
+  "case": "36 in, 651, one color, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Standard vinyl (ORACAL 651)",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 6.61,
+   "capitalsIn": 6.11,
+   "areaSqFt": 1.65,
+   "detail": "Simple",
+   "price": "$95",
+   "priceLine": "+ $15 shipping and handling. Total $110 before tax."
+  }
+ },
+ {
+  "case": "36 in, 651, one outline, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Standard vinyl (ORACAL 651)",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 7.29,
+   "capitalsIn": 5.97,
+   "areaSqFt": 1.82,
+   "detail": "Simple",
+   "price": "$160",
+   "priceLine": "+ $15 shipping and handling. Total $175 before tax."
+  }
+ },
+ {
+  "case": "36 in, printed, one outline and a smooth shadow, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Printed cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": {
+    "style": "soft",
+    "distance": "mid",
+    "direction": "down and right"
+   },
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 8.43,
+   "capitalsIn": 5.73,
+   "areaSqFt": 2.11,
+   "detail": "Printed",
+   "price": "$115",
+   "priceLine": "+ $15 shipping and handling. Total $130 before tax."
+  }
+ },
+ {
+  "case": "48 in, printed, same design, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Printed cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": {
+    "style": "soft",
+    "distance": "mid",
+    "direction": "down and right"
+   },
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 48,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 48,
+   "heightIn": 11.24,
+   "capitalsIn": 7.64,
+   "areaSqFt": 3.75,
+   "detail": "Printed",
+   "price": "$135",
+   "priceLine": "+ $15 shipping and handling. Total $150 before tax."
+  }
+ },
+ {
+  "case": "57 in, printed, same design, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Printed cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": {
+    "style": "soft",
+    "distance": "mid",
+    "direction": "down and right"
+   },
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 57,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 57,
+   "heightIn": 13.35,
+   "capitalsIn": 9.07,
+   "areaSqFt": 5.28,
+   "detail": "Printed",
+   "price": "$150",
+   "priceLine": "+ $15 shipping and handling. Total $165 before tax."
+  }
+ },
+ {
+  "case": "60 in, printed, same design, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Printed cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": {
+    "style": "soft",
+    "distance": "mid",
+    "direction": "down and right"
+   },
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 60,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 60,
+   "heightIn": 14.05,
+   "capitalsIn": 9.55,
+   "areaSqFt": 5.86,
+   "detail": "Printed",
+   "price": "$460",
+   "priceLine": "+ $25 shipping and handling. Total $485 before tax."
+  }
+ },
+ {
+  "case": "20 in tall, one color, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": null,
+   "heightTyped": 20,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 108.98,
+   "heightIn": 20,
+   "capitalsIn": 18.49,
+   "areaSqFt": 15.14,
+   "detail": "Simple",
+   "price": "$470",
+   "priceLine": "+ $25 shipping and handling. Total $495 before tax."
+  }
+ },
+ {
+  "case": "27 in tall, one color, shipping is quoted",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": null,
+   "heightTyped": 27,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 147.12,
+   "heightIn": 27,
+   "capitalsIn": 24.97,
+   "areaSqFt": 27.59,
+   "detail": "Simple",
+   "price": "$805",
+   "priceLine": "+ shipping and handling, quoted for lettering over 24 in tall."
+  }
+ },
+ {
+  "case": "30 in, one color, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 30,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 30,
+   "heightIn": 5.51,
+   "capitalsIn": 5.09,
+   "areaSqFt": 1.15,
+   "detail": "Simple",
+   "price": "$235",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "30 in, one outline, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 30,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 30,
+   "heightIn": 6.07,
+   "capitalsIn": 4.97,
+   "areaSqFt": 1.27,
+   "detail": "Simple",
+   "price": "$470",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "46 in, one color, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 46,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 46,
+   "heightIn": 8.44,
+   "capitalsIn": 7.81,
+   "areaSqFt": 2.7,
+   "detail": "Simple",
+   "price": "$400",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "60 in, one color, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 60,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 60,
+   "heightIn": 11.01,
+   "capitalsIn": 10.18,
+   "areaSqFt": 4.59,
+   "detail": "Simple",
+   "price": "Custom quote",
+   "priceLine": "Installed names over 4 ft are quoted after we measure your boat."
+  }
+ },
+ {
+  "case": "30 in, Playfair Display, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Playfair Display",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 30,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 30,
+   "heightIn": 3.96,
+   "capitalsIn": 3.53,
+   "areaSqFt": 0.83,
+   "detail": "Detailed",
+   "price": "$300",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "30 in, Lobster, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Lobster",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 30,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 30,
+   "heightIn": 4.46,
+   "capitalsIn": 4.33,
+   "areaSqFt": 0.93,
+   "detail": "Fine",
+   "price": "$450",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "46 in, Lobster, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Lobster",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 46,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 46,
+   "heightIn": 6.84,
+   "capitalsIn": 6.64,
+   "areaSqFt": 2.19,
+   "detail": "Fine",
+   "price": "$770",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "30 in, printed Lobster with an outline, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Lobster",
+   "vinyl": "Printed cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 30,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 30,
+   "heightIn": 4.97,
+   "capitalsIn": 4.25,
+   "areaSqFt": 1.03,
+   "detail": "Printed",
+   "price": "$235",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "46 in, printed, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Printed cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 46,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 46,
+   "heightIn": 9.31,
+   "capitalsIn": 7.63,
+   "areaSqFt": 2.98,
+   "detail": "Printed",
+   "price": "$400",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "30 in, 651, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Standard vinyl (ORACAL 651)",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 30,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 30,
+   "heightIn": 5.51,
+   "capitalsIn": 5.09,
+   "areaSqFt": 1.15,
+   "detail": "Simple",
+   "price": "$230",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "46 in, 651, one outline, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Standard vinyl (ORACAL 651)",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 46,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 46,
+   "heightIn": 9.31,
+   "capitalsIn": 7.63,
+   "areaSqFt": 2.98,
+   "detail": "Simple",
+   "price": "$770",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "30 in, one color, two sets, installed",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 30,
+   "heightTyped": null,
+   "sets": 2,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 30,
+   "heightIn": 5.51,
+   "capitalsIn": 5.09,
+   "areaSqFt": 2.29,
+   "detail": "Simple",
+   "price": "$450",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "Two-line name, 36 in, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second\nWind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 26.3,
+   "capitalsIn": 10.74,
+   "areaSqFt": 6.58,
+   "detail": "Simple",
+   "price": "$240",
+   "priceLine": "+ shipping and handling, quoted for lettering over 24 in tall."
+  }
+ },
+ {
+  "case": "Letter spacing +10, 36 in, shipped",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 10,
+   "documented": false,
+   "capitalsTyped": null,
+   "widthTyped": 36,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36,
+   "heightIn": 5.52,
+   "capitalsIn": 5.1,
+   "areaSqFt": 1.38,
+   "detail": "Simple",
+   "price": "$95",
+   "priceLine": "+ $15 shipping and handling. Total $110 before tax."
+  }
+ },
+ {
+  "case": "Documented name typed at 3 in capitals is raised to 4 in",
+  "input": {
+   "piece": "name",
+   "text": "Second Wind",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": true,
+   "capitalsTyped": 3,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 23.57,
+   "heightIn": 4.33,
+   "capitalsIn": 4,
+   "areaSqFt": 0.71,
+   "detail": "Simple",
+   "price": "$80",
+   "priceLine": "+ $15 shipping and handling. Total $95 before tax."
+  }
+ },
+ {
+  "case": "Hailing port, 4 in capitals, documented, shipped",
+  "input": {
+   "piece": "port",
+   "text": "Miami, FL",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": true,
+   "capitalsTyped": 4,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 17.17,
+   "heightIn": 4.83,
+   "capitalsIn": 4,
+   "areaSqFt": 0.58,
+   "detail": "Simple",
+   "price": "$75",
+   "priceLine": "+ $15 shipping and handling. Total $90 before tax."
+  }
+ },
+ {
+  "case": "Hailing port, 4 in capitals, installed",
+  "input": {
+   "piece": "port",
+   "text": "Miami, FL",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": 4,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 17.17,
+   "heightIn": 4.83,
+   "capitalsIn": 4,
+   "areaSqFt": 0.58,
+   "detail": "Simple",
+   "price": "$16 + install",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "Registration, 3 in capitals, shipped",
+  "input": {
+   "piece": "reg",
+   "text": "FL 1234 AB",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": 3,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 13.9,
+   "heightIn": 3.04,
+   "capitalsIn": 3,
+   "areaSqFt": 0.59,
+   "detail": "Simple",
+   "price": "$75",
+   "priceLine": "+ $15 shipping and handling. Total $90 before tax."
+  }
+ },
+ {
+  "case": "Registration, 3 in capitals, installed",
+  "input": {
+   "piece": "reg",
+   "text": "FL 1234 AB",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": 3,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 13.9,
+   "heightIn": 3.04,
+   "capitalsIn": 3,
+   "areaSqFt": 0.59,
+   "detail": "Simple",
+   "price": "$100 to $150",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "Registration, one outline, installed",
+  "input": {
+   "piece": "reg",
+   "text": "FL 1234 AB",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [
+    {
+     "size": "medium",
+     "metallic": false
+    }
+   ],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": 3,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 14.32,
+   "heightIn": 3.46,
+   "capitalsIn": 3,
+   "areaSqFt": 0.69,
+   "detail": "Simple",
+   "price": "$200 to $300",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "Registration, printed, installed",
+  "input": {
+   "piece": "reg",
+   "text": "FL 1234 AB",
+   "font": "Anton",
+   "vinyl": "Printed cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": 3,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 13.9,
+   "heightIn": 3.04,
+   "capitalsIn": 3,
+   "areaSqFt": 0.59,
+   "detail": "Printed",
+   "price": "$100 to $150",
+   "priceLine": ""
+  }
+ },
+ {
+  "case": "Other lettering, 6 in capitals, shipped",
+  "input": {
+   "piece": "other",
+   "text": "Open daily\n9 am to 5 pm",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": 6,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 36.05,
+   "heightIn": 16.3,
+   "capitalsIn": 6,
+   "areaSqFt": 4.08,
+   "detail": "Simple",
+   "price": "Custom quote",
+   "priceLine": "Every job is different, so we price this one after we see your design."
+  }
+ },
+ {
+  "case": "Other lettering, 1/2 in capitals, Great Vibes, installed",
+  "input": {
+   "piece": "other",
+   "text": "Open daily\n9 am to 5 pm",
+   "font": "Great Vibes",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": 0.5,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "We install it"
+  },
+  "shows": {
+   "widthIn": 2.3,
+   "heightIn": 1.38,
+   "capitalsIn": 0.5,
+   "areaSqFt": 0.02,
+   "detail": "Fine",
+   "price": "Custom quote",
+   "priceLine": "Every job is different, so we price this one after we see your design."
+  }
+ },
+ {
+  "case": "Other lettering, printed, 1 in capitals",
+  "input": {
+   "piece": "other",
+   "text": "Open daily\n9 am to 5 pm",
+   "font": "Anton",
+   "vinyl": "Printed cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": 1,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 6.01,
+   "heightIn": 2.72,
+   "capitalsIn": 1,
+   "areaSqFt": 0.11,
+   "detail": "Printed",
+   "price": "Custom quote",
+   "priceLine": "Every job is different, so we price this one after we see your design."
+  }
+ },
+ {
+  "case": "Other lettering typed at 1/4 in capitals is raised to 1/2 in",
+  "input": {
+   "piece": "other",
+   "text": "Open daily\n9 am to 5 pm",
+   "font": "Anton",
+   "vinyl": "Cast vinyl",
+   "outlines": [],
+   "shadow": null,
+   "letterSpacing": 0,
+   "documented": false,
+   "capitalsTyped": 0.25,
+   "widthTyped": null,
+   "heightTyped": null,
+   "sets": 1,
+   "delivery": "Ship it to me"
+  },
+  "shows": {
+   "widthIn": 3,
+   "heightIn": 1.36,
+   "capitalsIn": 0.5,
+   "areaSqFt": 0.03,
+   "detail": "Fine",
+   "price": "Custom quote",
+   "priceLine": "Every job is different, so we price this one after we see your design."
+  }
+ }
+]

@@ -37,7 +37,7 @@ RECORD = VERIFY / "last_full_run.md"
 INPUTS = VERIFY / "check_inputs.json"
 PYTHON_CHECKS = """vendor_check help_parity s1_text_check batch_1212_check awlgrip_reducer_check mekp_system_switch_check save_in_place_check
 contact_form_check contrast_check batch_1213_check batch_1214_check trello_card_amounts_check supabase_library_check amounts_check
-outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check checks_dir_check plan_decision_check annotations_check""".split()
+outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check checks_dir_check plan_decision_check annotations_check lettering_check""".split()
 MUTATIONS = "saved_clients_mutation estimate_pdf_mutation logo_import_mutation estimate_logo_mutation estimate_snapshot_client_mutation".split()
 LIMIT = 1e9     # bytes the checks folder may hold when the run ends, snaps/ and frozen/ aside
 # What a check reads that its own process does not open: the files it asks git about, and the folders it lists through git.
@@ -51,6 +51,7 @@ CODE_SUFFIXES = (".html", ".js", ".mjs", ".css", ".json", ".py", ".sql", ".lbi",
 # The jobs of .github/workflows/checks.yml, each a few checks that take about as long as the others: {job name: [check names]}.
 GITHUB_JOBS = {
     "outside-host": ["outside_host_check"],
+    "lettering": ["lettering_check"],
     "saved-clients": ["saved_clients_check", "trello_card_amounts_check", "amounts_check"],
     "snapshot-flow": ["snapshot_flow"],
     "snapshot-s4-shrink": ["snapshot_s4", "snapshot_shrink"],
