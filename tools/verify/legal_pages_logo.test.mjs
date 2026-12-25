@@ -9,12 +9,14 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const lf = (s) => s.split('\r\n').join('\n');
-const page = (f) => lf(readFileSync(ROOT + 'testing/' + f, 'utf8'));
+// Both sides of each comparison are read without the Lettering menu entry.
+const noMenuItem = (s) => s.replace(/^[ \t]*<a href="\/lettering\.html">Lettering<\/a>\n/m, '');
+const page = (f) => noMenuItem(lf(readFileSync(ROOT + 'testing/' + f, 'utf8')));
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 function base(file, marker) {
   const introduced = git('log', '--format=%H', '-S' + marker, '--', 'testing/' + file).trim().split('\n').filter(Boolean).pop();
   const rev = introduced ? introduced + '^' : 'HEAD';
-  return lf(git('show', rev + ':testing/' + file));
+  return noMenuItem(lf(git('show', rev + ':testing/' + file)));
 }
 
 const LI_INFO = '<li><strong>Business Info (Pro, optional):</strong> the business name, tagline, phone, email, website, address, estimate prefix, logo address and custom terms you enter are stored in your account so they can appear on your estimates.</li>';

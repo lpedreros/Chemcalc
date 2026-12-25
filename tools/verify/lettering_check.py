@@ -4,17 +4,25 @@ formspree.io: the browser blocks that host, every submit is cancelled in the pag
     python tools/verify/lettering_check.py                        every section
     python tools/verify/lettering_check.py --only sizes,links     some sections
 
-sizes     every design in lettering_expected.json: width, height and capital-letter height within 0.5 percent, the price
-          and the price line (one $5 step is accepted when the sizes are within 0.5 percent, and is printed)
+sizes     every design in lettering_expected.json: width, height and capital-letter height within 0.5 percent, the price,
+          the price line, the ZIP note and the button (one $5 step is accepted when the sizes are within 0.5 percent,
+          and is printed)
 spacing   the same designs in a browser whose canvas has no letterSpacing setting
 sent      the fields sent for a shipped order, an install, a shipping quote and other lettering; the required fields
 links     a design link opens the same design, for all four pieces; a link holds no contact details
+old       design links made by an earlier build of the page open the same designs
+driving   the ZIP code: in the install area, outside it, not finished and shipped; the field sent for each
+films     the film each color of an order is cut from
+blocked   a color a design of more than one color is not offered in: the order buttons are off and say why
 hostile   damaged and edited links; the saved design; contact details are not stored
 fonts     a character the font does not have, in each of the 16 fonts; empty text; a font file that does not load
 question  the question between cut and printed vinyl, both ways
-layout    widths 320 to 1440: no sideways scroll; the phone bar stays at the top and nothing covers it or the Send button
-page      button labels, page head, and no link to the page from elsewhere
-access    text contrast 4.5:1 or better; keyboard: every control takes focus, the windows hold it and hand it back
+layout    phone, tablet and desktop sizes: preview and order button in view down the six steps, never two previews,
+          no sideways scroll, no console errors, contrast and keyboard; the floating buttons cover no preview,
+          price or order button
+page      button labels, page head, the menu item, and no other link to the page
+access    text contrast 4.5:1 or better; keyboard: every control takes focus and is not left under the bar, the
+          windows hold the focus and hand it back
 
 Stdlib only. Needs Chrome or Edge (CHEMCALC_BROWSER overrides the path). CHEMCALC_SITE points it at another tree.
 Serves the site folder itself; DevTools port 9379. Exit code 0 only if every check passes.
@@ -96,9 +104,11 @@ window.runCase = async function (c) {
   press('[data-fulfill="' + (i.delivery.startsWith('Ship') ? 'ship' : 'install') + '"]');
   if (i.widthTyped) put('#lcWidth', String(i.widthTyped));
   if (i.heightTyped) put('#lcHeight', String(i.heightTyped));
+  put('#lcZip', i.zip || '');
   return {widthIn: +q('#lcWidth').value, heightIn: +q('#lcHeight').value, capitalsIn: +q('#lcCap').textContent,
           areaSqFt: parseFloat(q('#lcStatArea').textContent), detail: q('#lcStatDetail').textContent,
-          price: q('#lcPriceBig').textContent, priceLine: q('#lcPriceLine').hidden ? '' : q('#lcPriceLine').textContent};
+          price: q('#lcPriceBig').textContent, priceLine: q('#lcPriceLine').hidden ? '' : q('#lcPriceLine').textContent,
+          zipNote: q('#lcZipNote') && !q('#lcZipNote').hidden ? q('#lcZipNote').textContent : '', button: q('#lcCta').textContent};
 };
 """
 
@@ -215,6 +225,9 @@ def judge(got, want):
             problems.append("price %s, expected %s" % (got["price"], want["price"]))
     if not step and got["priceLine"] != want["priceLine"]:
         problems.append("price line %r, expected %r" % (got["priceLine"], want["priceLine"]))
+    for key in ("zipNote", "button"):
+        if got[key] != want[key]:
+            problems.append("%s %r, expected %r" % (key, got[key], want[key]))
     return problems, sizes, step
 
 
@@ -228,7 +241,7 @@ def table(page, label):
             bad.append("%s: %s" % (case["case"], "; ".join(problems)))
         if step:
             steps.append("%s: %s" % (case["case"], step))
-    check("%s: all %d designs show the expected sizes, detail level and price" % (label, len(EXPECTED)), len(EXPECTED) == 59 and not bad, bad[:8])
+    check("%s: all %d designs show the expected sizes, detail level, price, ZIP note and button" % (label, len(EXPECTED)), len(EXPECTED) == 72 and not bad, bad[:8])
     print("      largest size difference %.3f percent; prices that took the $5 step: %s" % (worst, steps or "none"))
     check("%s: no page errors" % label, not page.errors(), page.errors())
 
@@ -295,7 +308,7 @@ def body(piece, text, size, colors, delivery, price, documented="No", inside="No
             ("delivery", delivery), ("price", price)]
 
 
-GOLD = "Letters: Navy (220-27)\nOutline 1: Imitation Gold (220-105), medium, %s in wide"
+GOLD = "Letters: Navy (220-27)\nOutline 1: Imitation Gold (225 film), medium, %s in wide"
 CONTACT = ("Pat Sample", "pat@example.test", "321-555-0100", "32780", "Please call in the morning.")
 
 
@@ -320,7 +333,8 @@ def sec_sent(page):
 
     got = send(phone="321-555-0100", zip_="32780", message="Please call in the morning.")
     want = lead("Install booking") + [("phone", "321-555-0100"), ("zip", "32780")] + body(
-        "Boat name", "Second Wind", "30 in wide × 6.07 in tall, capital letters 4.97 in", GOLD % "0.35", "We install it", "$470") + [("message", "Please call in the morning.")]
+        "Boat name", "Second Wind", "30 in wide × 6.07 in tall, capital letters 4.97 in", GOLD % "0.35", "We install it", "$470") + [
+        ("driving", "about $25 per visit"), ("message", "Please call in the morning.")]
     check("sent: an install sends exactly these fields", not same_fields(want, got), same_fields(want, got))
     link = dict(got or []).get("designLink", "")
     held = decode(link)
@@ -414,6 +428,110 @@ OFFERED = r"""(() => {
 })()"""
 
 
+# Design links made by the page before the driving, film and layout changes, and what each must open as.
+OLD_LINKS = {
+    'name': ('eyJ2IjoxLCJ0IjoibmFtZSIsImQiOjEsImYiOiJsb2JzdGVyIiwic3AiOjAuMDQsImFsIjoibGVmdCIsIm0iOiJwcmludCIsImMiOiIjRkYzMzY2IiwiYzIiOiIjMDBBQTg4IiwiZm0iOiJncmFkaWVudCIsIm8iOltbInRoaW4iLCIjRkZGRkZGIl0sWyJ0aGljayIsIiMxMjM0NTYiXV0sInNoIjpbMSwic29mdCIsInRsIiwiZmFyIiwibGlnaHQiLCIjMjIyMjIyIl0sImh1IjoiI0YzRjRGMSIsImNhcCI6NSwic3giOjEuMiwibGsiOjAsInEiOjMsImZ1Ijoic2hpcCIsImluIjowLCJ4IjoiU2VhXG5CcmVlemUifQ',
+        {'type': 'name', 'material': 'print', 'font': 'Lobster', 'text': 'Sea\nBreeze', 'width': '25.87', 'height': '14.79', 'sets': '3', 'spacing': '+4', 'hull': 'rgb(243, 244, 241)', 'fulfill': 'ship'}),
+    'port': ('eyJ2IjoxLCJ0IjoicG9ydCIsImQiOjAsImYiOiJjaW56ZWwiLCJzcCI6LTAuMDIsImFsIjoiY2VudGVyIiwibSI6ImNhbCIsImMiOiIjRkZGRkZGIiwiYzIiOiIjMDA3MUJDIiwiZm0iOiJzb2xpZCIsIm8iOltdLCJzaCI6WzEsImhhcmQiLCJibCIsIm5lYXIiLCJkYXJrIiwiIzExMTExMSJdLCJodSI6IiNGM0Y0RjEiLCJjYXAiOjQsInN4IjoxLCJsayI6MSwicSI6MiwiZnUiOiJpbnN0YWxsIiwiaW4iOjAsIngiOiJDYXBlIENhbmF2ZXJhbCwgRkwifQ',
+        {'type': 'port', 'material': 'cal', 'font': 'Cinzel', 'text': 'Cape Canaveral, FL', 'width': '58', 'height': '5.1', 'sets': '2', 'spacing': '-2', 'hull': 'rgb(243, 244, 241)', 'fulfill': 'install'}),
+    'reg': ('eyJ2IjoxLCJ0IjoicmVnIiwiZCI6MCwiZiI6Im9zd2FsZCIsInNwIjowLCJhbCI6ImNlbnRlciIsIm0iOiJjYXN0IiwiYyI6IiMxQjJBNEEiLCJjMiI6IiMwMDcyQ0UiLCJmbSI6InNvbGlkIiwibyI6W10sInNoIjpbMCwiaGFyZCIsImJyIiwibWlkIiwibWVkaXVtIiwiIzE0MTQxNCJdLCJodSI6IiNGM0Y0RjEiLCJjYXAiOjMuNSwic3giOjEsImxrIjoxLCJxIjoyLCJmdSI6InNoaXAiLCJpbiI6MCwieCI6IkZMIDk4NzYgWloifQ',
+        {'type': 'reg', 'material': 'cast', 'font': 'Oswald', 'text': 'FL 9876 ZZ', 'width': '18.12', 'height': '3.6', 'sets': '2', 'spacing': '+0', 'hull': 'rgb(243, 244, 241)', 'fulfill': 'ship'}),
+    'other': ('eyJ2IjoxLCJ0Ijoib3RoZXIiLCJkIjowLCJmIjoicGFjaWZpY28iLCJzcCI6MCwiYWwiOiJjZW50ZXIiLCJtIjoiY2FzdCIsImMiOiIjMUIyQTRBIiwiYzIiOiIjMDA3MkNFIiwiZm0iOiJzb2xpZCIsIm8iOltbIm1lZGl1bSIsIiNDOUEyMjciXV0sInNoIjpbMCwiaGFyZCIsImJyIiwibWlkIiwibWVkaXVtIiwiIzE0MTQxNCJdLCJodSI6IiNGM0Y0RjEiLCJjYXAiOjIsInN4IjoxLCJsayI6MSwicSI6MSwiZnUiOiJpbnN0YWxsIiwiaW4iOjEsIngiOiJObyB3YWtlIDx6b25lPiAmIFwicXVvdGVzXCIgJ2hlcmUnIn0',
+        {'type': 'other', 'material': 'cast', 'font': 'Pacifico', 'text': 'No wake <zone> & "quotes" \'here\'', 'width': '34.01', 'height': '3.35', 'sets': '1', 'spacing': '+0', 'hull': 'rgb(243, 244, 241)', 'fulfill': 'install'}),
+    'multicolor': ('eyJ2IjoxLCJ0IjoibmFtZSIsImQiOjAsImYiOiJhbnRvbiIsInNwIjowLCJhbCI6ImNlbnRlciIsIm0iOiJjYXN0IiwiYyI6IiMxRDRBQTgiLCJjMiI6IiMwMDcyQ0UiLCJmbSI6InNvbGlkIiwibyI6W1sibWVkaXVtIiwiI0M5QTIyNyJdXSwic2giOlswLCJoYXJkIiwiYnIiLCJtaWQiLCJtZWRpdW0iLCIjMTQxNDE0Il0sImh1IjoiI0YzRjRGMSIsImNhcCI6Niwic3giOjEsImxrIjoxLCJxIjoxLCJmdSI6InNoaXAiLCJpbiI6MCwieCI6IkJsdWUgTm90ZSJ9',
+        {'type': 'name', 'material': 'cast', 'font': 'Anton', 'text': 'Blue Note', 'width': '26.44', 'height': '6.89', 'sets': '1', 'spacing': '+0', 'hull': 'rgb(243, 244, 241)', 'fulfill': 'ship'})
+}
+
+
+def sec_old(page):
+    for name, (link, want) in OLD_LINKS.items():
+        page.open("#d=" + link)
+        now = page.ev("snap()")
+        differs = {k: (now[k], v) for k, v in want.items() if now[k] != v}
+        check("old: the earlier %s link opens the same design" % name, not differs, differs)
+    check("old: no page errors", not page.errors(), page.errors())
+
+
+FIELD = """(() => { press('#lcCta'); put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); put('#lcSendPhone', '321-555-0100');
+  if (%s !== null) put('#lcSendZip', %s); const before = __sent.length; press('#lcForm button[type=submit]');
+  const got = __sent.length > before ? __sent[__sent.length - 1] : null; press('#lcSendClose');
+  return got && {names: got.map(f => f[0]), driving: Object.fromEntries(got).driving || ''}; })()"""
+NOTE = "q('#lcZipNote') && !q('#lcZipNote').hidden ? q('#lcZipNote').textContent : ''"
+LINE = "q('#lcPriceLine').hidden ? '' : q('#lcPriceLine').textContent"
+INSIDE = "Driving to this ZIP code: about $25 per visit, round trip."
+OUTSIDE = "This is outside our usual area, so we will quote the travel. We can also ship it to you."
+
+
+def sec_driving(page):
+    page.open()
+    page.ev("put('#lcWidth', '30'); 1")
+    for label, zip_, note, line in (("a ZIP code in the install area", "32780", INSIDE, "+ driving, about $25 per visit."),
+                                    ("a ZIP code outside it", "32720", OUTSIDE, ""), ("four digits", "3278", "", "")):
+        page.ev("put('#lcZip', '%s'); 1" % zip_)
+        got = [page.ev(NOTE), page.ev(LINE)]
+        check("driving: %s shows its note and price line" % label, got == [note, line], got)
+    page.ev("put('#lcZip', '32780'); 1")
+    sent = page.ev(FIELD % ("null", "null"))
+    check("driving: an install in the area sends the drive per visit, after shipping's place and before the message",
+          sent and sent["driving"] == "about $25 per visit" and sent["names"].index("driving") == sent["names"].index("price") + 1, sent)
+    sent = page.ev(FIELD % ('"32720"', '"32720"'))
+    check("driving: an install outside the area sends that the travel is to be quoted",
+          sent and sent["driving"] == "Outside our usual area, to be quoted", sent)
+    check("driving: the ZIP typed in the window shows its note on the page", page.ev(NOTE) == OUTSIDE, page.ev(NOTE))
+    page.ev("put('#lcZip', '32129'); press('[data-fulfill=ship]'); 1")
+    sent = page.ev(FIELD % ("null", "null"))
+    check("driving: a shipped order shows no drive and sends no driving field",
+          page.ev(NOTE) == "" and "driving" not in page.ev(LINE) and sent and "driving" not in sent["names"], sent)
+    check("driving: no page errors", not page.errors(), page.errors())
+
+
+FILMS = [
+    ("a one-color cast design", {"v": 1, "m": "cast", "c": "#1B2A4A", "o": []}, "Letters: Navy (220-27)"),
+    ("a multi-color cast design", {"v": 1, "m": "cast", "c": "#1B2A4A", "o": [["medium", "#C9A227"], ["thin", "#FFFFFF"]]},
+     "Letters: Navy (220-27) | Outline 1: Imitation Gold (225 film) | Outline 2: White (225 film)"),
+    ("a multi-color cast design with a metallic", {"v": 1, "m": "cast", "c": "#FFFFFF", "o": [["medium", "#C9A43A"]]},
+     "Letters: White (225 film) | Outline 1: Gold metallic (225 film)"),
+    ("standard vinyl", {"v": 1, "m": "cal", "c": "#FFFFFF", "o": []}, "Letters: White (ORACAL 651)"),
+    ("printed vinyl", {"v": 1, "m": "print", "c": "#E91E8C", "o": []}, "Letters: Hot Pink (#E91E8C)"),
+]
+
+
+def sec_films(page):
+    for label, design, want in FILMS:
+        page.open(encode(design))
+        page.ev("put('#lcWidth', '30'); press('#lcCta'); put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); "
+                "put('#lcSendPhone', '321-555-0100'); put('#lcSendZip', '32780'); press('#lcForm button[type=submit]'); 1")
+        colors = dict(page.sent() or []).get("colors", "")
+        got = " | ".join(re.sub(r", (thin|medium|thick), [\d.]+ in wide", "", line) for line in colors.split("\n"))
+        check("films: %s reads %s" % (label, want), got == want, got)
+    check("films: no page errors", not page.errors(), page.errors())
+
+
+ORDER = """(() => ({panel: [q('#lcCta').disabled, q('#lcCtaWhy').hidden ? '' : q('#lcCtaWhy').textContent],
+  bar: q('#lcMiniCta') ? [q('#lcMiniCta').disabled, q('#lcMiniWhy').hidden ? '' : q('#lcMiniWhy').textContent] : null}))()"""
+NOT_OFFERED = "Royal Blue on the letters is not available when a design has more than one color. Pick another color, or switch to printed."
+
+
+def sec_blocked(page):
+    page.open()
+    page.ev("press('.lc-remove'); 1")
+    page.ev("press(qa('#lcPalette .lc-swatch').find(b => /Royal Blue/.test(b.getAttribute('aria-label') || b.title))); 1")
+    free = page.ev(ORDER)
+    page.ev("press('#lcAddOutline'); 1")
+    held = page.ev(ORDER)
+    check("blocked: a second color turns both order buttons off, and each says why",
+          free == {"panel": [False, ""], "bar": [False, ""]} and held == {"panel": [True, NOT_OFFERED], "bar": [True, NOT_OFFERED]}, [free, held])
+    page.ev("press('#lcCta'); 1")
+    check("blocked: the send window does not open", page.ev("q('#lcSend').style.display") == "none")
+    page.ev("press('#lcFix'); 1")
+    fixed = page.ev(ORDER)
+    check("blocked: Use the closest colors turns the order buttons on", fixed == {"panel": [False, ""], "bar": [False, ""]}, fixed)
+    page.open(encode({"v": 1, "m": "cast", "c": "#1D4AA8", "o": [["medium", "#C9A227"]]}))
+    held = page.ev(ORDER)
+    check("blocked: a design link with such a color opens with the order buttons off", held == {"panel": [True, NOT_OFFERED], "bar": [True, NOT_OFFERED]}, held)
+    check("blocked: no page errors", not page.errors(), page.errors())
+
+
 def sec_hostile(page):
     page.open()
     default = page.ev("snap()")
@@ -441,6 +559,7 @@ def sec_hostile(page):
     saved = page.ev("snap()")
     page.open(keep=True)
     again = page.ev("snap()")
+    saved["line"] = ""                # the ZIP is not kept, so neither is the drive in the price line
     check("hostile: reloading shows the saved design", again == saved, {k: (saved[k], again[k]) for k in saved if saved[k] != again[k]})
     check("hostile: the ZIP is not kept", page.ev("q('#lcZip').value") == "")
     page.open("#d=garbage", keep=True)
@@ -528,55 +647,110 @@ def sec_question(page):
     check("question: no page errors", not page.errors(), page.errors())
 
 
-BOXES = r"""(() => {
-  const box = s => { const e = q(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? {left: r.left, top: r.top, right: r.right, bottom: r.bottom} : null; };
-  return {scroll: document.documentElement.scrollWidth, view: document.documentElement.clientWidth, bar: box('.lc-mini'), proof: box('#proof'), button: box('#lcCta'),
-          donate: box('.fab-donate'), chat: box('#chemcalc-chatbot button')};
+# (width, height, a phone). A phone is emulated as one: its scrollbar takes no width.
+SIZES = [(320, 568, True), (390, 664, True), (390, 844, True), (664, 390, True), (844, 390, True), (768, 1024, False), (820, 1180, False),
+         (880, 800, False), (959, 888, False), (999, 800, False), (1000, 700, False), (1024, 768, False), (1280, 600, False),
+         (1366, 768, False), (1440, 800, False), (1440, 900, False)]
+
+# What is on screen: the previews, whether a preview and an order button are wholly in view, and what each floating button lies over.
+SEEN = r"""(() => {
+  const H = innerHeight, W = document.documentElement.clientWidth;
+  const rect = s => { const e = q(s); if (!e || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; };
+  const whole = r => !!r && r.top >= -0.5 && r.bottom <= H + 0.5 && r.left >= -0.5 && r.right <= W + 0.5;
+  // a part of a box that scrolls, or of a part under the bar, counts only where it shows
+  const shown = s => { const r = rect(s); if (!r) return false; const e = q(s);
+    return [[0.5, 0.5], [0.1, 0.5], [0.9, 0.5]].every(([x, y]) => { const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !!hit && (e.contains(hit) || !!hit.closest('#chemcalc-chatbot, .fab-donate')); }); };
+  const texts = s => { const e = q(s); if (!e || !e.getClientRects().length) return []; const range = document.createRange(); range.selectNodeContents(e); return [...range.getClientRects()]; };
+  const orders = ['#lcCta', '#lcMiniCta', '.lc-mini-btn'];
+  const keep = {preview: ['#lcStage', '#lcMiniStage'].map(rect), order: orders.concat('#lcForm button[type=submit]').map(rect),
+    price: ['#lcPriceBig', '#lcPriceLine', '#lcMiniPrice', '#lcMiniLine'].flatMap(texts)};
+  const covered = [];
+  for (const [name, s] of [['donate', '.fab-donate'], ['chat', '#chatbot-toggle']]) {
+    const b = rect(s); if (!b) continue;
+    for (const [what, list] of Object.entries(keep))
+      if (list.some(r => r && r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top && r.bottom > 0 && r.top < H)) covered.push(name + ' over ' + what);
+  }
+  const clear = s => { const e = q(s); const b = e.getBoundingClientRect(); return !Object.values(keep).flat().some(r => r && r.width && r.left < b.right + 8 && r.right > b.right - b.height - 8 && r.top < b.bottom + 8 && r.bottom > b.top - 8); };
+  const bar = rect('.lc-mini');
+  return {preview: whole(rect('#lcStage')) && shown('#lcStage') || whole(rect('#lcMiniStage')) && shown('#lcMiniStage'),
+    order: orders.some(s => whole(rect(s)) && shown(s)),
+    previews: ['#lcStage', '#lcMiniStage'].filter(s => { const r = rect(s); return r && r.bottom > 0 && r.top < H; }).length,
+    wide: document.documentElement.scrollWidth - W, covered, bar: bar ? bar.height : 0, barTop: bar ? bar.top : null,
+    idle: ['.fab-donate', '#chatbot-toggle'].filter(s => q(s) && getComputedStyle(q(s)).visibility === 'hidden' && clear(s))};
 })()"""
 
 
-def overlaps(a, b):
-    return bool(a and b) and a["left"] < b["right"] and b["left"] < a["right"] and a["top"] < b["bottom"] and b["top"] < a["bottom"]
+def look(page, y):
+    page.ev("window.scrollTo(0, %d); 1" % y)
+    time.sleep(0.12)
+    return page.ev(SEEN)
 
 
-def on_top(page, selector):
-    return page.ev("(() => { const b = q(%s); b.scrollIntoView({block: 'center'}); const r = b.getBoundingClientRect(); "
-                   "return [0.05, 0.5, 0.95].every(f => b.contains(document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2))); })()" % json.dumps(selector))
+def stops(first, last, step=300):
+    return list(range(first, max(first, last), step)) + [max(first, last)]
 
 
 def sec_layout(page):
     try:
-        for width, height in ((320, 568), (375, 667), (390, 844), (768, 1024), (1280, 900), (1440, 900)):
-            phone = width < 768
+        for width, height, phone in SIZES:
+            size = "layout %dx%d" % (width, height)
             page.size(width, height, phone)
             page.open()
-            at_top = page.ev(BOXES)
-            tops, wide = [], [at_top["scroll"] - width]
-            for y in (700, 1800, 3200):
-                page.ev("window.scrollTo(0, %d); 1" % y)
-                time.sleep(0.3)
-                now = page.ev(BOXES)
-                wide.append(now["scroll"] - width)
-                tops.append(now)
-            check("layout %d px: no sideways scroll" % width, max(wide) <= 0, wide)
-            if phone:
-                check("layout %d px: the proof and price bar stays at the top while scrolling" % width,
-                      at_top["bar"] and all(t["bar"] and abs(t["bar"]["top"]) < 1 for t in tops), [t["bar"] for t in tops])
-                check("layout %d px: the floating buttons never cover the bar" % width,
-                      not any(overlaps(t["bar"], t[b]) for t in tops for b in ("donate", "chat")), tops[0])
-                page.ev("press('#lcCta'); 1")
-                check("layout %d px: nothing covers the Send button" % width, on_top(page, "#lcForm button[type=submit]"))
-                page.ev("press('#lcSendClose'); window.scrollTo(0, 0); press('.lc-mini-btn'); 1")
+            time.sleep(0.4)
+            steps = page.ev("(() => { const r = q('.lc-col').getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; })()")
+            end = page.ev("document.documentElement.scrollHeight - innerHeight")
+            down = {y: look(page, y) for y in stops(int(steps[0]) - 16, int(steps[1] - height))}
+            away = [y for y, v in down.items() if not (v["preview"] and v["order"])]
+            check("%s: preview and order button in view at every 300 px down the six steps (%d stops)" % (size, len(down)), not away,
+                  [(y, down[y]["preview"], down[y]["order"]) for y in away][:6])
+            all_ = dict(down)
+            all_.update({y: look(page, y) for y in stops(0, int(end))})
+            check("%s: never more than one preview, and no sideways scroll (%d stops)" % (size, len(all_)),
+                  all(v["previews"] <= 1 and v["wide"] <= 0 for v in all_.values()), [(y, v["previews"], v["wide"]) for y, v in all_.items() if v["previews"] > 1 or v["wide"] > 0][:6])
+            covered = {y: v["covered"] for y, v in all_.items() if v["covered"]}
+            check("%s: the floating buttons cover no preview, price or order button, from the first screen on" % size, not covered, list(covered.items())[:4])
+            idle = {y: v["idle"] for y, v in all_.items() if v["idle"]}
+            check("%s: a floating button that is in nothing's way is there to use" % size, not idle, list(idle.items())[:4])
+            if width < 1000:
+                tops = [v for v in down.values()]
+                check("%s: the bar stays at the top down the steps" % size, all(v["barTop"] is not None and abs(v["barTop"]) < 1 for v in tops), [v["barTop"] for v in tops][:6])
+            if height < 480:
+                check("%s: the bar takes no more than a third of the screen" % size, all(0 < v["bar"] <= height / 3 for v in down.values()), down[min(down)]["bar"])
+            look(page, 0)
+            shape = page.ev("""[[...document.querySelectorAll('#lcProofTitle span')].filter(e => e.getClientRects().length).map(e => e.textContent).join('|'),
+              !!q('#lcStage').getClientRects().length, !!q('#lcPriceBig').getClientRects().length, !!q('#lcCta').getClientRects().length, !!q('.lc-mini').getClientRects().length]""")
+            want = (["Live proof", True, True, True, False] if width >= 1000 else
+                    ["Your order", False, True, True, True] if width <= 760 else ["Job specs", False, False, False, True])
+            check("%s: the panel's title and what it holds" % size, shape == want, shape)
+            if 872 <= width < 1000:
+                beside = page.ev("q('#proof').getBoundingClientRect().left > q('.lc-col').getBoundingClientRect().right")
+                check("%s: the job specs sit beside the steps" % size, beside)
+            elif width < 872:
+                below = page.ev("q('#proof').getBoundingClientRect().top > q('.lc-col').getBoundingClientRect().bottom")
+                check("%s: the panel sits below the steps" % size, below)
+            page.ev("window.scrollTo(0, %d); 1" % (steps[0] + 200))
+            time.sleep(0.3)
+            if width < 1000:
+                page.ev("press(q('#lcMiniCta') || q('#lcCta')); 1" if width > 760 else "press('.lc-mini-btn'); 1")
                 time.sleep(1.2)
-                after = page.ev(BOXES)
-                check("layout %d px: Review order brings the proof in under the bar" % width,
-                      after["proof"] and after["bar"] and after["bar"]["bottom"] - 1 <= after["proof"]["top"] < height / 2, [after["bar"], after["proof"]])
+                if width <= 760:
+                    after = page.ev("[q('.lc-mini').getBoundingClientRect().bottom, q('#proof').getBoundingClientRect().top]")
+                    check("%s: Review order brings the panel in under the bar" % size, after[0] - 1 <= after[1] < height * 0.6, after)
+                    page.ev("press('#lcCta'); 1")
+                time.sleep(0.3)
             else:
-                check("layout %d px: the phone bar is hidden" % width, at_top["bar"] is None, at_top["bar"])
-                if width >= 1100:
-                    check("layout %d px: the floating buttons never cover the proof" % width,
-                          not any(overlaps(t["proof"], t[b]) for t in [at_top] + tops for b in ("donate", "chat")), [at_top["proof"], at_top["chat"]])
-            check("layout %d px: no page errors" % width, not page.errors(), page.errors())
+                page.ev("press('#lcCta'); 1")
+                time.sleep(0.3)
+            send = page.ev("(() => { const b = q('#lcForm button[type=submit]'); b.scrollIntoView({block: 'center'}); const r = b.getBoundingClientRect(); "
+                           "return q('#lcSend').style.display !== 'none' && [0.05, 0.5, 0.95].every(f => b.contains(document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2))); })()")
+            check("%s: the order button opens the send window, and nothing covers Send my design" % size, send)
+            time.sleep(0.2)
+            found = page.ev(CONTRAST)
+            page.ev("press('#lcSendClose'); 1")
+            check("%s: contrast 4.5:1 or better" % size, found["checked"] > 60 and not found["low"], found["low"][:6])
+            stuck = page.ev("""qa(%s).filter(e => e.getClientRects().length && !e.disabled).filter(e => { e.focus(); return document.activeElement !== e; }).map(e => e.outerHTML.slice(0, 80))""" % json.dumps(CONTROLS))
+            check("%s: every control on screen takes the keyboard focus" % size, not stuck, stuck[:5])
+            check("%s: no page errors" % size, not page.errors(), page.errors())
     finally:
         page.size(1280, 900)
 
@@ -601,9 +775,22 @@ def sec_page(page):
     check("page: no Checkout and no Add to cart", not page.ev("/check ?out|add to cart/i.test(document.body.innerText)"))
     check("page: it has the site's header, footer, icons and chatbot",
           page.ev("!!q('nav, header') && !!q('footer') && !!q('svg symbol') && !!q('#chemcalc-chatbot') && !!q('script[src=\"/global-auth.js\"]')"))
-    others = [p for p in sorted(SITE.glob("*.html")) + sorted(SITE.glob("Library/*.lbi")) + [SITE / "sitemap.xml", SITE / "llms.txt"]
-              if p.is_file() and p.name != "lettering.html" and "lettering.html" in p.read_text(encoding="utf-8", errors="replace")]
-    check("page: no other page, menu, sitemap.xml or llms.txt links to it", not others, [p.name for p in others])
+    order = [a.strip() for a in re.findall(r">([^<>]+)</a>", (SITE / "Library" / "nav.lbi").read_text(encoding="utf-8"))]
+    check("page: the menu holds Lettering between Kits and About",
+          "Lettering" in order and order[order.index("Lettering") - 1:order.index("Lettering") + 2] == ["Kits", "Lettering", "About"], order)
+    check("page: the menu marks it as the current page",
+          page.ev("qa('#mainNav a[aria-current=page]').map(a => a.textContent.trim())") == ["Lettering"])
+    wrong = []
+    for p in sorted(SITE.glob("*.html")) + sorted(SITE.glob("Library/*.lbi")) + [SITE / "sitemap.xml", SITE / "llms.txt"]:
+        if not p.is_file() or p.name == "lettering.html":
+            continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        menu = 'id="mainNav"' in text
+        if text.count("lettering.html") != (1 if menu else 0):
+            wrong.append([p.name, text.count("lettering.html"), menu])
+    check("page: every page with the menu links to it there once; nothing else links to it, sitemap.xml and llms.txt included", not wrong, wrong)
+    check("page: the height and width boxes use the monospaced font",
+          page.ev("['#lcHeight', '#lcWidth'].every(s => /mono/i.test(getComputedStyle(q(s)).fontFamily))"))
     also = [p.name for p in sorted(SITE.glob("*.html")) + sorted(SITE.glob("*.js")) + sorted(SITE.glob("*.css"))
             if p.name not in ("lettering.html", "lettering.js") and re.search(r"lettering-fonts|lettering\.js", p.read_text(encoding="utf-8", errors="replace"))]
     check("page: no other page, script or style loads the lettering fonts or script", not also, also)
@@ -642,6 +829,23 @@ def sec_access(page):
       .filter(e => !(e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || e.textContent.trim() || (e.labels && e.labels.length))).map(e => e.outerHTML.slice(0, 80))""" % json.dumps(CONTROLS))
     check("access: every control has a name", not unnamed, unnamed[:5])
 
+    try:
+        for width, height, phone in ((390, 664, True), (820, 1180, False)):
+            page.size(width, height, phone)
+            page.open()
+            page.ev("q('[data-type]').focus(); 1")
+            under = []
+            for _ in range(70):
+                page.key("Tab", "Tab", 9)
+                found = page.ev("(() => { const e = document.activeElement, bar = q('.lc-mini'); if (!e || bar.contains(e) || !q('.lc-col').contains(e)) return null; "
+                                "return e.getBoundingClientRect().top < bar.getBoundingClientRect().bottom - 1 ? e.outerHTML.slice(0, 60) : null; })()")
+                if found:
+                    under.append(found)
+            check("access: at %d px no control reached with Tab is left under the bar" % width, not under, under[:4])
+    finally:
+        page.size(1280, 900)
+
+    page.open()
     page.ev("q('#lcCta').focus(); 1")
     page.key("Enter", "Enter", 13)
     seen = [page.ev("document.activeElement.id || document.activeElement.textContent.trim()")]
@@ -665,7 +869,8 @@ def sec_access(page):
     check("access: no page errors", not page.errors(), page.errors())
 
 
-SECTIONS = {"sizes": sec_sizes, "spacing": sec_spacing, "sent": sec_sent, "links": sec_links, "hostile": sec_hostile, "fonts": sec_fonts,
+SECTIONS = {"sizes": sec_sizes, "spacing": sec_spacing, "sent": sec_sent, "links": sec_links, "old": sec_old, "driving": sec_driving,
+            "films": sec_films, "blocked": sec_blocked, "hostile": sec_hostile, "fonts": sec_fonts,
             "question": sec_question, "layout": sec_layout, "page": sec_page, "access": sec_access}
 
 

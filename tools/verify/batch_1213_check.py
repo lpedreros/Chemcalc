@@ -7,7 +7,7 @@ Awlgrip Topcoat roll/brush shows the maker's reducer blend for the temperature: 
 server's size limit), print (one page); spray and 545 are unchanged.
 The cloth calculator takes its starting units from the page: a page that opens in Celsius is read as Celsius.
 After Back, every calculator comes up fresh and the unit buttons and the math agree.
-Every sitemap lastmod follows the date rule: it moves when visible content changes, not for code or style.
+Every sitemap lastmod follows the date rule: it moves when visible content changes, not for code, style or the menu.
 
 CHEMCALC_SITE points it at another tree. DevTools port 9377.
 """
@@ -108,15 +108,15 @@ def back(br, p, base):
 
 
 # The date rule: a page's dates move only when what a visitor reads on it changes (not for a script
-# tag, a colour, a style or an attribute).
+# tag, a colour, a style, an attribute or an item of the site menu).
 AMENDED = "2026-12-13"
 # Guidance that a script writes into a page is not in the page's own text: the days it changed.
 SCRIPT_TEXT = {"testing/awlgrip.html": "2026-12-15"}
 
 
 class Visible(html.parser.HTMLParser):
-    """The text a visitor reads: every text node outside script, style, template and screen-reader-only elements, without the
-    "Last reviewed" date."""
+    """The text a visitor reads: every text node outside script, style, template and screen-reader-only elements and the site
+    menu, without the "Last reviewed" date."""
     VOID = ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
 
     def __init__(self):
@@ -124,7 +124,8 @@ class Visible(html.parser.HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag in self.VOID: return
-        hidden = tag in ("script", "style", "noscript", "template", "time") or "sr-only" in (dict(attrs).get("class") or "").split()
+        hidden = (tag in ("script", "style", "noscript", "template", "time") or "sr-only" in (dict(attrs).get("class") or "").split()
+                  or (tag == "nav" and dict(attrs).get("id") == "mainNav"))
         self.stack.append((tag, hidden))
 
     def handle_endtag(self, tag):
