@@ -83,16 +83,16 @@ function renderLibraryTable() {
   }
   tbody.innerHTML = _matLib.map(item => `
     <tr data-lib-id="${item.id}">
-      <td><input class="est-input lib-edit" data-field="name" value="${_libEscHtml(item.name)}" /></td>
+      <td><input class="est-input lib-edit" data-field="name" aria-label="Name, ${_libEscHtml(item.name)}" value="${_libEscHtml(item.name)}" /></td>
       <td>
-        <select class="est-input lib-edit" data-field="source">
+        <select class="est-input lib-edit" data-field="source" aria-label="Type, ${_libEscHtml(item.name)}">
           <option value="custom"    ${item.source==='custom'   ?'selected':''}>Custom</option>
           <option value="affiliate" ${item.source==='affiliate'?'selected':''}>Affiliate</option>
         </select>
       </td>
-      <td><input class="est-input lib-edit" data-field="cost" type="number" min="0" step="0.01" value="${item.cost}" /></td>
-      <td><input class="est-input lib-edit" data-field="markup" type="number" min="0" step="1" value="${item.markup}" /></td>
-      <td><input class="est-input lib-edit" data-field="url" value="${_libEscHtml(item.url || '')}" placeholder="https://..." /></td>
+      <td><input class="est-input lib-edit" data-field="cost" aria-label="Cost, ${_libEscHtml(item.name)}" type="number" min="0" step="0.01" value="${item.cost}" /></td>
+      <td><input class="est-input lib-edit" data-field="markup" aria-label="Markup %, ${_libEscHtml(item.name)}" type="number" min="0" step="1" value="${item.markup}" /></td>
+      <td><input class="est-input lib-edit" data-field="url" aria-label="Buy URL, ${_libEscHtml(item.name)}" value="${_libEscHtml(item.url || '')}" placeholder="https://..." /></td>
       <td class="lib-actions-cell">
         <button class="btn-lib-save" onclick="commitLibEdit('${item.id}')" title="Save changes">&#10003;</button>
         <button class="btn-lib-del"  onclick="confirmDeleteLib('${item.id}', '${_libEscHtml(item.name)}')" title="Delete">&#10005;</button>
