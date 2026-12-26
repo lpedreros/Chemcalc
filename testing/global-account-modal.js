@@ -1,6 +1,7 @@
 // global-account-modal.js
 // Injects the Login modal and the tabbed Account modal on every page.
-// Holds the Upgrade to Pro plan choice and checkout for every page.
+// Holds the Upgrade to Pro plan choice and checkout for every page, and startUpgrade(), which every
+// page's upgrade buttons, links and favorite stars call.
 // Defines doLogin, doSignup, doGoogleLogin, doLogout, getUser, getProfile and isPro
 // when they are not already defined.
 //
@@ -26,7 +27,9 @@
   var _cachedUser = null;
   var _cachedProfile = null;
   var _sessionReady = null; // Promise: resolves when profile fetch completes
-  
+  var _windowsAdded;
+  var _windowsReady = new Promise(function (resolve) { _windowsAdded = resolve; }); // resolves when the windows are on the page
+
   // ── getUser / getProfile / isPro ─────────────────────────────────────────
   if (typeof window.getUser !== 'function') {
     window.getUser = function () { return _cachedUser; };
@@ -95,11 +98,10 @@
         if (errEl) errEl.textContent = 'Password must be at least 8 characters.';
         return;
       }
-      var result = await _sb.auth.signUp({
-        email: email,
-        password: password,
-        options: { data: { full_name: name } }
-      });
+      var options = { data: { full_name: name } };
+      var returnTo = window.upgradeReturnUrl();
+      if (returnTo) options.emailRedirectTo = returnTo;
+      var result = await _sb.auth.signUp({ email: email, password: password, options: options });
       if (result.error) {
         if (errEl) errEl.textContent = result.error.message;
       } else {
@@ -250,16 +252,53 @@
     if (!profile) return;
     var plan = _resumePlan;
     forgetUpgrade();
-    closeModal('loginModal');
-    if (profile.tier === 'pro' || profile.subscription_status === 'active') return;
-    setUpgradePlan(plan);
-    showUpgrade();
+    _windowsReady.then(function () {
+      closeModal('loginModal');
+      if (profile.tier === 'pro' || profile.subscription_status === 'active') return;
+      setUpgradePlan(plan);
+      showUpgrade();
+    });
   }
 
   window.addEventListener('chemcalc:authchange', function (e) {
     var state = e.detail || {};
     resumeUpgrade(state.user, state.profile);
   });
+
+  // ── Starting an upgrade ──
+  // The estimator's sign-in state is known at auth.js's first announcement; every other page's when the
+  // session lookup above ends.
+  var _announced = new Promise(function (resolve) {
+    window.addEventListener('chemcalc:authchange', resolve, { once: true });
+  });
+  function whenReady() {
+    return Promise.all([_sessionReady || _announced, _windowsReady]);
+  }
+
+  // Every "Upgrade to Pro" button and link, and the favorite stars. Signed out: the sign-in window with its
+  // upgrade line, then the upgrade offer after signing in. Signed in without Pro: the offer. With Pro: nothing.
+  window.startUpgrade = function () {
+    return whenReady().then(function () {
+      if (!getUser()) askToSignIn();
+      else if (!isPro()) showUpgrade();
+    });
+  };
+
+  // The offer on a given plan, signed out included, for the addresses that open it. Not shown with Pro, or
+  // to a signed-in account whose profile could not be read.
+  window.offerUpgrade = function (plan) {
+    return whenReady().then(function () {
+      if (getUser() && (!getProfile() || isPro())) return;
+      setUpgradePlan(plan);
+      showUpgrade();
+    });
+  };
+
+  // The address a new account's confirmation link is asked to return to while an upgrade is waiting for a
+  // sign-in; otherwise null.
+  window.upgradeReturnUrl = function () {
+    return _resumePlan ? window.location.origin + '/estimate.html?upgrade=' + _resumePlan : null;
+  };
 
   // ── Checkout ──
   // This page's address, without sign-in tokens or an empty fragment.
@@ -757,6 +796,7 @@
 
   function injectWhenReady() {
     inject();
+    _windowsAdded();
   }
 
   if (document.readyState === 'loading') {

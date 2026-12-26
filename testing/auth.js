@@ -162,11 +162,11 @@ async function doSignup() {
     return;
   }
 
-  const { error } = await _sb.auth.signUp({
-    email,
-    password,
-    options: { data: { full_name: name } }
-  });
+  const options = { data: { full_name: name } };
+  // Set while an upgrade is waiting for a sign-in: the confirmation link returns to the upgrade offer.
+  const returnTo = window.upgradeReturnUrl && window.upgradeReturnUrl();
+  if (returnTo) options.emailRedirectTo = returnTo;
+  const { error } = await _sb.auth.signUp({ email, password, options });
 
   if (error) {
     if (errEl) errEl.textContent = error.message;

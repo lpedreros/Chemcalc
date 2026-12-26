@@ -396,8 +396,8 @@ document.addEventListener("DOMContentLoaded", function() {
 
             const pro = isCurrentUserPro();
             if (!pro) {
-                // Non-Pro: no toggle and no write; opens the login modal.
-                openModal('loginModal');
+                // Non-Pro: no toggle and no write; starts the upgrade.
+                window.startUpgrade();
                 return;
             }
 
