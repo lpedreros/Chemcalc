@@ -4,6 +4,7 @@ It fails on a comment, in the site's pages, scripts and styles and in the tools,
 date, a commit-like hex string, a work-item label, a hand-off word, wording about the code's past, wording that gives a
 reason, or that looks like commented-out code. SAMPLES are checked on every run.
 
+Scanned: the files git tracks, and new files it does not yet track and does not ignore.
 Not counted: the comments that are working parts (library and compare-page markers, licence notices, tool directives).
 Not scanned: testing/vendor, the held files (testing/products.html, testing/email-results.js), testing/chatbot_api.py.
 supabase/functions is scanned and reported as known leftovers; it never fails the check.
@@ -247,10 +248,11 @@ def sample_failures():
 
 def files(pattern):
     try:
-        out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
+        # the files git tracks, and the new ones it does not ignore
+        out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
     except Exception:
         out = [str(p.relative_to(ROOT)).replace(os.sep, "/") for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts]
-    return sorted(f for f in out if f and pattern.match(f))
+    return sorted({f for f in out if f and pattern.match(f)})
 
 
 def scan(paths):

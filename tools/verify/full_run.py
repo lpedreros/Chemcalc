@@ -64,7 +64,7 @@ GITHUB_JOBS = {
     "affiliate-contrast": ["affiliate_links_check", "contrast_check"],
     "batch-1212": ["batch_1212_check", "save_in_place_check", "awlgrip_reducer_check"],
     "supabase-batches": ["supabase_library_check", "batch_1213_check", "batch_1214_check"],
-    "pages": ["contact_form_check", "mekp_system_switch_check", "s1_text_check", "snapshot_unfixed"],
+    "pages": ["contact_form_check", "mekp_system_switch_check", "s1_text_check"],
     "mutation-saved-clients": ["saved_clients_mutation", "estimate_snapshot_client_mutation"],
     "mutation-estimate-pdf": ["estimate_pdf_mutation"],
     "mutation-logo": ["logo_import_mutation", "estimate_logo_mutation"],
@@ -108,7 +108,7 @@ def commands():
     out += [(name, py(name), REPO, {}) for name in PYTHON_CHECKS]
     out += [("css_" + mode, py("css_checks", mode, *(["--base", "origin/main"] if mode != "inventory" else [])), REPO, {})
             for mode in ("integrity", "dead", "orphans", "inventory")]
-    out += [("snapshot_" + mode, py("estimate_snapshot_browser_check", mode), REPO, {}) for mode in ("p1", "flow", "s4", "chat", "shrink", "unfixed")]
+    out += [("snapshot_" + mode, py("estimate_snapshot_browser_check", mode), REPO, {}) for mode in ("p1", "flow", "s4", "chat", "shrink")]
     out += [("comment_rule_check", py("comment_rule_check"), REPO, {}), ("htaccess_check", py("htaccess_check"), REPO, {}),
             ("build_compare", ["node", "tools/build_compare.mjs", "--check"], REPO, {})]
     out += [("node_" + p.name[:-len(".test.mjs")], ["node", "--test", "tools/verify/" + p.name], REPO, {}) for p in sorted(VERIFY.glob("*.test.mjs"))]

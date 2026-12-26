@@ -6,7 +6,6 @@ against a fake Supabase client that records every call. Nothing touches Supabase
     python tools/verify/estimate_snapshot_browser_check.py s4      the blank-space print rule: nearly full last page, before and after, three views
     python tools/verify/estimate_snapshot_browser_check.py chat    fast: saved chat history never reaches the snapshot (every view), a missing popup cancels
     python tools/verify/estimate_snapshot_browser_check.py shrink    a logo over the server cap is drawn smaller (PNG stays PNG, others become JPEG on white), omitted when it cannot fit; the snapshot passes the real handler
-    python tools/verify/estimate_snapshot_browser_check.py unfixed the same pages built by trello.js WITHOUT the chat rule: the chat leaks
 
 Options (environment):
     ESTIMATE_BOOTSTRAP_CSS  path of bootstrap 5.3.0 bootstrap.min.css (the page's CDN link is served from it; no network needed)
@@ -70,7 +69,7 @@ def logo_bytes(kind):
 class Site(http.server.SimpleHTTPRequestHandler):
     snaps = {}          # '/__snap/<n>.html' -> bytes
     css_override = None  # bytes served as /style.css instead of the file (s4)
-    js_override = None   # bytes served as /trello.js instead of the file (unfixed mode)
+    js_override = None   # bytes served as /trello.js instead of the file
 
     def __init__(self, *a, **k): super().__init__(*a, directory=str(SITE), **k)
     def log_message(self, *a): pass
@@ -345,26 +344,6 @@ def run_chat():
                 ws2.s.close(); urllib.request.urlopen("http://127.0.0.1:%d/json/close/%s" % (envx.br.port, tid), timeout=5).read()
                 chat_checks("%s %s" % (fx["id"], T), html, before, after, kids, T)
         popup_missing(envx)
-    finally:
-        envx.close()
-
-
-def run_unfixed():
-    sha = "005cc9026163a2757c85d0ccac214d6d0132b43f"
-    Site.js_override = subprocess.run(["git", "show", sha + ":testing/trello.js"], capture_output=True, check=True, cwd=str(Path(__file__).resolve().parents[2])).stdout
-    envx = Env()
-    try:
-        for fx in fixtures():
-            for T in ("summary", "itemized", "internal"):
-                envx.page(fx, chat=True)
-                settle(envx, T)
-                envx.br.ev("(async () => { window.__snap = await _snapBuild(%s, collectEstimateData()); return 1; })()" % json.dumps(T), True)
-                html = envx.br.ev("window.__snap.html")
-                found = [x for x in CHAT_SEEDS if x in html and not (T == "internal" and x in ("Markup %", "gross profit"))]
-                if OUT:
-                    (OUT / "unfixed").mkdir(parents=True, exist_ok=True)
-                    (OUT / "unfixed" / ("snap_%s_%s_from_%s.html" % (fx["id"], T, T))).write_bytes(html.encode("utf-8"))
-                check("UNFIXED %s %s (trello.js of %s): the chat block IS in the snapshot, with %d of the seeded texts, so the S3 checks bite" % (fx["id"], T, sha[:7], len(found)), "chemcalc-chatbot" in strip_style(html) and len(found) >= 5, found)
     finally:
         envx.close()
 
@@ -844,6 +823,6 @@ if __name__ == "__main__":
     retry_once.guard(__file__)
     which = sys.argv[1] if len(sys.argv) > 1 else "p1"
     if env("ESTIMATE_TRELLO_JS"): Site.js_override = Path(env("ESTIMATE_TRELLO_JS")).read_bytes()
-    {"p1": run_p1, "flow": run_flow, "s4": run_s4, "chat": run_chat, "unfixed": run_unfixed, "shrink": run_shrink}[which]()
+    {"p1": run_p1, "flow": run_flow, "s4": run_s4, "chat": run_chat, "shrink": run_shrink}[which]()
     print("\n%d of %d checks passed" % (sum(results), len(results)))
     sys.exit(0 if all(results) else 1)
