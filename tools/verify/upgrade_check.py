@@ -1,0 +1,506 @@
+"""The path to buying Pro, on the pages and libraries the site ships, with only the network faked.
+
+    python tools/verify/upgrade_check.py              checks (exit 1 on any failure)
+    python tools/verify/upgrade_check.py --json FILE  also write each case: its windows, plan, requests and what was sent
+
+Runs the pages in headless Chrome/Edge (extensions off) against the fake project of supabase_fake.py; no checkout page is
+opened. Covers Upgrade to Pro on the estimator: signed out, signed in from either window, from other pages, two clicks, a
+failed answer and the Back button. It drives each page's upgrade button, a favorite star, the History button, the
+?upgrade=monthly and ?upgrade=annual addresses and the confirmation link of a new account, signed out, Free and Pro, and
+reads the address a sign-up asks to return to.
+CHEMCALC_SITE points it at another tree. DevTools port 9383.
+"""
+import sys
+sys.dont_write_bytecode = True
+import http.server, json, threading, time
+
+import save_in_place_check as sip
+from supabase_fake import KEY, SESSION, Run, check, click, close_browser, hit, results
+
+sip.PORT = 9383
+
+MONTHLY, ANNUAL = "price_1U1b72FiIkcVqHXIn9kpkCPQ", "price_1U1b8jFiIkcVqHXINIsKENRB"
+WELCOME = "https://chemcalc.co/estimate.html?upgrade=success"
+LINE = "Sign in or create a free account first. Then you can upgrade to Pro."
+TOOLBAR, BUY, ACCT_BUY = ".btn-tier-upgrade", "#upgradeModal .btn-plan-pro", "#subUpgradeBlock .btn-modal-primary"
+MONTH_UP, YEAR_UP = ("#upgradeModal .plan-toggle-row button:nth-of-type(%d)" % n for n in (1, 2))
+MONTH_ACCT, YEAR_ACCT = ("#subUpgradeBlock .plan-toggle-row button:nth-of-type(%d)" % n for n in (1, 2))
+LOG_IN, GOOGLE, CLOSE = "#authPanelLogin .btn-modal-primary", "#authPanelLogin .btn-google", "#loginModal .modal-close"
+# The open windows, the sign-in window's upgrade line, the plan each window highlights, both upgrade buttons, what was sent.
+UPGRADE_STATE = r"""(() => {
+  const shown = e => !!e && e.getClientRects().length > 0;
+  const plan = s => { const b = document.querySelector(s); return !b ? null : /annual/i.test(b.textContent) ? 'annual' : 'monthly'; };
+  const note = document.getElementById('loginUpgradeNote');
+  const buy = [...document.querySelectorAll('#upgradeModal .btn-plan-pro, #subUpgradeBlock .btn-modal-primary')];
+  return { windows: ['upgradeModal', 'accountModal', 'loginModal', 'helpModal'].filter(id => shown(document.getElementById(id))).map(id => id.replace('Modal', '')),
+    line: shown(note) ? note.textContent : null, sub: shown(document.getElementById('subUpgradeBlock')),
+    upgrade: plan('#upgradeModal .plan-toggle-btn.active'), account: plan('#accountModal .btn-plan-toggle.active'),
+    price: (document.getElementById('selectedPlanPrice') || {}).textContent || null,
+    buttons: buy.map(b => [b.textContent.trim(), b.disabled]), alerts: window.__alerts.slice(),
+    sent: JSON.parse(localStorage.getItem('checkouts') || '[]') };
+})()"""
+PROOF = 0.6   # seconds of quiet before a case that says nothing happens is read
+cases = []
+
+
+class Kept(sip.Site):
+    """Serves the same files without no-store, which lets the browser keep a page in memory."""
+    def end_headers(self):
+        http.server.SimpleHTTPRequestHandler.end_headers(self)
+
+
+def state(run, until=None, quiet=0.0):
+    """The upgrade windows. With until, they are read again until it holds; then, after the quiet seconds, once more."""
+    if until:
+        end = time.time() + 8
+        while not until(run.ev(UPGRADE_STATE)) and time.time() < end:
+            time.sleep(0.04)
+    time.sleep(quiet)
+    return run.ev(UPGRADE_STATE)
+
+
+def windows(*names):
+    return lambda s: s["windows"] == list(names)
+
+
+def sent(count):
+    return lambda s: len(s["sent"]) >= count
+
+
+def offered(window, plan):
+    """The offer is on screen: that window alone, on that plan, the account window on its Subscription tab."""
+    return lambda s: s["windows"] == [window] and s["upgrade" if window == "upgrade" else "account"] == plan and (window == "upgrade" or s["sub"])
+
+
+def sign_in(run, until=None):
+    """Signs in by password in the sign-in window, opening it from the page first when it is shut. Returns the windows
+    once until holds, or, with no until, after the quiet seconds."""
+    before = run.ev("""(() => { if (!document.getElementById('loginModal').getClientRects().length) openModal('loginModal'); switchAuthTab('login');
+        document.getElementById('loginEmail').value = 'tester@example.test'; document.getElementById('loginPassword').value = 'not-a-real-password'; return window.__authed; })()""")
+    click(run, LOG_IN)
+    run.until("window.__authed > %d && !document.querySelector('#authPanelLogin').getClientRects().length" % before)
+    return state(run, until, 0.2 if until else PROOF)
+
+
+def open_subscription(run):
+    run.ev("(async () => { await openAccountModal(); return 1; })()", True)
+    click(run, '#accountModal [data-panel="acctPanelSubscription"]')
+
+
+def case(name, run, ok, seen):
+    out = seen["sent"]
+    cases.append({"case": name, "windows": seen["windows"], "upgrade": seen["upgrade"], "account": seen["account"], "requests": len(out),
+                  "sent": [{k: r.get(k) for k in ("priceId", "successUrl", "cancelUrl")} for r in out]})
+    errs = run.errors()
+    check("upgrade, " + name, ok and not errs, dict(seen, errors=errs[:2]) if errs else seen)
+
+
+def asked(seen, price, cancel, count=1):
+    return len(seen["sent"]) == count and all(r["priceId"] == price and r["successUrl"] == WELCOME and r["cancelUrl"] == cancel for r in seen["sent"])
+
+
+def scenario_upgrade(base):
+    kept_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Kept); kept = "http://127.0.0.1:%d" % kept_server.server_address[1]
+    threading.Thread(target=kept_server.serve_forever, daemon=True).start()
+    here = base + "/estimate.html"
+    held = [["Redirecting to checkout\u2026", True], ["Upgrade to Pro", True]]
+    free = [["Upgrade to Pro", False], ["Upgrade to Pro", False]]
+
+    def steps(name, body, **cfg):
+        cfg.setdefault("profile", sip.FREE)
+        run = Run(cfg.pop("base", base), **cfg)
+        try:
+            body(run)
+        except Exception as e:
+            check("upgrade, %s ran" % name, False, e)
+        finally:
+            run.close()
+
+    def signed_out(plan):
+        def body(run):
+            run.go("/estimate.html")
+            click(run, TOOLBAR)
+            if plan == "annual":
+                click(run, YEAR_UP)
+            click(run, BUY)
+            s = state(run, windows("login"), PROOF)
+            case("signed out, %s: Upgrade to Pro opens sign-in with the line" % plan, run, s["windows"] == ["login"] and s["line"] == LINE and not s["sent"], s)
+            s = sign_in(run, windows("upgrade"))
+            case("signed out, %s: after a password sign-in the upgrade window is back with that plan" % plan, run,
+                 s["windows"] == ["upgrade"] and s["upgrade"] == s["account"] == plan and not s["sent"], s)
+            click(run, BUY)
+            s = state(run, sent(1), 0.2)
+            case("signed out, %s: then one click asks for that plan" % plan, run, asked(s, ANNUAL if plan == "annual" else MONTHLY, here), s)
+            run.go("/estimate.html", quiet=PROOF)
+            s = state(run)
+            case("signed out, %s: the upgrade window comes back only once" % plan, run, s["windows"] == [], s)
+        return body
+
+    def google(cancelled):
+        def body(run):
+            run.go("/estimate.html")
+            click(run, TOOLBAR); click(run, YEAR_UP); click(run, BUY)
+            run.ev("_sb.auth.signInWithOAuth = async o => { window.__oauth = o.options; return { data: {}, error: null }; }; 1")
+            click(run, GOOGLE)
+            run.until("window.__oauth")
+            back = run.ev("window.__oauth ? window.__oauth.redirectTo : null") or here
+            if not cancelled:
+                run.ev("localStorage.setItem(%s, %s); 1" % (json.dumps(KEY), json.dumps(json.dumps(SESSION))))
+            run.go(back[len(base):], quiet=PROOF if cancelled else 0)
+            s = state(run, None if cancelled else windows("upgrade"))
+            if cancelled:
+                case("Google, left without signing in: nothing opens", run, s["windows"] == [] and not s["sent"], s)
+                s = sign_in(run)
+                case("Google, left without signing in: a later sign-in opens no upgrade window", run, s["windows"] == [], s)
+                return
+            case("signed out, Google: back with the upgrade window and the annual plan", run, s["windows"] == ["upgrade"] and s["upgrade"] == s["account"] == "annual", s)
+            click(run, BUY)
+            s = state(run, sent(1), 0.2)
+            case("signed out, Google: then one click asks for the annual plan", run, asked(s, ANNUAL, here), s)
+        return body
+
+    def closing(run):
+        run.go("/estimate.html")
+        click(run, TOOLBAR); click(run, BUY)
+        click(run, CLOSE)
+        run.ev("openModal('loginModal'); 1")
+        s = state(run, windows("login"), 0.2)
+        case("closed with the X: the line is gone when the window is opened another way", run, s["windows"] == ["login"] and s["line"] is None, s)
+        click(run, CLOSE)
+        click(run, TOOLBAR); click(run, BUY)
+        again = state(run, windows("login"))
+        for kind in ("mousePressed", "mouseReleased"):
+            run.br.ws.call("Input.dispatchMouseEvent", {"type": kind, "x": 6, "y": 450, "button": "left", "clickCount": 1})
+        s = sign_in(run)
+        case("closed by clicking outside: a later sign-in opens no upgrade window", run, again["line"] == LINE and s["windows"] == [] and not s["sent"], s)
+
+    def pro(run):
+        run.go("/estimate.html")
+        click(run, TOOLBAR); click(run, BUY)
+        opened = state(run, windows("login"))
+        s = sign_in(run)
+        case("signed out, a Pro account: sign-in shows no upgrade window", run, opened["windows"] == ["login"] and s["windows"] == [] and not s["sent"], s)
+
+    def from_upgrade_window(run):
+        run.go("/estimate.html")
+        click(run, TOOLBAR); click(run, YEAR_UP)
+        s = state(run)
+        case("signed in, Annual in the upgrade window: both windows and the price show it", run,
+             s["upgrade"] == s["account"] == "annual" and s["price"] == "$39/year", s)
+        click(run, BUY)
+        click(run, MONTH_UP)
+        s = state(run)
+        case("signed in, upgrade window: its button shows the redirect, both buttons are held, the plan stays", run,
+             s["buttons"] == held and s["upgrade"] == s["account"] == "annual", s)
+        s = state(run, sent(1), 0.2)
+        case("signed in, upgrade window: one click, the annual plan", run, asked(s, ANNUAL, here), s)
+
+    def from_account_window(run):
+        run.go("/estimate.html")
+        open_subscription(run); click(run, YEAR_ACCT); click(run, MONTH_ACCT); click(run, YEAR_ACCT)
+        s = state(run)
+        case("signed in, Annual in the account window: both windows and the price show it", run,
+             s["upgrade"] == s["account"] == "annual" and s["price"] == "$39/year", s)
+        click(run, ACCT_BUY)
+        s = state(run)
+        case("signed in, account window: its button shows the redirect and both buttons are held", run, s["buttons"] == held[::-1], s)
+        s = state(run, sent(1), 0.2)
+        case("signed in, account window: one click, the annual plan", run, asked(s, ANNUAL, here), s)
+
+    def two_clicks(run):
+        run.go("/estimate.html")
+        open_subscription(run)
+        click(run, ACCT_BUY, times=2)
+        run.ev("closeModal('accountModal'); openModal('upgradeModal'); 1")
+        click(run, BUY, times=2)
+        s = state(run, sent(1), PROOF)
+        case("signed in, quick clicks on both buttons: one checkout", run, asked(s, MONTHLY, here), s)
+
+    def failing(run):
+        run.go("/estimate.html")
+        open_subscription(run); click(run, ACCT_BUY)
+        s = state(run, lambda s: s["alerts"] and s["buttons"] == free, 0.2)
+        case("an error answer: one alert, both buttons work again with their own text", run, len(s["alerts"]) == 1 and s["buttons"] == free and len(s["sent"]) == 1, s)
+        click(run, ACCT_BUY)
+        s = state(run, lambda s: len(s["sent"]) == 2 and len(s["alerts"]) == 2)
+        case("an error answer: a second try sends again", run, len(s["sent"]) == 2 and len(s["alerts"]) == 2, s)
+
+    def back_button(run):
+        away_and_back = "location.pathname === '/estimate.html' && window.__shown.filter(Boolean).length === %d"
+        run.go("/estimate.html")
+        open_subscription(run); click(run, ACCT_BUY)
+        run.until("location.href.indexOf('fake-checkout') !== -1 && document.readyState === 'complete'")
+        away = run.ev("location.href")
+        run.ev("history.back(); 1")
+        run.until(away_and_back % 1)
+        from_memory = run.ev("window.__shown.indexOf(true) !== -1")
+        s = state(run)
+        case("Back from the checkout page, page kept in memory: both buttons work again", run,
+             "fake-checkout" in away and from_memory and s["buttons"] == free and len(s["sent"]) == 1, s)
+        click(run, ACCT_BUY)
+        run.until("location.href.indexOf('fake-checkout') !== -1 && document.readyState === 'complete'")
+        run.ev("history.back(); 1")
+        run.until(away_and_back % 2)
+        s = state(run)
+        case("Back from the checkout page: a second checkout can be started", run,
+             asked(s, MONTHLY, kept + "/estimate.html", count=2) and s["buttons"] == free, s)
+
+    def elsewhere(path, plan):
+        def body(run):
+            run.go(path)
+            open_subscription(run)
+            if plan == "annual":
+                click(run, YEAR_ACCT)
+            click(run, ACCT_BUY)
+            s = state(run, sent(1), 0.2)
+            case("signed in on %s: one click, the %s plan, back to that address" % (path, plan), run,
+                 s["account"] == plan and asked(s, ANNUAL if plan == "annual" else MONTHLY, base + path), s)
+        return body
+
+    def session_gone(run):
+        run.go("/services.html")
+        open_subscription(run)
+        run.ev("(async () => { await _sb.auth.signOut({ scope: 'local' }); return 1; })()", True)
+        run.until("!getUser()")
+        click(run, ACCT_BUY)
+        s = state(run, windows("login"), 0.4)
+        case("session ended while the account window is open: sign-in with the line", run, s["windows"] == ["login"] and s["line"] == LINE and not s["sent"], s)
+        s = sign_in(run, lambda s: s["windows"] == ["account"] and s["sub"])
+        case("...and after signing in the account window is back on Subscription", run,
+             s["windows"] == ["account"] and run.ev("document.getElementById('subUpgradeBlock').getClientRects().length > 0"), s)
+
+    def welcome(run):
+        greeted = lambda s: any("Welcome to ChemCalc Pro" in a for a in s["alerts"])
+        run.go("/estimate.html?upgrade=success")
+        s = state(run, greeted, 0.2)
+        case("a paid return: the welcome shows and the address is cleared", run,
+             greeted(s) and run.ev("location.search") == "" and not s["sent"], s)
+
+    try:
+        steps("signed out, monthly", signed_out("monthly"), signed_in=False)
+        steps("signed out, annual", signed_out("annual"), signed_in=False)
+        steps("signed out, Google", google(False), signed_in=False)
+        steps("Google cancelled", google(True), signed_in=False)
+        steps("closing", closing, signed_in=False)
+        steps("signed out, Pro", pro, signed_in=False, profile=sip.PRO)
+        steps("upgrade window", from_upgrade_window, checkoutMs=1500)
+        steps("account window", from_account_window, checkoutMs=1500)
+        steps("two clicks", two_clicks, checkoutMs=1500)
+        steps("error answer", failing, checkoutFails=True)
+        # the stand-in checkout page is served from another origin than the estimator
+        steps("Back button", back_button, base=kept, checkoutUrl=base + "/privacy.html?fake-checkout")
+        steps("services", elsewhere("/services.html", "annual"))
+        steps("contact", elsewhere("/contact.html?subject=x", "monthly"))
+        steps("session ended", session_gone)
+        steps("welcome", welcome)
+    finally:
+        kept_server.shutdown()
+
+
+HELP_PAGES = ("alexseal", "awlgrip", "clothcalc", "epifanespoly", "kits", "mekpcalc", "services", "training")
+HELP_BUY, HISTORY_BUY = "#helpContentFree .btn-plan-pro", "#histProGate .history-gate-actions .mp-btn"
+STAR = "#product-list-container li .star-toggle:not(.my-favorite)"
+WHO = (("signed out", {"signed_in": False, "profile": sip.FREE}), ("signed in, Free", {"profile": sip.FREE}), ("signed in, Pro", {"profile": sip.PRO}))
+
+
+def taken(run, s, name, window, plan, back):
+    """The offer on screen is read, then its button is clicked and the request read."""
+    case("%s: the %s window with the %s plan, nothing sent" % (name, window, plan), run, offered(window, plan)(s) and not s["sent"], s)
+    click(run, BUY if window == "upgrade" else ACCT_BUY)
+    s = state(run, sent(1), 0.2)
+    case("%s: one click asks for that plan" % name, run, asked(s, ANNUAL if plan == "annual" else MONTHLY, back), s)
+
+
+def used(run, who, name, back):
+    """After an upgrade button or star on a page that has no upgrade window of its own."""
+    if who == "signed in, Pro":
+        s = state(run, quiet=PROOF)
+        case("%s, %s: nothing opens" % (who, name), run, s["windows"] == [] and not s["sent"], s)
+        return
+    if who == "signed out":
+        s = state(run, windows("login"), 0.2)
+        case("%s, %s: sign-in with the upgrade line" % (who, name), run, s["windows"] == ["login"] and s["line"] == LINE and not s["sent"], s)
+        s = sign_in(run, offered("account", "monthly"))
+    else:
+        s = state(run, offered("account", "monthly"))
+    taken(run, s, "%s, %s" % (who, name), "account", "monthly", back)
+
+
+def fresh(run, who):
+    """Forgets what a case sent and held, and signs out again for a signed-out visitor."""
+    run.ev("localStorage.removeItem('checkouts'); sessionStorage.clear(); %s1" % ("localStorage.removeItem(%s); " % json.dumps(KEY) if who == "signed out" else ""))
+
+
+def scenario_upgrade_buttons(base):
+    here = base + "/estimate.html"
+    for who, cfg in WHO:
+        run = Run(base, **cfg)
+        try:
+            for page in HELP_PAGES:
+                run.go("/%s.html" % page)
+                click(run, "#helpFloatBtn")
+                # the Free section holds the button; a signed-out or Pro visitor is given another one
+                run.ev("document.querySelectorAll('#helpModal .help-modal-section').forEach(s => s.classList.toggle('active', s.id === 'helpContentFree')); 1")
+                click(run, HELP_BUY)
+                used(run, who, "the Help button on %s" % page, "%s/%s.html" % (base, page))
+                fresh(run, who)
+
+            run.go("/history.html")
+            run.ev("document.getElementById('histProGate').classList.remove('d-none'); 1")   # the page shows it to a Free account
+            click(run, HISTORY_BUY)
+            used(run, who, "the History button", base + "/history.html")
+            fresh(run, who)
+
+            run.go("/kits.html")
+            click(run, "#product-list-container .collapsible")
+            run.settled()
+            run.ev("window.__net.length = 0; 1")
+            click(run, STAR)
+            used(run, who, "a star on kits", base + "/kits.html")
+            if who == "signed in, Pro":
+                marked = run.until("document.querySelector(%s) === null || document.querySelector(%s).classList.contains('user-favorite')" % (json.dumps(STAR), json.dumps(STAR)))
+                saved = hit(run.ev("window.__net"), "POST", "/rest/v1/user_favorites")
+                check("upgrade, signed in, Pro: a star marks the item and saves it", len(saved) == 1 and marked and run.ev("document.querySelector(%s).classList.contains('user-favorite')" % json.dumps(STAR)), saved)
+            fresh(run, who)
+
+            for plan in ("monthly", "annual"):
+                name = "%s, the ?upgrade=%s address" % (who, plan)
+                pro = who == "signed in, Pro"
+                run.go("/estimate.html?upgrade=%s" % plan)
+                s = state(run, None if pro else windows("upgrade"), PROOF if pro else 0)
+                clean = run.ev("location.href") == here
+                if pro:
+                    case(name + ": nothing opens, the address is clean", run, s["windows"] == [] and clean and not s["sent"], s)
+                elif who == "signed out":
+                    case(name + ": the upgrade window with that plan, the address is clean", run, s["windows"] == ["upgrade"] and s["upgrade"] == plan and clean and not s["sent"], s)
+                    click(run, BUY)
+                    s = state(run, windows("login"), 0.2)
+                    case(name + ": its button opens sign-in with the line", run, s["windows"] == ["login"] and s["line"] == LINE and not s["sent"], s)
+                    taken(run, sign_in(run, windows("upgrade")), name + ", after signing in", "upgrade", plan, here)
+                else:
+                    case(name + ": the address is clean", run, clean, s)
+                    taken(run, s, name, "upgrade", plan, here)
+                run.go("/estimate.html", quiet=PROOF)
+                s = state(run)
+                case(name + ": it opens once", run, s["windows"] == [], s)
+                fresh(run, who)
+
+            if who == "signed in, Free":
+                run.go("/estimate.html?upgrade=cancelled", quiet=PROOF)
+                s = state(run)
+                case("a cancelled return: nothing opens, the address is clean", run, s["windows"] == [] and run.ev("location.href") == here and not s["sent"], s)
+        except Exception as e:
+            check("upgrade buttons, %s ran" % who, False, e)
+        finally:
+            run.close()
+
+
+def scenario_new_accounts(base):
+    run = Run(base, signed_in=False, profile=sip.FREE)
+
+    def sign_up():
+        click(run, "#tabSignup")
+        run.ev("""(() => { document.getElementById('signupName').value = 'New Person'; document.getElementById('signupEmail').value = 'new@example.test';
+            document.getElementById('signupPassword').value = 'not-a-real-password'; return 1; })()""")
+        click(run, "#authPanelSignup .btn-modal-primary")
+        run.until("localStorage.getItem('signups')")
+        time.sleep(0.2)   # a second request would have been sent by now
+        out = run.ev("JSON.parse(localStorage.getItem('signups') || '[]')")
+        run.ev("localStorage.removeItem('signups'); sessionStorage.clear(); 1")
+        return out
+
+    def asks_for(name, address):
+        out = sign_up()
+        cases.append({"case": "new account, " + name, "sign_up": out})
+        check("new account, %s: the confirmation link %s" % (name, "returns to " + address.replace(base, "") if address else "is the usual one"),
+              out == [{"redirect": address, "name": "New Person"}] and not run.errors(), out)
+
+    try:
+        run.go("/estimate.html")
+        click(run, TOOLBAR); click(run, YEAR_UP); click(run, BUY)
+        asks_for("from the estimator's upgrade window", base + "/estimate.html?upgrade=annual")
+        run.go("/estimate.html")
+        click(run, "#loginBtn")
+        asks_for("from the estimator's Log In", None)
+        run.go("/estimate.html")
+        click(run, TOOLBAR); click(run, BUY); click(run, CLOSE); click(run, "#loginBtn")
+        asks_for("after closing the upgrade's sign-in window", None)
+        run.go("/services.html")
+        run.ev("startUpgrade(); 1")
+        run.until("document.getElementById('loginModal').getClientRects().length")
+        asks_for("from an upgrade button on services", base + "/estimate.html?upgrade=monthly")
+        run.go("/about.html")
+        run.ev("openModal('loginModal'); 1")
+        asks_for("from Log In on about", None)
+    except Exception as e:
+        check("new accounts ran", False, e)
+    finally:
+        run.close()
+
+
+def scenario_confirmation_link(base):
+    """A new account's confirmation link: the sign-in details arrive in the address beside the upgrade plan."""
+    details = "#access_token=%s&expires_at=4102444800&expires_in=3600&refresh_token=test-refresh&token_type=bearer&type=signup" % SESSION["access_token"]
+    for who, profile in (("Free", sip.FREE), ("Pro", sip.PRO)):
+        run = Run(base, signed_in=False, profile=profile)
+        try:
+            run.go("/estimate.html?upgrade=annual" + details)
+            s = state(run, None if who == "Pro" else windows("upgrade"), PROOF if who == "Pro" else 0)
+            signed = run.ev("localStorage.getItem(%s) !== null" % json.dumps(KEY)) and run.ev("location.href") == base + "/estimate.html"
+            if who == "Pro":
+                case("confirmation link, Pro: signed in, clean address, nothing opens", run, signed and s["windows"] == [] and not s["sent"], s)
+            else:
+                case("confirmation link, Free: signed in, clean address", run, signed, s)
+                taken(run, s, "confirmation link, Free", "upgrade", "annual", base + "/estimate.html")
+        except Exception as e:
+            check("confirmation link, %s ran" % who, False, e)
+        finally:
+            run.close()
+
+
+class Slow(sip.Site):
+    """Answers main.js late, so the sign-in state is known before the page has finished loading."""
+    def do_GET(self):
+        if self.path.split("?")[0] == "/main.js":
+            time.sleep(1.5)
+        super().do_GET()
+
+
+def scenario_slow_page(base):
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    run = Run("http://127.0.0.1:%d" % server.server_address[1], profile=sip.FREE)
+    try:
+        run.go("/about.html")
+        run.ev("sessionStorage.setItem('chemcalc_upgrade_plan', 'annual'); 1")   # what a sign-in that leaves the page holds
+        run.go("/services.html")
+        s = state(run, offered("account", "annual"))
+        case("back from a sign-in on a page still loading: the account window opens with the plan", run, offered("account", "annual")(s), s)
+    finally:
+        run.close()
+        server.shutdown()
+
+
+def main():
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), sip.Site); base = "http://127.0.0.1:%d" % srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        for f in (scenario_upgrade, scenario_upgrade_buttons, scenario_new_accounts, scenario_confirmation_link, scenario_slow_page):
+            try:
+                f(base)
+            except Exception as e:
+                check(f.__name__ + " ran", False, e)
+    finally:
+        close_browser()
+        srv.shutdown()
+    if "--json" in sys.argv:
+        with open(sys.argv[sys.argv.index("--json") + 1], "w", encoding="utf-8") as fh:
+            json.dump({"upgrade cases": cases}, fh, indent=1)
+    print("%d of %d checks passed" % (sum(results), len(results)))
+    sys.exit(0 if results and all(results) else 1)
+
+
+if __name__ == "__main__":
+    import retry_once
+    retry_once.guard(__file__)
+    main()
