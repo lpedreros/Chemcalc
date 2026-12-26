@@ -295,7 +295,7 @@ document.addEventListener("DOMContentLoaded", function() {
     // Per-account favorites: the star shows for every visitor. Only the click
     // behavior depends on tier: Pro toggles and persists (user_favorites table
     // for material-id items, localStorage for fallback-path items with none);
-    // non-Pro opens the login modal. A Pro user logging out has the
+    // non-Pro starts the upgrade. A Pro user logging out has the
     // interactive stars reset to unfavorited. Separate from
     // affiliate_materials.is_favorite (the "favorite" tag / the .my-favorite
     // star below), which shows the same for every visitor.

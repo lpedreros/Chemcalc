@@ -242,19 +242,36 @@
     });
   }
 
-  // Runs on every sign-in state change. A visitor who has Pro is not shown the upgrade window.
+  // ── The account behind an upgrade ──
+  var UNREAD_ACCOUNT = "We couldn't load your account. Please reload the page and try again.";
+
+  function hasPro(profile) {
+    return profile.tier === 'pro' || profile.subscription_status === 'active';
+  }
+
+  // The account's tier and subscription status as the server holds them now; null when they cannot be read.
+  async function readTier(user) {
+    try {
+      var result = await _sb.from('profiles').select('tier, subscription_status').eq('id', user.id).single();
+      return result.data || null;
+    } catch (e) { return null; }
+  }
+
+  // Runs on every sign-in state change. A visitor who has Pro is not shown the upgrade window, and one whose
+  // profile could not be read is told so.
   function resumeUpgrade(user, profile) {
     if (!_resumePlan) return;
     if (!user) {
       if (_resumeFromRedirect) forgetUpgrade();
       return;
     }
-    if (!profile) return;
     var plan = _resumePlan;
     forgetUpgrade();
-    _windowsReady.then(function () {
+    _windowsReady.then(async function () {
       closeModal('loginModal');
-      if (profile.tier === 'pro' || profile.subscription_status === 'active') return;
+      var account = profile || await readTier(user);
+      if (!account) { alert(UNREAD_ACCOUNT); return; }
+      if (hasPro(account)) return;
       setUpgradePlan(plan);
       showUpgrade();
     });
@@ -277,18 +294,28 @@
 
   // Every "Upgrade to Pro" button and link, and the favorite stars. Signed out: the sign-in window with its
   // upgrade line, then the upgrade offer after signing in. Signed in without Pro: the offer. With Pro: nothing.
+  // A profile still loading is waited for; one that cannot be read gets a message and no offer.
   window.startUpgrade = function () {
-    return whenReady().then(function () {
-      if (!getUser()) askToSignIn();
-      else if (!isPro()) showUpgrade();
+    return whenReady().then(async function () {
+      var user = getUser();
+      if (!user) { askToSignIn(); return; }
+      var profile = getProfile() || await readTier(user);
+      if (!profile) alert(UNREAD_ACCOUNT);
+      else if (!hasPro(profile)) showUpgrade();
     });
   };
 
-  // The offer on a given plan, signed out included, for the addresses that open it. Not shown with Pro, or
-  // to a signed-in account whose profile could not be read.
+  // The offer on a given plan, signed out included, for the addresses that open it. Not shown with Pro. A
+  // signed-in account whose profile cannot be read gets a message and no offer.
   window.offerUpgrade = function (plan) {
-    return whenReady().then(function () {
-      if (getUser() && (!getProfile() || isPro())) return;
+    return whenReady().then(async function () {
+      var user = getUser();
+      if (user && !getProfile()) {
+        // For a sign-in that left the page, resumeUpgrade() gives the message.
+        if (!_resumeFromRedirect && !(await readTier(user))) alert(UNREAD_ACCOUNT);
+        return;
+      }
+      if (user && isPro()) return;
       setUpgradePlan(plan);
       showUpgrade();
     });
@@ -316,6 +343,12 @@
     });
   }
 
+  function closeOfferWindows() {
+    closeModal('upgradeModal');
+    closeModal('accountModal');
+  }
+
+  // Never starts a checkout for an account that has Pro, or whose profile cannot be read.
   window.launchStripeCheckout = async function (clicked) {
     if (_checkoutBusy) return;
     var user = typeof getUser === 'function' ? getUser() : null;
@@ -323,10 +356,19 @@
       askToSignIn();
       return;
     }
+    if (isPro()) { closeOfferWindows(); return; }
     _checkoutBusy = true;
     var plan = _selectedPlan;
     document.querySelectorAll('[data-checkout]').forEach(function (b) { b.disabled = true; });
     if (clicked) clicked.textContent = 'Redirecting to checkout\u2026';
+    // The plan is read again before anything is sent; the page's copy is used only when that read fails.
+    var profile = (await readTier(user)) || getProfile();
+    if (!profile || hasPro(profile)) {
+      releaseCheckout();
+      closeOfferWindows();
+      if (!profile) alert(UNREAD_ACCOUNT);
+      return;
+    }
     try {
       var sessionResult = await _sb.auth.getSession();
       var session = sessionResult.data && sessionResult.data.session;

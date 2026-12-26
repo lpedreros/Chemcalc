@@ -182,7 +182,7 @@ document.addEventListener("DOMContentLoaded", function() {
     suppliedAirLine.style.display = show ? "block" : "none";
   }
 
-  // The supplied-air requirement for the printed sheet; empty unless the sheet is for 501 spray.
+  // The supplied-air line for the printed sheet; empty unless the sheet is for 501 spray.
   function printSafetyLine() {
     return product.value === "501" && method.value === "spray" && suppliedAirLine ? suppliedAirLine.textContent.trim() : "";
   }
