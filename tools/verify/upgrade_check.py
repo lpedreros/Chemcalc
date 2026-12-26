@@ -8,7 +8,8 @@ opened. Covers Upgrade to Pro on the estimator: signed out, signed in from eithe
 failed answer and the Back button. It drives each page's upgrade button, a favorite star, the History button, the
 ?upgrade=monthly and ?upgrade=annual addresses and the confirmation link of a new account, signed out, Free and Pro, and
 reads the address a sign-up asks to return to. The guard lines drive the same buttons for an account that has Pro, one
-whose profile cannot be read, one whose profile is slow to load, a Free one and a signed-out visitor.
+whose profile cannot be read, one whose profile is slow to load, a Free one and a signed-out visitor, and open the
+?upgrade= addresses for one whose profile cannot be read.
 CHEMCALC_SITE points it at another tree. DevTools port 9383.
 """
 import sys
@@ -558,6 +559,17 @@ def scenario_guard(base):
             line(name, run, s, shown, [], requests, before=waiting)
         return body
 
+    def from_address(run, name):
+        """The ?upgrade= addresses, opened directly and by a sign-in that left the page, which holds the plan."""
+        each = True
+        for plan, held in (("monthly", False), ("annual", False), ("annual", True)):
+            if held:
+                run.ev("sessionStorage.setItem('chemcalc_upgrade_plan', 'annual'); 1")
+            run.go("/estimate.html?upgrade=" + plan)
+            s = state(run, lambda s: s["alerts"], PROOF)
+            each = each and s["alerts"] == [UNREAD] and s["windows"] == [] and not s["sent"] and run.ev("location.href") == base + "/estimate.html"
+        line(name, run, s, [], [UNREAD], 0, before=each)
+
     def after_sign_in(shown, said):
         """Upgrade to Pro while signed out, then a password sign-in."""
         def body(run, name):
@@ -583,6 +595,7 @@ def scenario_guard(base):
     steps("profile not readable, the estimator's checkout button: the message, its window closes, nothing sent", closed(estimator_checkout, [UNREAD]), profileFails=True)
     steps("profile not readable, the account window's checkout button: the message, the window closes, nothing sent", closed(account_checkout, [UNREAD]), services, profileFails=True)
     steps("profile not readable, signing in after Upgrade to Pro: the message and no offer", after_sign_in([], [UNREAD]), signed_in=False, profileFails=True)
+    steps("profile not readable, the ?upgrade= addresses: the message once, no offer, the address clean", from_address, profileFails=True)
 
     steps("profile slow to load, Free, a page's upgrade button: waits, then the account window, nothing said", slow(page_button, ["account"], 0), services, profileMs=SLOW_MS)
     steps("profile slow to load, Free, the estimator's checkout button: waits, then one request, nothing said", slow(estimator_checkout, ["upgrade"], 1), profileMs=SLOW_MS)
