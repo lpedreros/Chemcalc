@@ -9,3 +9,4 @@
 testing/icons/chemcalc-icon*.svg -text
 # Font files and their licences keep their exact bytes on every checkout.
 testing/vendor/lettering-fonts/* -text
+vendor/lettering-fonts/* -text
