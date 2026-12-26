@@ -1,5 +1,7 @@
 // global-account-modal.js
 // Injects the Login modal and the tabbed Account modal on every page.
+// Holds the Upgrade to Pro plan choice and checkout for every page, and startUpgrade(), which every
+// page's upgrade buttons, links and favorite stars call.
 // Defines doLogin, doSignup, doGoogleLogin, doLogout, getUser, getProfile and isPro
 // when they are not already defined.
 //
@@ -25,7 +27,9 @@
   var _cachedUser = null;
   var _cachedProfile = null;
   var _sessionReady = null; // Promise: resolves when profile fetch completes
-  
+  var _windowsAdded;
+  var _windowsReady = new Promise(function (resolve) { _windowsAdded = resolve; }); // resolves when the windows are on the page
+
   // ── getUser / getProfile / isPro ─────────────────────────────────────────
   if (typeof window.getUser !== 'function') {
     window.getUser = function () { return _cachedUser; };
@@ -94,11 +98,10 @@
         if (errEl) errEl.textContent = 'Password must be at least 8 characters.';
         return;
       }
-      var result = await _sb.auth.signUp({
-        email: email,
-        password: password,
-        options: { data: { full_name: name } }
-      });
+      var options = { data: { full_name: name } };
+      var returnTo = window.upgradeReturnUrl();
+      if (returnTo) options.emailRedirectTo = returnTo;
+      var result = await _sb.auth.signUp({ email: email, password: password, options: options });
       if (result.error) {
         if (errEl) errEl.textContent = result.error.message;
       } else {
@@ -171,73 +174,191 @@
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // SELF-CONTAINED STRIPE CHECKOUT FUNCTIONS
+  // UPGRADE TO PRO
+  // One plan choice and one checkout for the estimator's upgrade window and the
+  // account window's Subscription tab.
   // ══════════════════════════════════════════════════════════════════════════
 
-  var _selectedPlan = 'monthly';
-
   var STRIPE_CONFIG = {
+    publishableKey: 'pk_live_51TyyPdFiIkcVqHXIWI8Mbd3vG07BDnPrDBxHZYX4wqyVI98erkuantwRmUb851MxRv4fpMUSZguKIgcPuppmGCUZ00WYRLDBcT',
     prices: {
       monthly: 'price_1U1b72FiIkcVqHXIn9kpkCPQ',
       annual:  'price_1U1b8jFiIkcVqHXINIsKENRB'
     },
-    checkoutFunctionUrl: 'https://rnrzjlfpwxzomupnxikt.supabase.co/functions/v1/create-checkout'
+    checkoutFunctionUrl: 'https://rnrzjlfpwxzomupnxikt.supabase.co/functions/v1/create-checkout',
+    successUrl: 'https://chemcalc.co/estimate.html?upgrade=success'
   };
 
-  if (typeof window.setUpgradePlan !== 'function') {
-    window.setUpgradePlan = function (plan) {
-      _selectedPlan = plan;
-      var monthlyBtn = document.getElementById('planToggleMonthly');
-      var annualBtn  = document.getElementById('planToggleAnnual');
-      if (monthlyBtn) monthlyBtn.classList.toggle('active', plan === 'monthly');
-      if (annualBtn)  annualBtn.classList.toggle('active',  plan === 'annual');
-    };
+  var _selectedPlan = 'monthly';
+  var _checkoutBusy = false;
+
+  // Highlights the plan in every window. The choice is fixed while a checkout is starting.
+  window.setUpgradePlan = function (plan) {
+    if (_checkoutBusy) return;
+    _selectedPlan = plan;
+    document.querySelectorAll('[data-plan]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-plan') === plan);
+    });
+    var priceEl = document.getElementById('selectedPlanPrice');
+    if (priceEl) priceEl.textContent = plan === 'monthly' ? '$5/month' : '$39/year';
+  };
+
+  // ── Upgrade after signing in ──
+  // A signed-out visitor is asked to sign in, and the upgrade window opens again once they have.
+  // The plan is held in memory, and in sessionStorage for a sign-in that leaves the page (Google).
+  var RESUME_KEY = 'chemcalc_upgrade_plan';
+  var _resumePlan = takeStoredPlan();
+  var _resumeFromRedirect = !!_resumePlan;
+
+  function takeStoredPlan() {
+    try {
+      var plan = sessionStorage.getItem(RESUME_KEY);
+      sessionStorage.removeItem(RESUME_KEY);
+      return (plan === 'monthly' || plan === 'annual') ? plan : null;
+    } catch (e) { return null; }
   }
 
-  if (typeof window.launchStripeCheckout !== 'function') {
-    window.launchStripeCheckout = async function () {
-      var user = typeof getUser === 'function' ? getUser() : null;
-      if (!user) {
-        closeModal('accountModal');
-        openModal('loginModal');
-        return;
-      }
-      var btn = document.getElementById('stripeCheckoutBtn');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Redirecting to checkout\u2026';
-      }
-      try {
-        var sessionResult = await _sb.auth.getSession();
-        var session = sessionResult.data && sessionResult.data.session;
-        var authHeader = (session && session.access_token)
-          ? { 'Authorization': 'Bearer ' + session.access_token }
-          : {};
-        var res = await fetch(STRIPE_CONFIG.checkoutFunctionUrl, {
-          method: 'POST',
-          headers: Object.assign({ 'Content-Type': 'application/json' }, authHeader),
-          body: JSON.stringify({
-            priceId:    STRIPE_CONFIG.prices[_selectedPlan],
-            email:      user.email,
-            userId:     user.id,
-            successUrl: window.location.href + '?upgrade=success',
-            cancelUrl:  window.location.href + '?upgrade=cancelled'
-          })
-        });
-        if (!res.ok) throw new Error('Checkout session creation failed.');
-        var data = await res.json();
-        if (!data.url) throw new Error('No checkout URL returned.');
-        window.location.href = data.url;
-      } catch (err) {
-        console.error('Stripe checkout error:', err);
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'Upgrade to Pro';
-        }
-        alert('Could not start checkout. Please try again or contact support.');
-      }
-    };
+  function forgetUpgrade() {
+    _resumePlan = null;
+    try { sessionStorage.removeItem(RESUME_KEY); } catch (e) { /* storage is unavailable */ }
   }
+
+  function askToSignIn() {
+    _resumePlan = _selectedPlan;
+    _resumeFromRedirect = false;
+    try { sessionStorage.setItem(RESUME_KEY, _selectedPlan); } catch (e) { /* storage is unavailable */ }
+    closeModal('upgradeModal');
+    closeModal('accountModal');
+    openModal('loginModal');
+    var note = document.getElementById('loginUpgradeNote');
+    if (note) note.style.display = '';
+  }
+
+  function showUpgrade() {
+    if (document.getElementById('upgradeModal')) { openModal('upgradeModal'); return; }
+    openAccountModal().then(function () {
+      var tab = document.querySelector('#accountModal [data-panel="acctPanelSubscription"]');
+      if (tab) switchAcctTab(tab);
+    });
+  }
+
+  // Runs on every sign-in state change. A visitor who has Pro is not shown the upgrade window.
+  function resumeUpgrade(user, profile) {
+    if (!_resumePlan) return;
+    if (!user) {
+      if (_resumeFromRedirect) forgetUpgrade();
+      return;
+    }
+    if (!profile) return;
+    var plan = _resumePlan;
+    forgetUpgrade();
+    _windowsReady.then(function () {
+      closeModal('loginModal');
+      if (profile.tier === 'pro' || profile.subscription_status === 'active') return;
+      setUpgradePlan(plan);
+      showUpgrade();
+    });
+  }
+
+  window.addEventListener('chemcalc:authchange', function (e) {
+    var state = e.detail || {};
+    resumeUpgrade(state.user, state.profile);
+  });
+
+  // ── Starting an upgrade ──
+  // The estimator's sign-in state is known at auth.js's first announcement; every other page's when the
+  // session lookup above ends.
+  var _announced = new Promise(function (resolve) {
+    window.addEventListener('chemcalc:authchange', resolve, { once: true });
+  });
+  function whenReady() {
+    return Promise.all([_sessionReady || _announced, _windowsReady]);
+  }
+
+  // Every "Upgrade to Pro" button and link, and the favorite stars. Signed out: the sign-in window with its
+  // upgrade line, then the upgrade offer after signing in. Signed in without Pro: the offer. With Pro: nothing.
+  window.startUpgrade = function () {
+    return whenReady().then(function () {
+      if (!getUser()) askToSignIn();
+      else if (!isPro()) showUpgrade();
+    });
+  };
+
+  // The offer on a given plan, signed out included, for the addresses that open it. Not shown with Pro, or
+  // to a signed-in account whose profile could not be read.
+  window.offerUpgrade = function (plan) {
+    return whenReady().then(function () {
+      if (getUser() && (!getProfile() || isPro())) return;
+      setUpgradePlan(plan);
+      showUpgrade();
+    });
+  };
+
+  // The address a new account's confirmation link is asked to return to while an upgrade is waiting for a
+  // sign-in; otherwise null.
+  window.upgradeReturnUrl = function () {
+    return _resumePlan ? window.location.origin + '/estimate.html?upgrade=' + _resumePlan : null;
+  };
+
+  // ── Checkout ──
+  // This page's address, without sign-in tokens or an empty fragment.
+  function thisPage() {
+    var url = window.location.href;
+    if (/[#&](access_token|refresh_token)=/.test(url)) url = url.split('#')[0];
+    return url.replace(/#$/, '');
+  }
+
+  function releaseCheckout() {
+    _checkoutBusy = false;
+    document.querySelectorAll('[data-checkout]').forEach(function (b) {
+      b.disabled = false;
+      b.textContent = 'Upgrade to Pro';
+    });
+  }
+
+  window.launchStripeCheckout = async function (clicked) {
+    if (_checkoutBusy) return;
+    var user = typeof getUser === 'function' ? getUser() : null;
+    if (!user) {
+      askToSignIn();
+      return;
+    }
+    _checkoutBusy = true;
+    var plan = _selectedPlan;
+    document.querySelectorAll('[data-checkout]').forEach(function (b) { b.disabled = true; });
+    if (clicked) clicked.textContent = 'Redirecting to checkout\u2026';
+    try {
+      var sessionResult = await _sb.auth.getSession();
+      var session = sessionResult.data && sessionResult.data.session;
+      var authHeader = (session && session.access_token)
+        ? { 'Authorization': 'Bearer ' + session.access_token }
+        : {};
+      var res = await fetch(STRIPE_CONFIG.checkoutFunctionUrl, {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, authHeader),
+        body: JSON.stringify({
+          priceId:    STRIPE_CONFIG.prices[plan],
+          email:      user.email,
+          userId:     user.id,
+          successUrl: STRIPE_CONFIG.successUrl,
+          cancelUrl:  thisPage()
+        })
+      });
+      if (!res.ok) throw new Error('Checkout session creation failed.');
+      var data = await res.json();
+      if (!data.url) throw new Error('No checkout URL returned.');
+      window.location.href = data.url;
+    } catch (err) {
+      console.error('Stripe checkout error:', err);
+      releaseCheckout();
+      alert('Could not start checkout. Please try again or contact support.');
+    }
+  };
+
+  // Releases the buttons when the page is shown again, a page kept in memory included.
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted || !_checkoutBusy) releaseCheckout();
+  });
 
   // ══════════════════════════════════════════════════════════════════════════
   // MODAL INFRASTRUCTURE
@@ -278,11 +399,12 @@
     '      <button class="auth-tab active" id="tabLogin" onclick="switchAuthTab(\'login\')">Log In</button>' +
     '      <button class="auth-tab" id="tabSignup" onclick="switchAuthTab(\'signup\')">Sign Up</button>' +
     '    </div>' +
+    '    <p class="modal-sub" id="loginUpgradeNote" style="display:none;">Sign in or create a free account first. Then you can upgrade to Pro.</p>' +
     '    <div id="authPanelLogin">' +
     '      <p class="modal-sub">Access your saved estimates and contractor pricing.</p>' +
-    '      <label class="est-label">Email</label>' +
+    '      <label class="est-label" for="loginEmail">Email</label>' +
     '      <input type="email" id="loginEmail" class="est-input" placeholder="email@example.com" />' +
-    '      <label class="est-label mt-3">Password</label>' +
+    '      <label class="est-label mt-3" for="loginPassword">Password</label>' +
     '      <input type="password" id="loginPassword" class="est-input" placeholder="Password" />' +
     '      <p class="auth-error" id="loginError"></p>' +
     '      <button class="btn-modal-primary mt-3" onclick="doLogin()">Log In</button>' +
@@ -294,11 +416,11 @@
     '    </div>' +
     '    <div id="authPanelSignup" style="display:none;">' +
     '      <p class="modal-sub">Create a free account to save your estimates.</p>' +
-    '      <label class="est-label">Full Name</label>' +
+    '      <label class="est-label" for="signupName">Full Name</label>' +
     '      <input type="text" id="signupName" class="est-input" placeholder="Your name" />' +
-    '      <label class="est-label mt-3">Email</label>' +
+    '      <label class="est-label mt-3" for="signupEmail">Email</label>' +
     '      <input type="email" id="signupEmail" class="est-input" placeholder="email@example.com" />' +
-    '      <label class="est-label mt-3">Password</label>' +
+    '      <label class="est-label mt-3" for="signupPassword">Password</label>' +
     '      <input type="password" id="signupPassword" class="est-input" placeholder="Min. 8 characters" />' +
     '      <p class="auth-error" id="signupError"></p>' +
     '      <button class="btn-modal-primary mt-3" onclick="doSignup()">Create Account</button>' +
@@ -319,11 +441,11 @@
       '  <h4 class="acct-section-title">My Profile</h4>' +
       '  <div class="row g-3">' +
       '    <div class="col-md-6">' +
-      '      <label class="est-label">Full Name</label>' +
+      '      <label class="est-label" for="profileFullName">Full Name</label>' +
       '      <input type="text" id="profileFullName" class="est-input" placeholder="Your name" />' +
       '    </div>' +
       '    <div class="col-md-6">' +
-      '      <label class="est-label">Email</label>' +
+      '      <label class="est-label" for="profileEmail">Email</label>' +
       '      <input type="email" id="profileEmail" class="est-input" readonly />' +
       '    </div>' +
       '  </div>' +
@@ -332,11 +454,11 @@
       '    <p class="scope-hint" id="profileGoogleNote" style="display:none;">You signed in with Google. Password is managed by Google.</p>' +
       '    <div class="row g-3" id="profilePasswordFields">' +
       '      <div class="col-md-6">' +
-      '        <label class="est-label">New Password</label>' +
+      '        <label class="est-label" for="profileNewPassword">New Password</label>' +
       '        <input type="password" id="profileNewPassword" class="est-input" placeholder="Min. 8 characters" />' +
       '      </div>' +
       '      <div class="col-md-6">' +
-      '        <label class="est-label">Confirm New Password</label>' +
+      '        <label class="est-label" for="profileConfirmPassword">Confirm New Password</label>' +
       '        <input type="password" id="profileConfirmPassword" class="est-input" placeholder="Confirm password" />' +
       '      </div>' +
       '    </div>' +
@@ -357,10 +479,10 @@
       '    <div id="subUpgradeBlock">' +
       '      <p class="modal-sub">Upgrade to Pro for cloud saving, materials library, saved clients, Trello integration, and more.</p>' +
       '      <div class="plan-toggle-row">' +
-      '        <button class="btn-plan-toggle active" id="planToggleMonthly" onclick="setUpgradePlan(\'monthly\')">Monthly — $5/mo</button>' +
-      '        <button class="btn-plan-toggle" id="planToggleAnnual" onclick="setUpgradePlan(\'annual\')">Annual — $39/yr</button>' +
+      '        <button class="btn-plan-toggle active" data-plan="monthly" onclick="setUpgradePlan(\'monthly\')">Monthly — $5/mo</button>' +
+      '        <button class="btn-plan-toggle" data-plan="annual" onclick="setUpgradePlan(\'annual\')">Annual — $39/yr</button>' +
       '      </div>' +
-      '      <button class="btn-modal-primary mt-3" id="stripeCheckoutBtn" onclick="launchStripeCheckout()">Upgrade to Pro</button>' +
+      '      <button class="btn-modal-primary mt-3" data-checkout onclick="launchStripeCheckout(this)">Upgrade to Pro</button>' +
       '    </div>' +
       '    <div id="subManageBlock" style="display:none;">' +
       '      <p class="modal-sub">You are on the <strong>Pro</strong> plan. Manage your billing and subscription below.</p>' +
@@ -378,15 +500,15 @@
       '<div class="acct-tab-panel" id="acctPanelBizInfo" style="display:none;">' +
       '  <h4 class="acct-section-title">Business Info</h4>' +
       '  <div class="row g-3">' +
-      '    <div class="col-md-6"><label class="est-label">Company Name</label><input type="text" id="bizName" class="est-input" placeholder="Your Business Name" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Tagline</label><input type="text" id="bizTagline" class="est-input" placeholder="e.g. Marine Repair Specialists" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Phone</label><input type="tel" id="bizPhone" class="est-input" placeholder="(555) 123-4567" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Email</label><input type="email" id="bizEmail" class="est-input" placeholder="you@company.com" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Website</label><input type="url" id="bizWebsite" class="est-input" placeholder="https://yoursite.com" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Address</label><input type="text" id="bizAddress" class="est-input" placeholder="123 Marina Blvd, Daytona Beach, FL" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Estimate # Prefix</label><input type="text" id="bizPrefix" class="est-input" placeholder="e.g. DMG or TE" maxlength="6" /><p class="scope-hint">Estimates will be numbered DMG-20260629-1234</p></div>' +
-      '    <div class="col-md-6"><label class="est-label">Logo URL <span class="scope-hint">(link to your logo image)</span></label><input type="url" id="bizLogoUrl" class="est-input" placeholder="https://yoursite.com/logo.png" /><p class="scope-hint">PNG, JPEG, GIF or WebP, up to 1 MB. Google Drive and Dropbox share links work if shared with "Anyone with the link".</p></div>' +
-      '    <div class="col-md-12"><label class="est-label">Custom Terms &amp; Conditions <span class="scope-hint">(replaces the standard terms on your printed estimates &mdash; leave blank to keep the default)</span></label><textarea id="bizCustomTerms" class="est-textarea" rows="8" placeholder="Paste your own Terms &amp; Conditions text here. Each clause on its own paragraph."></textarea></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizName">Company Name</label><input type="text" id="bizName" class="est-input" placeholder="Your Business Name" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizTagline">Tagline</label><input type="text" id="bizTagline" class="est-input" placeholder="e.g. Marine Repair Specialists" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizPhone">Phone</label><input type="tel" id="bizPhone" class="est-input" placeholder="(555) 123-4567" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizEmail">Email</label><input type="email" id="bizEmail" class="est-input" placeholder="you@company.com" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizWebsite">Website</label><input type="url" id="bizWebsite" class="est-input" placeholder="https://yoursite.com" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizAddress">Address</label><input type="text" id="bizAddress" class="est-input" placeholder="123 Marina Blvd, Daytona Beach, FL" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizPrefix">Estimate # Prefix</label><input type="text" id="bizPrefix" class="est-input" placeholder="e.g. DMG or TE" maxlength="6" /><p class="scope-hint">Estimates will be numbered DMG-20260629-1234</p></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizLogoUrl">Logo URL <span class="scope-hint">(link to your logo image)</span></label><input type="url" id="bizLogoUrl" class="est-input" placeholder="https://yoursite.com/logo.png" /><p class="scope-hint">PNG, JPEG, GIF or WebP, up to 1 MB. Google Drive and Dropbox share links work if shared with "Anyone with the link".</p></div>' +
+      '    <div class="col-md-12"><label class="est-label" for="bizCustomTerms">Custom Terms &amp; Conditions <span class="scope-hint">(replaces the standard terms on your printed estimates &mdash; leave blank to keep the default)</span></label><textarea id="bizCustomTerms" class="est-textarea" rows="8" placeholder="Paste your own Terms &amp; Conditions text here. Each clause on its own paragraph."></textarea></div>' +
       '  </div>' +
       '  <button class="btn-modal-primary mt-4" onclick="saveBusinessInfo()">Save Business Info</button>' +
       '  <p class="modal-footer-link" id="bizSaveStatus" role="status" aria-live="polite"></p>' +
@@ -401,7 +523,7 @@
       '  <p class="modal-sub">Connect your Trello account to send estimates directly to your board.</p>' +
       '  <div class="row g-3">' +
       '    <div class="col-12" id="trelloConnectRow">' +
-      '      <label class="est-label">Trello API Key</label>' +
+      '      <label class="est-label" for="trelloApiKey">Trello API Key</label>' +
       '      <div class="trello-key-row">' +
       '        <input type="text" id="trelloApiKey" class="est-input" placeholder="Paste your Trello API key here" />' +
       '        <button class="btn-trello-auth" id="trelloAuthBtn" onclick="trelloAuthorize()">Authorize Trello &#8599;</button>' +
@@ -415,10 +537,10 @@
       '      </div>' +
       '    </div>' +
       '    <div class="col-12" id="trelloBoardRow" style="display:none;">' +
-      '      <label class="est-label">Default Board &amp; List</label>' +
+      '      <label class="est-label" for="trelloBoardSelect">Default Board &amp; List</label>' +
       '      <div class="trello-picker-row">' +
       '        <select id="trelloBoardSelect" class="est-input" onchange="trelloLoadLists()"><option value="">- Select a board -</option></select>' +
-      '        <select id="trelloListSelect" class="est-input" onchange="trelloSaveBoardList()"><option value="">- Select a list -</option></select>' +
+      '        <select id="trelloListSelect" aria-label="Default list" class="est-input" onchange="trelloSaveBoardList()"><option value="">- Select a list -</option></select>' +
       '      </div>' +
       '      <button class="btn-trello-load" onclick="trelloLoadBoards()">&#8635; Refresh Boards</button>' +
       '    </div>' +
@@ -433,12 +555,12 @@
       '  <h4 class="acct-section-title">Materials Library <span class="pro-badge-inline">Pro</span></h4>' +
       '  <p class="modal-sub">Save your go-to materials and paint products. Start typing in any item name field to search your library.</p>' +
       '  <div class="lib-add-form row g-2 mb-3">' +
-      '    <div class="col-12 col-md-4"><input type="text" id="libNewName" class="est-input" placeholder="Item name (required)" /></div>' +
-      '    <div class="col-6 col-md-2"><select id="libNewType" class="est-input"><option value="material">Material</option><option value="paint">Paint</option><option value="other">Other</option></select></div>' +
-      '    <div class="col-6 col-md-1"><input type="text" id="libNewUnit" class="est-input" placeholder="Unit" value="each" /></div>' +
-      '    <div class="col-6 col-md-2"><input type="number" id="libNewCost" class="est-input" placeholder="Cost $" min="0" step="0.01" /></div>' +
-      '    <div class="col-6 col-md-1"><input type="number" id="libNewMarkup" class="est-input" placeholder="Markup %" value="40" min="0" step="1" /></div>' +
-      '    <div class="col-12 col-md-3"><input type="url" id="libNewUrl" class="est-input" placeholder="Buy URL (optional)" /></div>' +
+      '    <div class="col-12 col-md-4"><input type="text" id="libNewName" aria-label="Item name (required)" class="est-input" placeholder="Item name (required)" /></div>' +
+      '    <div class="col-6 col-md-2"><select id="libNewType" aria-label="Item type" class="est-input"><option value="material">Material</option><option value="paint">Paint</option><option value="other">Other</option></select></div>' +
+      '    <div class="col-6 col-md-1"><input type="text" id="libNewUnit" aria-label="Unit" class="est-input" placeholder="Unit" value="each" /></div>' +
+      '    <div class="col-6 col-md-2"><input type="number" id="libNewCost" aria-label="Cost $" class="est-input" placeholder="Cost $" min="0" step="0.01" /></div>' +
+      '    <div class="col-6 col-md-1"><input type="number" id="libNewMarkup" aria-label="Markup %" class="est-input" placeholder="Markup %" value="40" min="0" step="1" /></div>' +
+      '    <div class="col-12 col-md-3"><input type="url" id="libNewUrl" aria-label="Buy URL (optional)" class="est-input" placeholder="Buy URL (optional)" /></div>' +
       '    <div class="col-12 col-md-2"><button class="btn-modal-secondary w-100" onclick="addLibraryItemFromForm()">+ Add Item</button></div>' +
       '  </div>' +
       '  <p class="lib-status" id="libStatus"></p>' +
@@ -652,6 +774,17 @@
     container.id = 'globalModalsContainer';
     container.innerHTML = loginModalHTML + buildAccountModal();
     document.body.appendChild(container);
+    watchLoginModal();
+  }
+
+  // Closing the sign-in window by hand drops a held upgrade; its upgrade line lasts for one opening.
+  function watchLoginModal() {
+    var login = document.getElementById('loginModal');
+    var note = document.getElementById('loginUpgradeNote');
+    login.querySelector('.modal-close').addEventListener('click', forgetUpgrade);
+    login.addEventListener('click', function (e) { if (e.target === login) forgetUpgrade(); });
+    new MutationObserver(function () { if (login.style.display === 'none') note.style.display = 'none'; })
+      .observe(login, { attributes: true, attributeFilter: ['style'] });
   }
 
   // ── Init ─────────────────────────────────────────────────────────────────
@@ -663,6 +796,7 @@
 
   function injectWhenReady() {
     inject();
+    _windowsAdded();
   }
 
   if (document.readyState === 'loading') {

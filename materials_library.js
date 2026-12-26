@@ -10,6 +10,11 @@ function _libEscHtml(str) {
   if (!str) return '';
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+/* A markup to save: 0 stays 0; a blank or unreadable value is 40. */
+function _libMarkup(value) {
+  var n = parseFloat(value);
+  return isNaN(n) ? 40 : n;
+}
 /* ── Load library from Supabase ──────────────────────────── */
 async function loadMaterialsLibrary() {
   if (!_sb) return;
@@ -38,7 +43,7 @@ async function saveLibraryItem(item) {
     name:         item.name.trim(),
     unit:         item.unit || 'each',
     cost:         parseFloat(item.cost) || 0,
-    markup:       parseFloat(item.markup) || 40,
+    markup:       _libMarkup(item.markup),
     source:       item.affiliate_id ? 'affiliate' : 'custom',
     url:          item.url ? item.url.trim() : null,
     affiliate_id: item.affiliate_id || null
@@ -83,19 +88,19 @@ function renderLibraryTable() {
   }
   tbody.innerHTML = _matLib.map(item => `
     <tr data-lib-id="${item.id}">
-      <td><input class="est-input lib-edit" data-field="name" value="${_libEscHtml(item.name)}" /></td>
+      <td><input class="est-input lib-edit" data-field="name" aria-label="Name, ${_libEscHtml(item.name)}" value="${_libEscHtml(item.name)}" /></td>
       <td>
-        <select class="est-input lib-edit" data-field="source">
+        <select class="est-input lib-edit" data-field="source" aria-label="Type, ${_libEscHtml(item.name)}">
           <option value="custom"    ${item.source==='custom'   ?'selected':''}>Custom</option>
           <option value="affiliate" ${item.source==='affiliate'?'selected':''}>Affiliate</option>
         </select>
       </td>
-      <td><input class="est-input lib-edit" data-field="cost" type="number" min="0" step="0.01" value="${item.cost}" /></td>
-      <td><input class="est-input lib-edit" data-field="markup" type="number" min="0" step="1" value="${item.markup}" /></td>
-      <td><input class="est-input lib-edit" data-field="url" value="${_libEscHtml(item.url || '')}" placeholder="https://..." /></td>
+      <td><input class="est-input lib-edit" data-field="cost" aria-label="Cost, ${_libEscHtml(item.name)}" type="number" min="0" step="0.01" value="${item.cost}" /></td>
+      <td><input class="est-input lib-edit" data-field="markup" aria-label="Markup %, ${_libEscHtml(item.name)}" type="number" min="0" step="1" value="${item.markup}" /></td>
+      <td><input class="est-input lib-edit" data-field="url" aria-label="Buy URL, ${_libEscHtml(item.name)}" value="${_libEscHtml(item.url || '')}" placeholder="https://..." /></td>
       <td class="lib-actions-cell">
-        <button class="btn-lib-save" onclick="commitLibEdit('${item.id}')" title="Save changes">&#10003;</button>
-        <button class="btn-lib-del"  onclick="confirmDeleteLib('${item.id}', '${_libEscHtml(item.name)}')" title="Delete">&#10005;</button>
+        <button class="btn-lib-save" onclick="commitLibEdit('${item.id}')" title="Save changes" aria-label="Save changes, ${_libEscHtml(item.name)}">&#10003;</button>
+        <button class="btn-lib-del"  onclick="confirmDeleteLib('${item.id}')" title="Delete" aria-label="Delete, ${_libEscHtml(item.name)}">&#10005;</button>
       </td>
     </tr>
   `).join('');
@@ -109,16 +114,17 @@ async function commitLibEdit(id) {
     fields[el.dataset.field] = el.tagName === 'SELECT' ? el.value : el.value;
   });
   fields.cost   = parseFloat(fields.cost)   || 0;
-  fields.markup = parseFloat(fields.markup) || 40;
+  fields.markup = _libMarkup(fields.markup);
   fields.url    = fields.url ? fields.url.trim() : null;
   var saved = await updateLibraryItem(id, fields);
   if (saved) showLibStatus('Saved.', 'ok');
   else showLibStatus('Couldn’t save your change. Please try again.', 'error');
 }
 /* ── Confirm + delete ────────────────────────────────────── */
-function confirmDeleteLib(id, name) {
-  if (confirm('Delete "' + name + '" from your library?')) {
-    deleteLibraryItem(id);
+function confirmDeleteLib(id) {
+  var item = _matLib.find(i => String(i.id) === String(id));
+  if (item && confirm('Delete "' + item.name + '" from your library?')) {
+    deleteLibraryItem(item.id);
   }
 }
 /* ── Add new item from the "Add Item" form ───────────────── */
@@ -172,7 +178,7 @@ async function saveRowToLibrary(btn) {
   var existing = _matLib.find(i => i.name.toLowerCase() === name.toLowerCase());
   if (existing) {
     if (!confirm('"' + name + '" is already in your library. Update it?')) return;
-    var updated = await updateLibraryItem(existing.id, { cost: parseFloat(cost)||0, markup: parseFloat(markup)||40, url: buyUrl });
+    var updated = await updateLibraryItem(existing.id, { cost: parseFloat(cost)||0, markup: _libMarkup(markup), url: buyUrl });
     if (!updated) { alert('Couldn’t save to your library. Please try again.'); return; }
     btn.title = 'Updated in library!';
   } else {

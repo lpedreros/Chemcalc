@@ -707,8 +707,8 @@
         <div class="plan-name">Pro</div>
         <!-- Plan toggle -->
         <div class="plan-toggle-row">
-          <button id="planToggleMonthly" class="plan-toggle-btn active" onclick="setUpgradePlan('monthly')">Monthly</button>
-          <button id="planToggleAnnual"  class="plan-toggle-btn"        onclick="setUpgradePlan('annual')">Annual <span class="plan-toggle-save">Save 35%</span></button>
+          <button id="planToggleMonthly" class="plan-toggle-btn active" data-plan="monthly" onclick="setUpgradePlan('monthly')">Monthly</button>
+          <button id="planToggleAnnual"  class="plan-toggle-btn"        data-plan="annual" onclick="setUpgradePlan('annual')">Annual <span class="plan-toggle-save">Save 35%</span></button>
         </div>
         <div class="plan-price" id="selectedPlanPrice">$5/month</div>
         <ul class="plan-features">
@@ -723,7 +723,7 @@
           <li class="feat-yes">&#10003; Materials library</li>
           <li class="feat-yes">&#10003; Saved clients and boats</li>
         </ul>
-        <button id="stripeCheckoutBtn" class="btn-plan btn-plan-pro" onclick="launchStripeCheckout()">Upgrade to Pro</button>
+        <button id="stripeCheckoutBtn" class="btn-plan btn-plan-pro" data-checkout onclick="launchStripeCheckout(this)">Upgrade to Pro</button>
       </div>
     </div>
     <p class="plan-beta-note">&#128274; Secure checkout powered by Stripe. Cancel anytime.</p>
