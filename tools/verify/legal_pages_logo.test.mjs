@@ -32,7 +32,9 @@ const REPAIR_CLAUSE_OLD = 'their boat\'s name, make, model, and hull identificat
 const LI_FORMS = '<li><strong>Contact Form and Lettering Requests:</strong> when you send our contact form or a design from the Lettering Creator, what you enter is sent to us through Formspree, our form provider. The contact form can include your name, email, phone number, business name, boat details, hull identification number (HIN), boat location, availability and message. A lettering request includes your name, email, phone number, ZIP code, message and design, with a link that reopens the design. Formspree also keeps a copy of what you send. The Lettering Creator saves your design in your own browser so it is there when you come back; your name, email, phone number, ZIP code and message are not saved there.</li>';
 const SHARED_NEW = 'Supabase, which hosts our database, file storage and sign-in, Hostinger, which hosts this website, and Formspree, which delivers contact and lettering requests to us), each of whom';
 const SHARED_OLD = 'Supabase, which hosts our database, file storage and sign-in, and Hostinger, which hosts this website), each of whom';
-const EFFECTIVE_NOW = 'December 25, 2026';
+const EFFECTIVE_NOW = 'December 26, 2026';
+const FAVORITES_NEW = '<li><strong>Saved Favorites:</strong> if you have Pro, starred kits and materials are saved to your account, or kept only in your own browser when the list loads from its backup copy. Without Pro, favorites are not saved.</li>';
+const FAVORITES_OLD = '<li><strong>Saved Favorites:</strong> if you\'re logged in, starred kits and materials are saved to your account. If you\'re not logged in, favorites are stored only in your own browser and are never sent to us.</li>';
 const SECTION = [
   '      <section class="mp-prose-section">',
   '        <h2>Logos and Business Content (Pro)</h2>',
@@ -80,12 +82,14 @@ test('the effective dates: the privacy policy shows the new one, the terms one i
 // HTML comments, trailing spaces and blank lines are not part of the wording.
 const plain = (s) => s.replace(/<!--[\s\S]*?-->/g, '').split('\n').map((l) => l.trimEnd()).filter((l) => l !== '');
 
-test('the privacy article differs from the base only by the three list items, the two provider phrases and the Repair Estimator boat and client list clause', () => {
+test('the privacy article differs from the base only by the three list items, the two provider phrases, the Repair Estimator boat and client list clause and the Saved Favorites item', () => {
   const was = article(base('privacy.html', 'Business Logo (Pro, optional)'));
   const now = article(page('privacy.html')).split('\n').filter((l) => ![LI_INFO, LI_LOGO, LI_FORMS].includes(l.trim())).join('\n')
     .split(SHARED_NEW).join(SHARED_OLD)
     .split('Supabase, which hosts our database, file storage and sign-in').join('Supabase, which hosts our database and sign-in')
-    .split(REPAIR_CLAUSE_NEW).join(REPAIR_CLAUSE_OLD);
+    .split(REPAIR_CLAUSE_NEW).join(REPAIR_CLAUSE_OLD)
+    .split(FAVORITES_NEW).join(FAVORITES_OLD);
+  assert.equal(count(page('privacy.html'), FAVORITES_NEW), 1);
   assert.deepEqual(plain(now), plain(was));
 });
 test('the terms article differs from the base only by the one new section', () => {
