@@ -1,5 +1,5 @@
 name: FTP sync to staging
-description: Deletes the local sync-state file, then uploads testing/ to the staging server over FTP.
+description: Deletes the local sync-state file, then uploads testing/ to the staging server over explicit FTPS.
 
 inputs:
   server:
@@ -22,12 +22,12 @@ runs:
     - name: FTP sync
       uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
       with:
-        protocol: ftp
+        protocol: ftps
         port: 21
         server: ${{ inputs.server }}
         username: ${{ inputs.username }}
         password: ${{ inputs.password }}
-        # The secret names say SFTP; the connection is plain FTP on port 21.
+        # The secret names say SFTP; the connection is explicit FTPS on port 21.
         # The server account lands in .../public_html/testing and local-dir is testing/, so the testing/ prefix is stripped on both sides.
         local-dir: ./testing/
         server-dir: ./
