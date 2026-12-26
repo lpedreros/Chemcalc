@@ -7,12 +7,14 @@
     python tools/verify/full_run.py --only NAME ...   run the named checks and print their results; nothing is written. It exits with a
                                                       message, and runs nothing, when a name is not a check or no name is given
     python tools/verify/full_run.py --list            print every check name
-    python tools/verify/full_run.py --matrix          print the jobs of .github/workflows/checks.yml as a GitHub matrix; fails when a check is in no job
-    python tools/verify/full_run.py --matrix BASE [--previous-runs FILE]
-                                                      also print run=false when no file changed since the commit BASE is read by a check and FILE (the
-                                                      GitHub list of Checks runs for BASE) shows the newest run finished with success; with no FILE the
-                                                      previous run is not asked about
-    python tools/verify/full_run.py --write-map       a full run that also rewrites tools/verify/check_inputs.json from what the checks read (with --only, only those checks' entries)
+    python tools/verify/full_run.py --matrix          print every job of .github/workflows/checks.yml with all its checks as a GitHub matrix, and
+                                                      run=true; fails when a check is in no job
+    python tools/verify/full_run.py --matrix BASE     print only the jobs with a check that --changed BASE picks, each with only those checks;
+                                                      run=false when it picks none
+    python tools/verify/full_run.py --matrix --runs FILE
+                                                      the same, BASE being the nearest commit behind HEAD that a push run of Checks succeeded for,
+                                                      from FILE (GitHub's list of runs); every check when there is no such commit
+    python tools/verify/full_run.py --write-map      a full run that also rewrites tools/verify/check_inputs.json from what the checks read (with --only, only those checks' entries)
     python tools/verify/full_run.py --logs FOLDER     keep each check's full output in FOLDER
 
 The record holds the commit, the date, the environment, one row per check with its result and exit code, every failing
@@ -21,8 +23,10 @@ record already there. CHEMCALC_SITE points the checks that support it at another
 
 check_inputs.json lists, for each check, the repository files it reads: a path, `dir/**` for everything below a folder, `**` for any
 file, `re:EXPRESSION` for the paths it matches, and `+dir/*`, `+**` or `+re:EXPRESSION` for a file added to or removed from that place. --changed runs a check when a changed file matches one of
-its entries. Every run records what each check read and fails with an `inputs_map` line when a check read a file its entry does not
-list or wrote to the repository. With GITHUB_STEP_SUMMARY set, the results are also written there as a table.
+its entries, or its own entry in check_inputs.json changed. A mutation suite is picked by its line in SUBJECTS instead of its entry, and
+a change to one of RUNNER_FILES runs every other check. Every run records what each check read and fails with an `inputs_map` line when
+a check read a file its entry does not list or wrote to the repository. With GITHUB_STEP_SUMMARY set, the results are also written there
+as a table.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -70,8 +74,31 @@ GITHUB_JOBS = {
 }
 # Checks that run only on this PC, and why: {check: reason}.
 LOCAL_ONLY = {}
-# Changing one of these changes how every check runs, so --changed runs them all.
-RUNNER_FILES = (".github/workflows/checks.yml", "tools/verify/full_run.py", "tools/verify/check_inputs.json", "tools/verify/read_trace.mjs", "tools/verify/trace/sitecustomize.py", "tools/verify/common.py")
+# A change to one of these runs every check but the mutation suites.
+RUNNER_FILES = (".github/workflows/checks.yml", "tools/verify/full_run.py", "tools/verify/read_trace.mjs", "tools/verify/trace/sitecustomize.py", "tools/verify/common.py")
+INPUTS_PATH = "tools/verify/check_inputs.json"
+# What picks each mutation suite: the code it breaks on purpose, its own script and the tests it relies on.
+_SNAPSHOT_TEST = ["tools/verify/estimate_snapshot_browser_check.py", "tools/verify/save_in_place_check.py", "tools/verify/retry_once.py"]
+SUBJECTS = {
+    "saved_clients_mutation": [
+        "supabase/migrations/proposed/saved_clients/**", "supabase/migrations/proposed/trello_vault/**",
+        "testing/clients.js", "testing/estimate.js", "testing/materials_library.js",
+        "tools/verify/saved_clients_mutation.mjs", "tools/verify/saved_clients_check.py", "tools/verify/batch_1212_check.py",
+        "tools/verify/save_in_place_check.py", "tools/verify/retry_once.py", "tools/verify/checks_dir.mjs"],
+    "estimate_pdf_mutation": [
+        "supabase/functions/estimate-pdf/handler.ts", "tools/verify/estimate_pdf_mutation.mjs", "tools/verify/estimate_pdf_handler.test.mjs",
+        "tools/verify/estimate_pdf_regression.test.mjs", "tools/verify/estimate_pdf_fakes.mjs", "tools/verify/checks_dir.mjs"],
+    "logo_import_mutation": [
+        "supabase/functions/logo-import/handler.ts", "tools/verify/logo_import_mutation.mjs", "tools/verify/logo_import_handler.test.mjs",
+        "tools/verify/logo_import_address.test.mjs", "tools/verify/logo_import_real_fetch.test.mjs", "tools/verify/logo_import_extra.test.mjs",
+        "tools/verify/logo_import_fakes.mjs", "tools/verify/checks_dir.mjs"],
+    "estimate_logo_mutation": [
+        "testing/estimate.js", "testing/trello.js", "testing/auth.js", "tools/verify/estimate_logo_mutation.mjs",
+        "tools/verify/estimate_logo_client.test.mjs", "tools/verify/estimate_snapshot_server_accept.test.mjs",
+        "tools/verify/estimate_pdf_fakes.mjs", "supabase/functions/estimate-pdf/handler.ts", "tools/verify/checks_dir.mjs", *_SNAPSHOT_TEST],
+    "estimate_snapshot_client_mutation": [
+        "testing/trello.js", "tools/verify/estimate_snapshot_client_mutation.mjs", "tools/verify/checks_dir.mjs", *_SNAPSHOT_TEST],
+}
 
 
 def commands():
@@ -101,6 +128,14 @@ def github_jobs():
     if problems:
         sys.exit("GITHUB_JOBS in tools/verify/full_run.py: " + "; ".join(sorted(problems)))
     return {job: checks for job, checks in jobs.items() if checks}
+
+
+def matrix(picked=None):
+    """The GitHub matrix: every job with all its checks, or, given the picked checks, the jobs that hold one and only those."""
+    jobs = github_jobs()
+    if picked:
+        jobs = {job: [n for n in checks if n in picked] for job, checks in jobs.items()}
+    return {"include": [{"name": job, "checks": " ".join(checks)} for job, checks in jobs.items() if checks]}
 
 
 def result_of(name, output):
@@ -270,29 +305,43 @@ def changed_files(base):
     return {p: s for p, s in sorted(out.items()) if p and not p.startswith("Claude outputs/") and p != "tools/verify/last_full_run.md"}
 
 
-def previous_run_passed(path):
-    """True only when the file holds the GitHub list of Checks runs for the previous head and the newest of them finished with success;
-    a missing or unreadable file, no run, or any other state is False."""
+def last_good(path):
+    """The nearest commit at or behind HEAD that a push run of Checks succeeded for, from the file holding GitHub's list of runs; None
+    when the file cannot be read or names no such commit."""
     try:
         runs = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))["workflow_runs"]
-        newest = sorted(runs, key=lambda r: r["created_at"])[-1]
-        return newest["status"] == "completed" and newest["conclusion"] == "success"
+        passed = {r["head_sha"] for r in runs if r["event"] == "push" and r["conclusion"] == "success"}
+        behind = [(int(git("rev-list", "--count", sha + "..HEAD")), sha) for sha in passed
+                  if subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=REPO, capture_output=True).returncode == 0]
     except Exception:
-        return False
+        return None
+    return min(behind)[1] if behind else None
 
 
-def run_needed(selected, previous_passed):
-    """False (skip the suite) only when no changed file is read by a check and the previous head's run passed."""
-    return bool(selected) or not previous_passed
+def inputs_at(base):
+    """The entries of check_inputs.json at the commit base, or None when they cannot be read."""
+    try:
+        return json.loads(git("show", base + ":" + INPUTS_PATH))["checks"]
+    except Exception:
+        return None
 
 
-def select(names, changed, inputs):
-    """(checks to run, {check: first changed file that selects it}, changed files no check reads); changed is {path: A, D or M}."""
-    if any(f in RUNNER_FILES for f in changed):
-        return list(names), {n: next(f for f in changed if f in RUNNER_FILES) for n in names}, []
-    why = {n: next((f for f, st in changed.items() if covered(f, inputs.get(n, ["**"]), st)), None) for n in names}
+def select(names, changed, inputs, before=None):
+    """(checks to run, {check: first changed file that selects it}, changed files no check reads). changed is {path: A, D or M}; before
+    holds check_inputs.json's entries at the commit the changes are counted from, and without it a change to that file picks every check."""
+    runner = next((f for f in changed if f in RUNNER_FILES), None)
+    own = {n for n in names if before is None or before.get(n) != inputs.get(n)} if INPUTS_PATH in changed else set()
+    why = {}
+    for n in names:
+        found = next((f for f, st in changed.items() if covered(f, SUBJECTS.get(n, inputs.get(n, ["**"])), st)), None)
+        if not found and n in own:
+            found = INPUTS_PATH
+        if not found and n not in SUBJECTS:
+            found = runner
+        if found:
+            why[n] = found
     unread = [f for f, st in changed.items() if not any(inputs.get(n) != ["**"] and covered(f, inputs.get(n, []), st) for n in names)]
-    return [n for n in names if why[n]], {n: w for n, w in why.items() if w}, unread
+    return [n for n in names if n in why], why, unread
 
 
 # ---- running ---------------------------------------------------------------------------------------------------------------
@@ -336,10 +385,10 @@ def main():
     if "--jobs" in args:
         i = args.index("--jobs")
         jobs = int(args[i + 1]); del args[i:i + 2]
-    previous_file = None
-    if "--previous-runs" in args:
-        i = args.index("--previous-runs")
-        previous_file = args[i + 1]; del args[i:i + 2]
+    runs_file = None
+    if "--runs" in args:
+        i = args.index("--runs")
+        runs_file = args[i + 1]; del args[i:i + 2]
     write_map = "--write-map" in args
     if write_map:
         args.remove("--write-map")
@@ -348,15 +397,19 @@ def main():
         print("\n".join(n for n, *_ in every))
         return
     if args[:1] == ["--matrix"]:
-        print("matrix=" + json.dumps({"include": [{"name": job, "checks": " ".join(checks)} for job, checks in github_jobs().items()]}))
-        base = args[1] if len(args) > 1 else ""
-        reading = None
+        base = last_good(runs_file) if runs_file else (args[1] if len(args) > 1 else None)
         inputs = load_inputs()
+        picked = None
         if base and inputs is not None and git("rev-parse", "--verify", "-q", base + "^{commit}"):
-            reading = select([n for n, *_ in every], changed_files(base), inputs)
-            print("changed since %s: %d file(s); %d checks read them; not read by any check: %s" % (base, len(changed_files(base)), len(reading[0]), ", ".join(reading[2]) or "none"), file=sys.stderr)
-        previous_passed = previous_file is None or previous_run_passed(previous_file)
-        print("run=" + ("true" if reading is None or run_needed(reading[0], previous_passed) else "false"))
+            changed = changed_files(base)
+            picked, why, unread = select([n for n, *_ in every], changed, inputs, inputs_at(base))
+            print("changed since %s: %d file(s); %d checks picked; not read by any check: %s" % (base, len(changed), len(picked), ", ".join(unread) or "none"), file=sys.stderr)
+            for n in picked:
+                print("  %s  (%s)" % (n, why[n]), file=sys.stderr)
+        else:
+            print("no commit to count changes from: every check", file=sys.stderr)
+        print("matrix=" + json.dumps(matrix(picked)))
+        print("run=" + ("false" if picked == [] else "true"))
         return
     only = args[1:] if args[:1] == ["--only"] else None
     if only is not None:
@@ -371,8 +424,8 @@ def main():
             sys.exit("tools/verify/check_inputs.json is missing; run full_run.py --write-map first")
         base = args[1] if len(args) > 1 else ("origin/clear-testing" if git("rev-parse", "--verify", "-q", "origin/clear-testing") else "HEAD")
         changed = changed_files(base)
-        only, why, unread = select([n for n, *_ in every], changed, inputs)
-        print("changed since %s: %d file(s); %d of %d checks read them" % (base, len(changed), len(only), len(every)), flush=True)
+        only, why, unread = select([n for n, *_ in every], changed, inputs, inputs_at(base))
+        print("changed since %s: %d file(s); %d of %d checks picked" % (base, len(changed), len(only), len(every)), flush=True)
         for n in only:
             print("  %s  (%s)" % (n, why[n]), flush=True)
         if unread:
