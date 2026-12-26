@@ -11,6 +11,10 @@ pages it reads the sign-in and account windows: every field has a name, every la
 At 390 and 1280 px it opens each of those windows, clicks each label and types into each field. It reads the name of every
 box in the saved items of the Materials Library, and drives Upgrade to Pro: signed out, signed in from either window,
 from other pages, two clicks, a failed answer and the Back button. No checkout page is opened.
+It drives each page's upgrade button, a favorite star, the History button, the ?upgrade=monthly and ?upgrade=annual
+addresses and the confirmation link of a new account, signed out, Free and Pro; reads the address a sign-up asks to
+return to; and in the Materials Library deletes items with quotes and angle brackets in their names, saves each typed
+markup three ways and reads it in an estimate row.
 CHEMCALC_SITE points it at another tree (CHEMCALC_LIBRARY_VERSION sets the version expected there). DevTools port 9378.
 """
 import sys
@@ -49,7 +53,9 @@ FAKE = r"""
   window.addEventListener('pageshow', e => window.__shown.push(e.persisted));
   window.addEventListener('error', e => window.__errs.push('error: ' + e.message));
   window.addEventListener('unhandledrejection', e => window.__errs.push('rejection: ' + (e.reason && e.reason.message || e.reason)));
-  window.alert = m => window.__alerts.push(String(m)); window.confirm = () => true; window.print = () => {};
+  window.__confirms = [];
+  window.alert = m => window.__alerts.push(String(m)); window.confirm = m => { window.__confirms.push(String(m)); return true; }; window.print = () => {};
+  const lib = (cfg.library || []).slice(); let made = 0;
   if (cfg.signedIn && !sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(cfg.key, JSON.stringify(cfg.session)); }
   const real = window.fetch.bind(window);
   const json = (body, status) => new Response(body === undefined ? null : JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json' } });
@@ -72,7 +78,20 @@ FAKE = r"""
       return cfg.checkoutFails ? json({ error: 'no' }, 500) : json({ url: cfg.checkoutUrl || '#checkout' });
     }
     if (p.startsWith('/functions/v1/')) return json({ success: true });
-    if (p === '/rest/v1/custom_materials' && req.method === 'GET') return json(cfg.library);
+    if (p === '/auth/v1/signup') {
+      const sent = JSON.parse(localStorage.getItem('signups') || '[]'), asked = JSON.parse(body);
+      sent.push({ redirect: u.searchParams.get('redirect_to'), name: (asked.data || {}).full_name });
+      localStorage.setItem('signups', JSON.stringify(sent));
+      return json({ id: 'new-user', aud: 'authenticated', email: asked.email, confirmation_sent_at: '2026-01-01T00:00:00Z' });
+    }
+    if (p === '/rest/v1/custom_materials') {
+      const id = (u.searchParams.get('id') || '').replace(/^eq\./, ''), at = lib.findIndex(i => i.id === id);
+      if (req.method === 'GET') return json(lib);
+      if (req.method === 'DELETE') { if (at > -1) lib.splice(at, 1); return new Response(null, { status: 204 }); }
+      const row = Object.assign(req.method === 'POST' ? { id: 'N' + (++made) } : Object.assign({}, lib[at]), JSON.parse(body));
+      if (req.method === 'POST') lib.push(row); else lib[at] = row;
+      return json(single ? row : [row], req.method === 'POST' ? 201 : 200);
+    }
     if (p === '/rest/v1/profiles') return json(single ? cfg.profile : [cfg.profile]);
     if (p === '/rest/v1/affiliate_materials') return json(cfg.materials);
     if (p === '/rest/v1/estimates') {
@@ -276,8 +295,8 @@ UPGRADE_STATE = r"""(() => {
   const plan = s => { const b = document.querySelector(s); return !b ? null : /annual/i.test(b.textContent) ? 'annual' : 'monthly'; };
   const note = document.getElementById('loginUpgradeNote');
   const buy = [...document.querySelectorAll('#upgradeModal .btn-plan-pro, #subUpgradeBlock .btn-modal-primary')];
-  return { windows: ['upgradeModal', 'accountModal', 'loginModal'].filter(id => shown(document.getElementById(id))).map(id => id.replace('Modal', '')),
-    line: shown(note) ? note.textContent : null,
+  return { windows: ['upgradeModal', 'accountModal', 'loginModal', 'helpModal'].filter(id => shown(document.getElementById(id))).map(id => id.replace('Modal', '')),
+    line: shown(note) ? note.textContent : null, sub: shown(document.getElementById('subUpgradeBlock')),
     upgrade: plan('#upgradeModal .plan-toggle-btn.active'), account: plan('#accountModal .btn-plan-toggle.active'),
     price: (document.getElementById('selectedPlanPrice') || {}).textContent || null,
     buttons: buy.map(b => [b.textContent.trim(), b.disabled]), alerts: window.__alerts.slice(),
@@ -294,7 +313,7 @@ class Kept(sip.Site):
 
 def click(run, selector, times=1):
     at = run.ev("""(() => { const e = document.querySelector(%s); if (!e || !e.getClientRects().length) return null;
-        e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
         return e.contains(document.elementFromPoint(x, y)) ? [x, y] : null; })()""" % json.dumps(selector))
     if not at:
         return False
@@ -527,6 +546,264 @@ def scenario_upgrade(base):
         kept_server.shutdown()
 
 
+HELP_PAGES = ("alexseal", "awlgrip", "clothcalc", "epifanespoly", "kits", "mekpcalc", "services", "training")
+HELP_BUY, HISTORY_BUY = "#helpContentFree .btn-plan-pro", "#histProGate .history-gate-actions .mp-btn"
+STAR = "#product-list-container li .star-toggle:not(.my-favorite)"
+WHO = (("signed out", {"signed_in": False, "profile": sip.FREE}), ("signed in, Free", {"profile": sip.FREE}), ("signed in, Pro", {"profile": sip.PRO}))
+
+
+def taken(run, s, name, window, plan, back):
+    """The offer on screen is read, then its button is clicked and the request read."""
+    on_screen = s["windows"] == [window] and s["upgrade" if window == "upgrade" else "account"] == plan and (window == "upgrade" or s["sub"])
+    case("%s: the %s window with the %s plan, nothing sent" % (name, window, plan), run, on_screen and not s["sent"], s)
+    click(run, BUY if window == "upgrade" else ACCT_BUY)
+    s = state(run, 1.0)
+    case("%s: one click asks for that plan" % name, run, asked(s, ANNUAL if plan == "annual" else MONTHLY, back), s)
+
+
+def used(run, who, name, back):
+    """After an upgrade button or star on a page that has no upgrade window of its own."""
+    s = state(run, 0.6)
+    if who == "signed in, Pro":
+        case("%s, %s: nothing opens" % (who, name), run, s["windows"] == [] and not s["sent"], s)
+        return
+    if who == "signed out":
+        case("%s, %s: sign-in with the upgrade line" % (who, name), run, s["windows"] == ["login"] and s["line"] == LINE and not s["sent"], s)
+        s = sign_in(run)
+    taken(run, s, "%s, %s" % (who, name), "account", "monthly", back)
+
+
+def fresh(run, who):
+    """Forgets what a case sent and held, and signs out again for a signed-out visitor."""
+    run.ev("localStorage.removeItem('checkouts'); sessionStorage.clear(); %s1" % ("localStorage.removeItem(%s); " % json.dumps(KEY) if who == "signed out" else ""))
+
+
+def scenario_upgrade_buttons(base):
+    here = base + "/estimate.html"
+    for who, cfg in WHO:
+        run = Run(base, **cfg)
+        try:
+            for page in HELP_PAGES:
+                run.go("/%s.html" % page, 1.2)
+                click(run, "#helpFloatBtn")
+                # the Free section holds the button; a signed-out or Pro visitor is given another one
+                run.ev("document.querySelectorAll('#helpModal .help-modal-section').forEach(s => s.classList.toggle('active', s.id === 'helpContentFree')); 1")
+                click(run, HELP_BUY)
+                used(run, who, "the Help button on %s" % page, "%s/%s.html" % (base, page))
+                fresh(run, who)
+
+            run.go("/history.html", 1.5)
+            run.ev("document.getElementById('histProGate').classList.remove('d-none'); 1")   # the page shows it to a Free account
+            click(run, HISTORY_BUY)
+            used(run, who, "the History button", base + "/history.html")
+            fresh(run, who)
+
+            run.go("/kits.html", 2.0)
+            click(run, "#product-list-container .collapsible"); time.sleep(0.6)
+            run.ev("window.__net.length = 0; 1")
+            click(run, STAR)
+            used(run, who, "a star on kits", base + "/kits.html")
+            if who == "signed in, Pro":
+                saved = hit(run.ev("window.__net"), "POST", "/rest/v1/user_favorites")
+                check("upgrade, signed in, Pro: a star marks the item and saves it", len(saved) == 1 and run.ev("document.querySelector(%s).classList.contains('user-favorite')" % json.dumps(STAR)), saved)
+            fresh(run, who)
+
+            for plan in ("monthly", "annual"):
+                name = "%s, the ?upgrade=%s address" % (who, plan)
+                run.go("/estimate.html?upgrade=%s" % plan, 2.0)
+                s = state(run)
+                clean = run.ev("location.href") == here
+                if who == "signed in, Pro":
+                    case(name + ": nothing opens, the address is clean", run, s["windows"] == [] and clean and not s["sent"], s)
+                elif who == "signed out":
+                    case(name + ": the upgrade window with that plan, the address is clean", run, s["windows"] == ["upgrade"] and s["upgrade"] == plan and clean and not s["sent"], s)
+                    click(run, BUY)
+                    s = state(run, 0.6)
+                    case(name + ": its button opens sign-in with the line", run, s["windows"] == ["login"] and s["line"] == LINE and not s["sent"], s)
+                    taken(run, sign_in(run), name + ", after signing in", "upgrade", plan, here)
+                else:
+                    case(name + ": the address is clean", run, clean, s)
+                    taken(run, s, name, "upgrade", plan, here)
+                run.go("/estimate.html", 1.5)
+                s = state(run)
+                case(name + ": it opens once", run, s["windows"] == [], s)
+                fresh(run, who)
+
+            if who == "signed in, Free":
+                run.go("/estimate.html?upgrade=cancelled", 2.0)
+                s = state(run)
+                case("a cancelled return: nothing opens, the address is clean", run, s["windows"] == [] and run.ev("location.href") == here and not s["sent"], s)
+        except Exception as e:
+            check("upgrade buttons, %s ran" % who, False, e)
+        finally:
+            run.close()
+
+
+def scenario_new_accounts(base):
+    run = Run(base, signed_in=False, profile=sip.FREE)
+
+    def sign_up():
+        click(run, "#tabSignup")
+        run.ev("""(() => { document.getElementById('signupName').value = 'New Person'; document.getElementById('signupEmail').value = 'new@example.test';
+            document.getElementById('signupPassword').value = 'not-a-real-password'; return 1; })()""")
+        click(run, "#authPanelSignup .btn-modal-primary"); time.sleep(0.8)
+        sent = run.ev("JSON.parse(localStorage.getItem('signups') || '[]')")
+        run.ev("localStorage.removeItem('signups'); sessionStorage.clear(); 1")
+        return sent
+
+    def asks_for(name, address):
+        sent = sign_up()
+        cases.append({"case": "new account, " + name, "sign_up": sent})
+        check("new account, %s: the confirmation link %s" % (name, "returns to " + address.replace(base, "") if address else "is the usual one"),
+              sent == [{"redirect": address, "name": "New Person"}] and not run.errors(), sent)
+
+    try:
+        run.go("/estimate.html")
+        click(run, TOOLBAR); click(run, YEAR_UP); click(run, BUY)
+        asks_for("from the estimator's upgrade window", base + "/estimate.html?upgrade=annual")
+        run.go("/estimate.html")
+        click(run, "#loginBtn")
+        asks_for("from the estimator's Log In", None)
+        run.go("/estimate.html")
+        click(run, TOOLBAR); click(run, BUY); click(run, CLOSE); click(run, "#loginBtn")
+        asks_for("after closing the upgrade's sign-in window", None)
+        run.go("/services.html", 1.5)
+        run.ev("startUpgrade(); 1"); time.sleep(0.4)
+        asks_for("from an upgrade button on services", base + "/estimate.html?upgrade=monthly")
+        run.go("/about.html", 1.5)
+        run.ev("openModal('loginModal'); 1")
+        asks_for("from Log In on about", None)
+    except Exception as e:
+        check("new accounts ran", False, e)
+    finally:
+        run.close()
+
+
+def scenario_confirmation_link(base):
+    """A new account's confirmation link: the sign-in details arrive in the address beside the upgrade plan."""
+    details = "#access_token=%s&expires_at=4102444800&expires_in=3600&refresh_token=test-refresh&token_type=bearer&type=signup" % SESSION["access_token"]
+    for who, profile in (("Free", sip.FREE), ("Pro", sip.PRO)):
+        run = Run(base, signed_in=False, profile=profile)
+        try:
+            run.go("/estimate.html?upgrade=annual" + details, 2.5)
+            s = state(run)
+            signed = run.ev("localStorage.getItem(%s) !== null" % json.dumps(KEY)) and run.ev("location.href") == base + "/estimate.html"
+            if who == "Pro":
+                case("confirmation link, Pro: signed in, clean address, nothing opens", run, signed and s["windows"] == [] and not s["sent"], s)
+            else:
+                case("confirmation link, Free: signed in, clean address", run, signed, s)
+                taken(run, s, "confirmation link, Free", "upgrade", "annual", base + "/estimate.html")
+        except Exception as e:
+            check("confirmation link, %s ran" % who, False, e)
+        finally:
+            run.close()
+
+
+class Slow(sip.Site):
+    """Answers main.js late, so the sign-in state is known before the page has finished loading."""
+    def do_GET(self):
+        if self.path.split("?")[0] == "/main.js":
+            time.sleep(1.5)
+        super().do_GET()
+
+
+def scenario_slow_page(base):
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    run = Run("http://127.0.0.1:%d" % server.server_address[1], profile=sip.FREE)
+    try:
+        run.go("/about.html", 1.0)
+        run.ev("sessionStorage.setItem('chemcalc_upgrade_plan', 'annual'); 1")   # what a sign-in that leaves the page holds
+        run.go("/services.html", 2.0)
+        s = state(run)
+        case("back from a sign-in on a page still loading: the account window opens with the plan", run, s["windows"] == ["account"] and s["sub"] and s["account"] == "annual", s)
+    finally:
+        run.close()
+        server.shutdown()
+
+
+TRICKY = ("Painter's tape", '3/4" tape', "Bolt <M6> & nut")
+MARKUPS = (("0", 0, "$10.00"), ("25", 25, "$12.50"), ("", 40, "$14.00"), ("abc", 40, "$14.00"))   # typed, saved, price of a $10 item
+markup_table = []
+
+
+def scenario_library(base):
+    def item(key, name, markup):
+        return {"id": key, "name": name, "unit": "each", "cost": 10, "markup": markup, "source": "custom", "url": None}
+    rows = [item("T%d" % i, name, 40) for i, name in enumerate(TRICKY)]
+    rows += [item("%s%d" % (kind, i), "%s item %d" % (kind, i), 33) for kind in ("Edit", "Row") for i in range(len(MARKUPS))]
+    run = Run(base, library=rows)
+
+    def window():
+        run.ev("""(async () => { await openAccountModal(); switchAcctTab(document.querySelector('#accountModal [data-panel="acctPanelLibrary"]')); return 1; })()""", True)
+        time.sleep(0.3)
+
+    def put(selector, value):
+        run.ev("(() => { const e = document.querySelector(%s); e.type = 'text'; e.value = %s; return 1; })()" % (json.dumps(selector), json.dumps(value)))
+
+    def estimate_row(name=None):
+        """Adds a materials row to the estimate and marks it zRow."""
+        run.ev("""(() => { closeModal('accountModal'); document.querySelectorAll('#zRow').forEach(r => r.remove());
+            addRow('materialsBody', 'materialsMarkup', 'materialsSubtotal', 'sumMaterials');
+            document.querySelector('#materialsBody tr:last-child').id = 'zRow'; return 1; })()""")
+        time.sleep(0.3)
+
+    def click_save(selector, method):
+        run.ev("window.__net.length = 0; 1")
+        clicked = click(run, selector); time.sleep(0.5)
+        sent = [r for r in run.ev("window.__net") if r["path"] == "/rest/v1/custom_materials" and r["method"] == method]
+        return json.loads(sent[0]["body"]).get("markup") if clicked and len(sent) == 1 else "not saved"
+
+    def in_estimate(name):
+        """The item picked from a new row's suggestions: the row's markup and unit price."""
+        estimate_row()
+        return run.ev("""(name => { const input = document.querySelector('#zRow .item-name-input'); input.value = name; input.dispatchEvent(new Event('input'));
+            const li = [...document.querySelectorAll('#zRow .lib-typeahead-item')].find(x => x.querySelector('.lib-ta-name').textContent === name);
+            if (!li) return null; li.dispatchEvent(new MouseEvent('mousedown'));
+            return [document.querySelector('#zRow .markup-row-input').value, document.querySelector('#zRow .retail-display').textContent]; })(%s)""" % json.dumps(name))
+
+    try:
+        run.go("/estimate.html", 2.5)
+        window()
+        names = run.ev("[...document.querySelectorAll('#libTableBody tr')].map(tr => [...tr.querySelectorAll('button')].map(b => b.getAttribute('aria-label')))")
+        wanted = [["Save changes, " + r["name"], "Delete, " + r["name"]] for r in rows]
+        check("library: the two row buttons are named with what they do and the item", names == wanted, names[:2])
+
+        for row in rows[:len(TRICKY)]:
+            del run.thrown[:]
+            run.ev("window.__net.length = 0; window.__confirms.length = 0; window.__errs.length = 0; 1")
+            clicked = click(run, 'tr[data-lib-id="%s"] .btn-lib-del' % row["id"]); time.sleep(0.5)
+            question, sent = run.ev("window.__confirms"), hit(run.ev("window.__net"), "DELETE", "/rest/v1/custom_materials", "id=eq." + row["id"])
+            gone = run.ev("!document.querySelector('tr[data-lib-id=\"%s\"]')" % row["id"])
+            errs = run.errors()
+            check("library: %s is deleted, after asking with its name as typed" % row["name"],
+                  clicked and question == ['Delete "%s" from your library?' % row["name"]] and len(sent) == 1 and gone and not errs, {"asked": question, "sent": len(sent), "errors": errs[:2]})
+
+        for i, (typed, saved, price) in enumerate(MARKUPS):
+            window()
+            put("#libNewName", "Added item %d" % i); put("#libNewCost", "10"); put("#libNewMarkup", typed)
+            added = click_save('button[onclick="addLibraryItemFromForm()"]', "POST")
+            put('tr[data-lib-id="Edit%d"] [data-field="markup"]' % i, typed)
+            edited = click_save('tr[data-lib-id="Edit%d"] .btn-lib-save' % i, "PATCH")
+            estimate_row()
+            put("#zRow .item-name-input", "New from row %d" % i); put("#zRow .cost-input", "10"); put("#zRow .markup-row-input", typed)
+            made = click_save("#zRow .btn-save-lib", "POST")
+            estimate_row()
+            put("#zRow .item-name-input", "Row item %d" % i); put("#zRow .cost-input", "10"); put("#zRow .markup-row-input", typed)
+            updated = click_save("#zRow .btn-save-lib", "PATCH")
+            for way, got, name in (("added from the form", added, "Added item %d" % i), ("edited in the table", edited, "Edit item %d" % i),
+                                   ("saved from a new estimate row", made, "New from row %d" % i), ("saved over an item from an estimate row", updated, "Row item %d" % i)):
+                used_as = in_estimate(name)
+                markup_table.append({"typed": typed, "way": way, "saved": got, "in_estimate": used_as})
+                check("library: markup typed %r, %s, is saved as %d and priced %s in an estimate" % (typed, way, saved, price),
+                      got == saved and used_as == [str(saved), price], {"saved": got, "estimate": used_as})
+        check("library: no errors", not run.errors(), run.errors()[:3])
+    except Exception as e:
+        check("library ran", False, e)
+    finally:
+        run.close()
+
+
 def scenario_products_history_save_trello(base):
     run = Run(base)
     try:
@@ -595,7 +872,8 @@ def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), sip.Site); base = "http://127.0.0.1:%d" % srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        for f in (scenario_sweep, scenario_account_windows, scenario_upgrade, scenario_products_history_save_trello, scenario_email, scenario_sign_in_out):
+        for f in (scenario_sweep, scenario_account_windows, scenario_upgrade, scenario_upgrade_buttons, scenario_new_accounts, scenario_confirmation_link,
+                  scenario_slow_page, scenario_library, scenario_products_history_save_trello, scenario_email, scenario_sign_in_out):
             try:
                 f(base)
             except Exception as e:
@@ -604,7 +882,7 @@ def main():
         srv.shutdown()
     if "--json" in sys.argv:
         with open(sys.argv[sys.argv.index("--json") + 1], "w", encoding="utf-8") as fh:
-            json.dump(dict({k: sorted(v) for k, v in captured.items()}, **{"upgrade cases": cases}), fh, indent=1)
+            json.dump(dict({k: sorted(v) for k, v in captured.items()}, **{"upgrade cases": cases, "markup": markup_table}), fh, indent=1)
     print("%d of %d checks passed" % (sum(results), len(results)))
     sys.exit(0 if results and all(results) else 1)
 
