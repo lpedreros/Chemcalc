@@ -280,9 +280,9 @@
     '    </div>' +
     '    <div id="authPanelLogin">' +
     '      <p class="modal-sub">Access your saved estimates and contractor pricing.</p>' +
-    '      <label class="est-label">Email</label>' +
+    '      <label class="est-label" for="loginEmail">Email</label>' +
     '      <input type="email" id="loginEmail" class="est-input" placeholder="email@example.com" />' +
-    '      <label class="est-label mt-3">Password</label>' +
+    '      <label class="est-label mt-3" for="loginPassword">Password</label>' +
     '      <input type="password" id="loginPassword" class="est-input" placeholder="Password" />' +
     '      <p class="auth-error" id="loginError"></p>' +
     '      <button class="btn-modal-primary mt-3" onclick="doLogin()">Log In</button>' +
@@ -294,11 +294,11 @@
     '    </div>' +
     '    <div id="authPanelSignup" style="display:none;">' +
     '      <p class="modal-sub">Create a free account to save your estimates.</p>' +
-    '      <label class="est-label">Full Name</label>' +
+    '      <label class="est-label" for="signupName">Full Name</label>' +
     '      <input type="text" id="signupName" class="est-input" placeholder="Your name" />' +
-    '      <label class="est-label mt-3">Email</label>' +
+    '      <label class="est-label mt-3" for="signupEmail">Email</label>' +
     '      <input type="email" id="signupEmail" class="est-input" placeholder="email@example.com" />' +
-    '      <label class="est-label mt-3">Password</label>' +
+    '      <label class="est-label mt-3" for="signupPassword">Password</label>' +
     '      <input type="password" id="signupPassword" class="est-input" placeholder="Min. 8 characters" />' +
     '      <p class="auth-error" id="signupError"></p>' +
     '      <button class="btn-modal-primary mt-3" onclick="doSignup()">Create Account</button>' +
@@ -319,11 +319,11 @@
       '  <h4 class="acct-section-title">My Profile</h4>' +
       '  <div class="row g-3">' +
       '    <div class="col-md-6">' +
-      '      <label class="est-label">Full Name</label>' +
+      '      <label class="est-label" for="profileFullName">Full Name</label>' +
       '      <input type="text" id="profileFullName" class="est-input" placeholder="Your name" />' +
       '    </div>' +
       '    <div class="col-md-6">' +
-      '      <label class="est-label">Email</label>' +
+      '      <label class="est-label" for="profileEmail">Email</label>' +
       '      <input type="email" id="profileEmail" class="est-input" readonly />' +
       '    </div>' +
       '  </div>' +
@@ -332,11 +332,11 @@
       '    <p class="scope-hint" id="profileGoogleNote" style="display:none;">You signed in with Google. Password is managed by Google.</p>' +
       '    <div class="row g-3" id="profilePasswordFields">' +
       '      <div class="col-md-6">' +
-      '        <label class="est-label">New Password</label>' +
+      '        <label class="est-label" for="profileNewPassword">New Password</label>' +
       '        <input type="password" id="profileNewPassword" class="est-input" placeholder="Min. 8 characters" />' +
       '      </div>' +
       '      <div class="col-md-6">' +
-      '        <label class="est-label">Confirm New Password</label>' +
+      '        <label class="est-label" for="profileConfirmPassword">Confirm New Password</label>' +
       '        <input type="password" id="profileConfirmPassword" class="est-input" placeholder="Confirm password" />' +
       '      </div>' +
       '    </div>' +
@@ -378,15 +378,15 @@
       '<div class="acct-tab-panel" id="acctPanelBizInfo" style="display:none;">' +
       '  <h4 class="acct-section-title">Business Info</h4>' +
       '  <div class="row g-3">' +
-      '    <div class="col-md-6"><label class="est-label">Company Name</label><input type="text" id="bizName" class="est-input" placeholder="Your Business Name" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Tagline</label><input type="text" id="bizTagline" class="est-input" placeholder="e.g. Marine Repair Specialists" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Phone</label><input type="tel" id="bizPhone" class="est-input" placeholder="(555) 123-4567" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Email</label><input type="email" id="bizEmail" class="est-input" placeholder="you@company.com" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Website</label><input type="url" id="bizWebsite" class="est-input" placeholder="https://yoursite.com" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Address</label><input type="text" id="bizAddress" class="est-input" placeholder="123 Marina Blvd, Daytona Beach, FL" /></div>' +
-      '    <div class="col-md-6"><label class="est-label">Estimate # Prefix</label><input type="text" id="bizPrefix" class="est-input" placeholder="e.g. DMG or TE" maxlength="6" /><p class="scope-hint">Estimates will be numbered DMG-20260629-1234</p></div>' +
-      '    <div class="col-md-6"><label class="est-label">Logo URL <span class="scope-hint">(link to your logo image)</span></label><input type="url" id="bizLogoUrl" class="est-input" placeholder="https://yoursite.com/logo.png" /><p class="scope-hint">PNG, JPEG, GIF or WebP, up to 1 MB. Google Drive and Dropbox share links work if shared with "Anyone with the link".</p></div>' +
-      '    <div class="col-md-12"><label class="est-label">Custom Terms &amp; Conditions <span class="scope-hint">(replaces the standard terms on your printed estimates &mdash; leave blank to keep the default)</span></label><textarea id="bizCustomTerms" class="est-textarea" rows="8" placeholder="Paste your own Terms &amp; Conditions text here. Each clause on its own paragraph."></textarea></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizName">Company Name</label><input type="text" id="bizName" class="est-input" placeholder="Your Business Name" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizTagline">Tagline</label><input type="text" id="bizTagline" class="est-input" placeholder="e.g. Marine Repair Specialists" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizPhone">Phone</label><input type="tel" id="bizPhone" class="est-input" placeholder="(555) 123-4567" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizEmail">Email</label><input type="email" id="bizEmail" class="est-input" placeholder="you@company.com" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizWebsite">Website</label><input type="url" id="bizWebsite" class="est-input" placeholder="https://yoursite.com" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizAddress">Address</label><input type="text" id="bizAddress" class="est-input" placeholder="123 Marina Blvd, Daytona Beach, FL" /></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizPrefix">Estimate # Prefix</label><input type="text" id="bizPrefix" class="est-input" placeholder="e.g. DMG or TE" maxlength="6" /><p class="scope-hint">Estimates will be numbered DMG-20260629-1234</p></div>' +
+      '    <div class="col-md-6"><label class="est-label" for="bizLogoUrl">Logo URL <span class="scope-hint">(link to your logo image)</span></label><input type="url" id="bizLogoUrl" class="est-input" placeholder="https://yoursite.com/logo.png" /><p class="scope-hint">PNG, JPEG, GIF or WebP, up to 1 MB. Google Drive and Dropbox share links work if shared with "Anyone with the link".</p></div>' +
+      '    <div class="col-md-12"><label class="est-label" for="bizCustomTerms">Custom Terms &amp; Conditions <span class="scope-hint">(replaces the standard terms on your printed estimates &mdash; leave blank to keep the default)</span></label><textarea id="bizCustomTerms" class="est-textarea" rows="8" placeholder="Paste your own Terms &amp; Conditions text here. Each clause on its own paragraph."></textarea></div>' +
       '  </div>' +
       '  <button class="btn-modal-primary mt-4" onclick="saveBusinessInfo()">Save Business Info</button>' +
       '  <p class="modal-footer-link" id="bizSaveStatus" role="status" aria-live="polite"></p>' +
@@ -401,7 +401,7 @@
       '  <p class="modal-sub">Connect your Trello account to send estimates directly to your board.</p>' +
       '  <div class="row g-3">' +
       '    <div class="col-12" id="trelloConnectRow">' +
-      '      <label class="est-label">Trello API Key</label>' +
+      '      <label class="est-label" for="trelloApiKey">Trello API Key</label>' +
       '      <div class="trello-key-row">' +
       '        <input type="text" id="trelloApiKey" class="est-input" placeholder="Paste your Trello API key here" />' +
       '        <button class="btn-trello-auth" id="trelloAuthBtn" onclick="trelloAuthorize()">Authorize Trello &#8599;</button>' +
@@ -415,10 +415,10 @@
       '      </div>' +
       '    </div>' +
       '    <div class="col-12" id="trelloBoardRow" style="display:none;">' +
-      '      <label class="est-label">Default Board &amp; List</label>' +
+      '      <label class="est-label" for="trelloBoardSelect">Default Board &amp; List</label>' +
       '      <div class="trello-picker-row">' +
       '        <select id="trelloBoardSelect" class="est-input" onchange="trelloLoadLists()"><option value="">- Select a board -</option></select>' +
-      '        <select id="trelloListSelect" class="est-input" onchange="trelloSaveBoardList()"><option value="">- Select a list -</option></select>' +
+      '        <select id="trelloListSelect" aria-label="Default list" class="est-input" onchange="trelloSaveBoardList()"><option value="">- Select a list -</option></select>' +
       '      </div>' +
       '      <button class="btn-trello-load" onclick="trelloLoadBoards()">&#8635; Refresh Boards</button>' +
       '    </div>' +
@@ -433,12 +433,12 @@
       '  <h4 class="acct-section-title">Materials Library <span class="pro-badge-inline">Pro</span></h4>' +
       '  <p class="modal-sub">Save your go-to materials and paint products. Start typing in any item name field to search your library.</p>' +
       '  <div class="lib-add-form row g-2 mb-3">' +
-      '    <div class="col-12 col-md-4"><input type="text" id="libNewName" class="est-input" placeholder="Item name (required)" /></div>' +
-      '    <div class="col-6 col-md-2"><select id="libNewType" class="est-input"><option value="material">Material</option><option value="paint">Paint</option><option value="other">Other</option></select></div>' +
-      '    <div class="col-6 col-md-1"><input type="text" id="libNewUnit" class="est-input" placeholder="Unit" value="each" /></div>' +
-      '    <div class="col-6 col-md-2"><input type="number" id="libNewCost" class="est-input" placeholder="Cost $" min="0" step="0.01" /></div>' +
-      '    <div class="col-6 col-md-1"><input type="number" id="libNewMarkup" class="est-input" placeholder="Markup %" value="40" min="0" step="1" /></div>' +
-      '    <div class="col-12 col-md-3"><input type="url" id="libNewUrl" class="est-input" placeholder="Buy URL (optional)" /></div>' +
+      '    <div class="col-12 col-md-4"><input type="text" id="libNewName" aria-label="Item name (required)" class="est-input" placeholder="Item name (required)" /></div>' +
+      '    <div class="col-6 col-md-2"><select id="libNewType" aria-label="Item type" class="est-input"><option value="material">Material</option><option value="paint">Paint</option><option value="other">Other</option></select></div>' +
+      '    <div class="col-6 col-md-1"><input type="text" id="libNewUnit" aria-label="Unit" class="est-input" placeholder="Unit" value="each" /></div>' +
+      '    <div class="col-6 col-md-2"><input type="number" id="libNewCost" aria-label="Cost $" class="est-input" placeholder="Cost $" min="0" step="0.01" /></div>' +
+      '    <div class="col-6 col-md-1"><input type="number" id="libNewMarkup" aria-label="Markup %" class="est-input" placeholder="Markup %" value="40" min="0" step="1" /></div>' +
+      '    <div class="col-12 col-md-3"><input type="url" id="libNewUrl" aria-label="Buy URL (optional)" class="est-input" placeholder="Buy URL (optional)" /></div>' +
       '    <div class="col-12 col-md-2"><button class="btn-modal-secondary w-100" onclick="addLibraryItemFromForm()">+ Add Item</button></div>' +
       '  </div>' +
       '  <p class="lib-status" id="libStatus"></p>' +
