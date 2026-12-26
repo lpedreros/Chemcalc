@@ -6,6 +6,8 @@
 *.ts text eol=lf
 *.mjs text eol=lf
 *.sql text eol=lf
+*.xml text eol=lf
+*.txt text eol=lf
 testing/icons/chemcalc-icon*.svg -text
 # Font files and their licences keep their exact bytes on every checkout.
 testing/vendor/lettering-fonts/* -text
