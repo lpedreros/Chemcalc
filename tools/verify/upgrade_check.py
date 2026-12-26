@@ -7,7 +7,8 @@ Runs the pages in headless Chrome/Edge (extensions off) against the fake project
 opened. Covers Upgrade to Pro on the estimator: signed out, signed in from either window, from other pages, two clicks, a
 failed answer and the Back button. It drives each page's upgrade button, a favorite star, the History button, the
 ?upgrade=monthly and ?upgrade=annual addresses and the confirmation link of a new account, signed out, Free and Pro, and
-reads the address a sign-up asks to return to.
+reads the address a sign-up asks to return to. The guard lines drive the same buttons for an account that has Pro, one
+whose profile cannot be read, one whose profile is slow to load, a Free one and a signed-out visitor.
 CHEMCALC_SITE points it at another tree. DevTools port 9383.
 """
 import sys
@@ -15,7 +16,7 @@ sys.dont_write_bytecode = True
 import http.server, json, threading, time
 
 import save_in_place_check as sip
-from supabase_fake import KEY, SESSION, Run, check, click, close_browser, hit, results
+from supabase_fake import KEY, READY, SESSION, Run, check, click, close_browser, hit, results
 
 sip.PORT = 9383
 
@@ -481,11 +482,119 @@ def scenario_slow_page(base):
         server.shutdown()
 
 
+UNREAD = "We couldn't load your account. Please reload the page and try again."
+SLOW_MS = 2500   # how long a slow profile takes to arrive
+# The visitor is signed in and the windows are there; the profile is not necessarily read.
+SIGNED_IN = "document.readyState === 'complete' && !!getUser() && !!document.getElementById('accountModal')"
+
+
+def page_button(run):
+    """A page's Upgrade to Pro button, which calls startUpgrade()."""
+    click(run, "#helpFloatBtn")
+    run.ev("document.querySelectorAll('#helpModal .help-modal-section').forEach(s => s.classList.toggle('active', s.id === 'helpContentFree')); 1")
+    click(run, HELP_BUY)
+
+
+def estimator_checkout(run, by_button=True):
+    """The estimator's upgrade window, from its own button or, where the page hides that, by script; then its checkout button."""
+    if by_button:
+        click(run, TOOLBAR)
+    else:
+        run.ev("openModal('upgradeModal'); 1")
+    click(run, BUY)
+
+
+def account_checkout(run):
+    open_subscription(run)
+    click(run, ACCT_BUY)
+
+
+def scenario_guard(base):
+    def line(name, run, s, shown, said, requests, before=True):
+        """What is open, what was said and how many checkouts were asked for."""
+        seen = {"windows": s["windows"], "alerts": s["alerts"], "requests": len(s["sent"])}
+        cases.append(dict({"case": "guard, " + name}, **seen))
+        errs = run.errors()
+        ok = before and seen == {"windows": shown, "alerts": said, "requests": requests} and not errs
+        check("guard, " + name, ok, dict(seen, errors=errs[:2], before=before))
+
+    def steps(name, body, page="/estimate.html", **cfg):
+        cfg.setdefault("profile", sip.FREE)
+        run = Run(base, **cfg)
+        try:
+            run.go(page, ready=SIGNED_IN if cfg.get("profileMs") and cfg.get("signed_in", True) else READY)
+            body(run, name)
+        except Exception as e:
+            check("guard, %s ran" % name, False, e)
+        finally:
+            run.close()
+
+    def offer(press, shown, requests):
+        """An account that is offered Pro: nothing is said."""
+        def body(run, name):
+            press(run)
+            s = state(run, sent(requests) if requests else windows(*shown), 0.2)
+            line(name, run, s, shown, [], requests)
+        return body
+
+    def closed(press, said, turned_pro=False):
+        """No offer is left on screen and nothing is sent."""
+        def body(run, name):
+            if turned_pro:
+                run.ev("window.__profile = %s; 1" % json.dumps(sip.PRO))
+            press(run)
+            s = state(run, (lambda s: s["alerts"] and not s["windows"]) if said else windows(), PROOF)
+            line(name, run, s, [], said, 0)
+        return body
+
+    def slow(press, shown, requests):
+        """Pressed before the profile arrives: nothing is said or sent until it has."""
+        def body(run, name):
+            press(run)
+            early = state(run, quiet=0.5)
+            waiting = not early["alerts"] and not early["sent"] and "login" not in early["windows"]
+            time.sleep(SLOW_MS / 1000)
+            s = state(run, sent(requests) if requests else windows(*shown), PROOF)
+            line(name, run, s, shown, [], requests, before=waiting)
+        return body
+
+    def after_sign_in(shown, said):
+        """Upgrade to Pro while signed out, then a password sign-in."""
+        def body(run, name):
+            estimator_checkout(run)
+            s = sign_in(run, (lambda s: s["alerts"]) if said else windows(*shown))
+            line(name, run, s, shown, said, 0)
+        return body
+
+    services = "/services.html"
+    pro_estimator = lambda run: estimator_checkout(run, by_button=False)
+    steps("Free, a page's upgrade button: the account window, nothing said or sent", offer(page_button, ["account"], 0), services)
+    steps("Free, the estimator's checkout button: one request, nothing said", offer(estimator_checkout, ["upgrade"], 1))
+    steps("Free, the account window's checkout button: one request, nothing said", offer(account_checkout, ["account"], 1))
+    steps("signed out, a page's upgrade button: the sign-in window, nothing sent", offer(page_button, ["login"], 0), services, signed_in=False)
+    steps("signed out, the estimator's checkout button: the sign-in window, nothing sent", offer(estimator_checkout, ["login"], 0), signed_in=False)
+
+    steps("Pro, a page's upgrade button: nothing opens", closed(page_button, []), services, profile=sip.PRO)
+    steps("Pro, the estimator's checkout button: its window closes, nothing sent", closed(pro_estimator, []), profile=sip.PRO)
+    steps("Pro since the page loaded, the estimator's checkout button: its window closes, nothing sent", closed(estimator_checkout, [], turned_pro=True))
+    steps("Pro since the page loaded, the account window's checkout button: the window closes, nothing sent", closed(account_checkout, [], turned_pro=True))
+
+    steps("profile not readable, a page's upgrade button: the message and no offer", closed(page_button, [UNREAD]), services, profileFails=True)
+    steps("profile not readable, the estimator's checkout button: the message, its window closes, nothing sent", closed(estimator_checkout, [UNREAD]), profileFails=True)
+    steps("profile not readable, the account window's checkout button: the message, the window closes, nothing sent", closed(account_checkout, [UNREAD]), services, profileFails=True)
+    steps("profile not readable, signing in after Upgrade to Pro: the message and no offer", after_sign_in([], [UNREAD]), signed_in=False, profileFails=True)
+
+    steps("profile slow to load, Free, a page's upgrade button: waits, then the account window, nothing said", slow(page_button, ["account"], 0), services, profileMs=SLOW_MS)
+    steps("profile slow to load, Free, the estimator's checkout button: waits, then one request, nothing said", slow(estimator_checkout, ["upgrade"], 1), profileMs=SLOW_MS)
+    steps("profile slow to load, Pro, the estimator's checkout button: waits, then its window closes, nothing sent", slow(estimator_checkout, [], 0), profile=sip.PRO, profileMs=SLOW_MS)
+    steps("profile slow to load, Free, signing in after Upgrade to Pro: waits, then the offer, nothing said", after_sign_in(["upgrade"], []), signed_in=False, profileMs=SLOW_MS)
+
+
 def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), sip.Site); base = "http://127.0.0.1:%d" % srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        for f in (scenario_upgrade, scenario_upgrade_buttons, scenario_new_accounts, scenario_confirmation_link, scenario_slow_page):
+        for f in (scenario_upgrade, scenario_upgrade_buttons, scenario_new_accounts, scenario_confirmation_link, scenario_slow_page, scenario_guard):
             try:
                 f(base)
             except Exception as e:

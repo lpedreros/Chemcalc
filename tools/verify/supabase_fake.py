@@ -80,7 +80,12 @@ FAKE = r"""
       if (req.method === 'POST') lib.push(row); else lib[at] = row;
       return json(single ? row : [row], req.method === 'POST' ? 201 : 200);
     }
-    if (p === '/rest/v1/profiles') return json(single ? cfg.profile : [cfg.profile]);
+    if (p === '/rest/v1/profiles') {
+      if (cfg.profileMs) await new Promise(done => setTimeout(done, cfg.profileMs));
+      if (cfg.profileFails) return json({ code: 'XX000', message: 'the profile cannot be read' }, 400);
+      const profile = window.__profile || cfg.profile;   // a case sets __profile to change the account after the page has loaded
+      return json(single ? profile : [profile]);
+    }
     if (p === '/rest/v1/affiliate_materials') return json(cfg.materials);
     if (p === '/rest/v1/estimates') {
       if (req.method === 'GET') return json(single ? { estimate_data: cfg.saved } : cfg.rows);
