@@ -3833,6 +3833,14 @@ body,
   .site-header-dark .nav-auth-login,
   .site-header-dark .nav-auth-name { width: 100%; justify-content: center; }
 }
+/* From 992px to 1199px the menu is set closer, to stay on one line beside the
+   brand. A long first name is cut short with an ellipsis. */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .site-header-inner { column-gap: 0.75rem; padding-left: 1rem; padding-right: 1rem; }
+  .site-header-dark .nav { gap: 0; }
+  .site-header-dark .nav a { padding-left: 0.45rem; padding-right: 0.45rem; }
+  .site-header-dark .nav-auth-name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+}
 /* Cancels the body's own left/right margin (1em by default, 0 at <=575.98px),
    leaving the full-bleed bar with no gap down each side. */
 @media (max-width: 575.98px) {
@@ -6226,3 +6234,355 @@ h2.trello-setup-title{
 .mp-affiliate-list .mp-note{margin:.4rem 0 .2rem;}
 /* The heading of the email box under calculator results is body-text size. */
 .email-capture-box h3{font-size:1rem;}
+
+/* ============================================================
+   LETTERING CREATOR PAGE-SPECIFIC STYLES (lettering.html)
+   Reuses .mp-hero, .mp-card, .mp-panel, .mp-btn, .mp-unit-toggle, .mp-select,
+   .mp-input, .mp-input-label, .mp-field-head, .mp-section-title, .mp-card-grid
+   and the .modal-* windows. Page parts are namespaced under .lc-*.
+   From 1000px wide the proof panel fits the window beside the steps. Under
+   1000px the proof and price bar (.lc-mini) stays at the top and the panel
+   holds the job specs: beside the steps from 872px, below them under that.
+   Up to 760px wide the panel is the order, the fonts scroll sideways in two
+   rows and the piece choices sit two to a row. --lc-bar-h is the bar's height,
+   set by the page's script, and --lc-mh the tallest a preview is drawn, read by
+   it.
+   ============================================================ */
+.lc-page{font-family:var(--chrome-font-sans);}
+.lc-page [hidden]{display:none !important;}
+.lc-locked{overflow:hidden;}
+.lc-main button,.lc-main input,.lc-main textarea{font-family:inherit;}
+.lc-main button:focus-visible,.lc-main input:focus-visible,.lc-main textarea:focus-visible,
+.lc-main a:focus-visible,.lc-hero a:focus-visible,.lc-table-wrap:focus-visible,
+.modal-box .lc-form :focus-visible,.modal-box .modal-actions button:focus-visible{
+  outline:3px solid var(--chrome-signal-400);outline-offset:2px;
+}
+
+/* ---------- Title band ---------- */
+.lc-hero{display:flex;flex-direction:column;gap:.875rem;}
+.lc-hero > *{margin:0;}
+.lc-hero .mp-hero-tagline{font-size:1.25rem;font-weight:600;}
+.lc-hero .mp-hero-copy{font-size:1rem;max-width:42.5rem;color:#A9BCC0;}
+.lc-kicker{font-family:var(--chrome-font-mono);font-size:.75rem;font-weight:600;letter-spacing:.16em;color:var(--chrome-sea-400);}
+.lc-kicker--light{color:var(--chrome-sea-600);margin:0 0 -.625rem;}
+.lc-hero-links{display:flex;flex-wrap:wrap;gap:.625rem;margin-top:.5rem;}
+.lc-hero-tag{
+  display:inline-flex;align-items:center;min-height:2.75rem;padding:0 .875rem;border-radius:10px;
+  background:var(--chrome-ink-800);color:#C9D6D8;font-size:.8125rem;font-weight:500;
+}
+
+/* ---------- Layout: the steps on the left, the proof beside them ---------- */
+.mp-canvas > main.lc-main{display:flex;flex-wrap:wrap;align-items:flex-start;gap:1.5rem;color:var(--chrome-ink-950);}
+.lc-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1.25rem;}
+.lc-row{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;}
+.lc-row--between{justify-content:space-between;}
+.lc-row--baseline{align-items:baseline;}
+.lc-stack{display:flex;flex-direction:column;gap:.125rem;min-width:0;}
+.lc-stack--gap{gap:.75rem;}
+.lc-divide{border-top:1px solid var(--chrome-paper-line);padding-top:.875rem;}
+.lc-box{border:1px solid var(--chrome-paper-line);border-radius:12px;padding:.75rem .875rem;}
+.lc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(13.75rem,1fr));gap:.875rem;}
+.lc-grid .lc-stack{gap:.375rem;}
+.lc-grid--shadow{grid-template-columns:repeat(auto-fit,minmax(12.5rem,1fr));gap:.75rem;}
+
+/* ---------- Step cards ---------- */
+.mp-card.lc-card{display:flex;flex-direction:column;gap:1rem;border-radius:16px;padding:1.375rem;}
+.lc-card .mp-field-head{align-items:center;margin-bottom:0;}
+.mp-field-icon.lc-field-icon{width:2.25rem;height:2.25rem;border-radius:10px;background:var(--chrome-signal-50);color:var(--chrome-signal-600);}
+.mp-field-icon.lc-field-icon svg{width:1.25rem;height:1.25rem;}
+.lc-card .mp-field-title{font-size:1rem;font-weight:700;line-height:1.3;}
+.lc-card .mp-field-hint{margin:.125rem 0 0;color:var(--chrome-ink-500);}
+
+/* ---------- Choice buttons: piece, vinyl, install or ship, font ---------- */
+.lc-choices{display:grid;gap:.75rem;}
+.lc-choices--types{grid-template-columns:repeat(auto-fit,minmax(8.75rem,1fr));}
+.lc-choices--materials{grid-template-columns:repeat(auto-fit,minmax(11.875rem,1fr));}
+.lc-choices--two{grid-template-columns:repeat(auto-fit,minmax(13.75rem,1fr));}
+.lc-choice{
+  display:flex;flex-direction:column;align-items:flex-start;gap:.375rem;min-width:0;min-height:6.25rem;
+  text-align:left;padding:.875rem;border-radius:12px;border:2px solid var(--chrome-paper-line);
+  background:#fff;color:var(--chrome-ink-950);cursor:pointer;
+}
+.lc-choices--materials .lc-choice{min-height:7.375rem;}
+.lc-choice[aria-pressed="true"]{border-color:var(--chrome-signal-500);background:var(--chrome-signal-50);}
+.lc-choice:disabled{opacity:.45;cursor:not-allowed;}
+.lc-choice-title{font-size:.9375rem;font-weight:700;line-height:1.3;}
+.lc-choice-sub{font-size:.8125rem;line-height:1.45;color:var(--chrome-ink-500);}
+.lc-choice[aria-pressed="true"] .lc-choice-sub{color:var(--chrome-ink-600);}
+.lc-choice-tag{margin-top:auto;font-family:var(--chrome-font-mono);font-size:.75rem;font-weight:600;color:#8A4D0E;}
+
+.lc-check{display:flex;align-items:center;gap:.625rem;min-height:2.75rem;margin:0;font-size:.875rem;font-weight:600;color:var(--chrome-ink-700);cursor:pointer;}
+.lc-check input{flex:none;width:1.25rem;height:1.25rem;accent-color:var(--chrome-signal-500);}
+.lc-info{display:flex;align-items:flex-start;gap:.625rem;background:var(--chrome-paper-muted);border:1px solid var(--chrome-paper-line);border-radius:10px;padding:.75rem .875rem;}
+.lc-info p{margin:0;font-size:.8125rem;line-height:1.5;color:var(--chrome-ink-600);}
+.lc-info svg{flex:none;width:1.125rem;height:1.125rem;margin-top:1px;color:var(--chrome-sea-500);}
+.lc-info--split{flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:.8125rem;color:var(--chrome-ink-600);}
+.lc-info--split strong{font-family:var(--chrome-font-mono);color:var(--chrome-ink-950);}
+
+.mp-input-label.lc-label{display:flex;flex-direction:column;gap:.375rem;margin:0;font-size:.8125rem;color:var(--chrome-ink-700);}
+.mp-select.lc-textarea{resize:none;font-size:1rem;line-height:1.4;border-radius:10px;}
+.mp-select.lc-text{height:3rem;font-size:1rem;border-radius:10px;}
+.lc-warn{margin:0;padding:.625rem .75rem;border-radius:10px;background:var(--chrome-signal-50);color:#8A4D0E;font-size:.8125rem;font-weight:600;line-height:1.5;}
+.lc-row-label,.lc-field-label{margin:0;font-size:.8125rem;font-weight:600;color:var(--chrome-ink-700);}
+.lc-grid--shadow .lc-field-label{font-size:.75rem;}
+.lc-row-title{font-size:.875rem;font-weight:700;}
+.lc-small{margin:0;font-size:.75rem;line-height:1.5;color:var(--chrome-ink-500);}
+.lc-body{margin:0;font-size:.8125rem;line-height:1.5;color:var(--chrome-ink-600);}
+
+.lc-swipe{display:none;margin:0;font-size:.8125rem;color:var(--chrome-ink-500);}
+.lc-fonts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.375rem,1fr));gap:.625rem;}
+.lc-fonts::-webkit-scrollbar{height:8px;}
+.lc-fonts::-webkit-scrollbar-thumb{background:#C9D6D8;border-radius:8px;}
+.lc-choice.lc-font{height:5rem;min-height:0;justify-content:space-between;gap:0;overflow:hidden;padding:.625rem .75rem;}
+.lc-font-sample{height:2.25rem;line-height:2.25rem;margin-left:-6px;padding-left:6px;font-size:1.5rem;white-space:nowrap;}
+.lc-font-name{font-family:var(--chrome-font-mono);font-size:.6875rem;color:var(--chrome-ink-600);white-space:nowrap;}
+
+/* ---------- Segmented controls (.mp-unit-toggle with a light selected button) ---------- */
+.mp-unit-toggle.lc-seg{gap:4px;padding:4px;border:none;border-radius:10px;background:var(--chrome-paper);}
+.lc-seg .mp-unit-btn{min-height:2.5rem;padding:0 .875rem;border-radius:8px;font-family:var(--chrome-font-sans);font-size:.8125rem;font-weight:600;}
+.lc-seg .mp-unit-btn[aria-pressed="true"]{background:#fff;color:var(--chrome-ink-950);box-shadow:0 1px 2px rgba(4,20,26,.14);}
+.lc-seg--fill .mp-unit-btn{flex:1;padding:0 .625rem;}
+.lc-seg--arrows .mp-unit-btn{font-size:1rem;}
+.lc-seg--steps .mp-unit-btn{width:2.75rem;padding:0;background:#fff;color:var(--chrome-ink-700);font-size:1.125rem;}
+.lc-seg-value{align-self:center;min-width:3rem;text-align:center;font-family:var(--chrome-font-mono);font-size:.875rem;font-weight:600;}
+
+/* ---------- Outlines and colors ---------- */
+.lc-outlines{display:flex;flex-direction:column;gap:1rem;}
+.lc-outlines:empty{display:none;}
+.lc-outlines .lc-row{justify-content:space-between;}
+.lc-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;}
+.lc-mono-note{font-family:var(--chrome-font-mono);font-size:.75rem;color:var(--chrome-ink-500);}
+.lc-remove{width:2.75rem;height:2.75rem;border:1px solid var(--chrome-paper-line);border-radius:10px;background:#fff;color:var(--chrome-ink-600);font-size:1.375rem;line-height:1;cursor:pointer;}
+.lc-add{min-height:2.75rem;border:1px dashed var(--chrome-ink-600);border-radius:12px;background:var(--chrome-paper-muted);color:var(--chrome-ink-700);font-size:.875rem;font-weight:600;cursor:pointer;}
+.lc-add:disabled{opacity:.45;cursor:not-allowed;}
+.lc-targets,.lc-swatches{display:flex;flex-wrap:wrap;gap:.5rem;}
+.lc-target{display:inline-flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 .875rem 0 .5rem;border:2px solid var(--chrome-paper-line);border-radius:999px;background:#fff;color:var(--chrome-ink-950);font-size:.8125rem;font-weight:600;cursor:pointer;}
+.lc-target[aria-pressed="true"]{border-color:var(--chrome-signal-500);}
+.lc-target-dot{width:1.625rem;height:1.625rem;border:1px solid rgba(4,20,26,.25);border-radius:50%;}
+.lc-palette-name{font-size:.8125rem;color:var(--chrome-ink-600);}
+.lc-palette-name strong{color:var(--chrome-ink-950);}
+.lc-bad{display:flex;flex-wrap:wrap;align-items:center;gap:.625rem;padding:.625rem .75rem;border:1px solid #F2C27A;border-radius:10px;background:var(--chrome-signal-50);color:var(--chrome-ink-950);font-size:.8125rem;line-height:1.5;}
+.lc-bad > span{flex:1;min-width:13.75rem;}
+.lc-bad-btn{min-height:2.5rem;padding:0 .875rem;border:1px solid var(--chrome-signal-500);border-radius:8px;background:#fff;color:var(--chrome-ink-950);font-size:.8125rem;font-weight:600;cursor:pointer;}
+.lc-swatch{width:2.5rem;height:2.5rem;padding:0;border:1px solid rgba(4,20,26,.25);border-radius:8px;font-size:.75rem;line-height:1;cursor:pointer;}
+.lc-swatch[aria-pressed="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--chrome-signal-500);}
+.lc-pick{display:flex;align-items:center;gap:.75rem;margin:0;font-size:.875rem;font-weight:600;color:var(--chrome-ink-700);}
+.lc-pick input{width:6rem;height:3rem;padding:3px;border:1px solid var(--chrome-paper-line);border-radius:10px;background:#fff;}
+
+/* ---------- Size and delivery ---------- */
+.lc-stepper{display:flex;align-items:center;height:3rem;overflow:hidden;border:1px solid var(--chrome-paper-line);border-radius:10px;background:var(--chrome-paper-muted);}
+.lc-stepper button{flex:none;width:3rem;height:3rem;border:none;background:transparent;color:var(--chrome-ink-700);font-size:1.375rem;cursor:pointer;}
+.lc-stepper button:disabled{opacity:.35;cursor:not-allowed;}
+.lc-stepper .mp-input{flex:1;min-width:0;height:2.875rem;padding:0;border:none;background:transparent;text-align:center;font-family:var(--chrome-font-mono);font-size:1rem;font-weight:600;}
+.lc-main .lc-stepper button:focus-visible,.lc-main .lc-stepper input:focus-visible{outline-offset:-3px;}
+.lc-stepper--sets{width:max-content;}
+.lc-qty{min-width:3rem;text-align:center;font-family:var(--chrome-font-mono);font-size:1rem;font-weight:600;}
+.lc-zip{max-width:17.5rem;}
+.lc-zip .mp-input{height:3rem;font-size:1rem;border-radius:10px;}
+.lc-zip .mp-input::placeholder{color:var(--chrome-ink-600);}
+.lc-zip-note{margin:0;padding:.625rem .75rem;border-radius:10px;background:#E8F3F3;color:var(--chrome-ink-700);font-size:.875rem;font-weight:600;line-height:1.5;}
+
+/* ---------- Live proof: as tall as the window, and only the job specs scroll ---------- */
+.mp-panel.lc-proof{
+  flex:0 0 23.75rem;min-width:0;align-self:flex-start;position:sticky;top:1rem;box-sizing:border-box;
+  display:flex;flex-direction:column;gap:.875rem;max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem);overflow-y:auto;
+  padding:1.25rem 1.5rem 1.5rem;border-radius:20px;
+  background:var(--chrome-ink-900);box-shadow:var(--chrome-shadow-lift);color:#fff;
+}
+.lc-proof > *{flex-shrink:0;}
+.lc-proof > .lc-specs{flex-shrink:1;min-height:4.5rem;}
+.lc-specs{
+  display:flex;flex-direction:column;gap:.875rem;overflow-y:auto;margin:0 -.875rem 0 -.375rem;padding:0 .875rem 0 .375rem;
+  scrollbar-width:thin;scrollbar-color:var(--chrome-ink-500) transparent;
+}
+.lc-specs > *{flex-shrink:0;}
+@media print{
+  .mp-panel.lc-proof{position:static;max-height:none;overflow:visible;}
+  .lc-specs{overflow:visible;}
+}
+.lc-specs:focus-visible{outline:3px solid var(--chrome-signal-400);outline-offset:-3px;}
+.lc-proof-title{margin:0;font-family:var(--chrome-font-sans);font-size:1.125rem;font-weight:700;line-height:1.3;color:#fff;}
+.lc-t-bar,.lc-t-phone{display:none;}
+.lc-pill{padding:.375rem .75rem;border-radius:999px;background:rgba(94,224,166,.14);color:var(--chrome-on-500);font-family:var(--chrome-font-mono);font-size:.6875rem;font-weight:600;letter-spacing:.06em;}
+.lc-pill.is-low{background:rgba(242,166,60,.16);color:var(--chrome-signal-400);}
+.lc-stage{--lc-mh:200;display:flex;align-items:center;justify-content:center;min-height:13.125rem;overflow:hidden;padding:1.5rem 1rem;border:1px solid var(--chrome-ink-700);border-radius:14px;}
+.lc-fit{width:100%;min-width:0;display:flex;justify-content:center;}
+.lc-fit canvas{display:block;}
+.lc-dim{display:flex;align-items:center;gap:.5rem;color:#8FB3BA;font-family:var(--chrome-font-mono);font-size:.75rem;}
+.lc-dim-tick{width:1px;height:.75rem;background:#8FB3BA;}
+.lc-dim-line{flex:1;height:1px;background:var(--chrome-ink-500);}
+.lc-price{display:flex;flex-direction:column;gap:.125rem;}
+.lc-price-big{font-family:var(--chrome-font-mono);font-size:2rem;font-weight:600;line-height:1.15;color:var(--chrome-on-500);overflow-wrap:anywhere;}
+.lc-price-line{font-family:var(--chrome-font-mono);font-size:.75rem;line-height:1.6;color:#A9BCC0;}
+.lc-order{display:flex;flex-direction:column;gap:.5rem;}
+.lc-cta-note{margin:0;font-size:.75rem;line-height:1.5;color:#A9BCC0;text-align:center;}
+.lc-cta-why{margin:0;font-size:.8125rem;line-height:1.5;color:var(--chrome-signal-200);text-align:center;}
+.lc-low{margin:0;padding:.625rem .75rem;border-radius:10px;background:rgba(242,166,60,.14);color:var(--chrome-signal-200);font-size:.8125rem;line-height:1.5;}
+.lc-hullrow{gap:.625rem;padding-top:1rem;border-top:1px solid var(--chrome-ink-700);}
+.lc-proof-muted{font-size:.75rem;color:#8FB3BA;}
+.lc-hulls{display:flex;flex-wrap:wrap;gap:.375rem;}
+.lc-hull{width:1.875rem;height:1.875rem;padding:0;border:1px solid rgba(255,255,255,.3);border-radius:8px;cursor:pointer;}
+.lc-hull[aria-pressed="true"]{box-shadow:0 0 0 2px var(--chrome-ink-900),0 0 0 4px var(--chrome-signal-400);}
+.lc-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.625rem;}
+.lc-stat{display:flex;flex-direction:column;gap:.25rem;padding:.75rem .875rem;border-radius:12px;background:var(--chrome-ink-800);}
+.lc-eyebrow{font-family:var(--chrome-font-mono);font-size:.6875rem;letter-spacing:.1em;color:#8FB3BA;}
+.lc-stat-value{font-family:var(--chrome-font-mono);font-size:1.125rem;font-weight:600;}
+.lc-life{margin:0;padding:.625rem .75rem;border:1px solid var(--chrome-ink-700);border-radius:10px;color:#DCE3E2;font-size:.8125rem;line-height:1.5;}
+.lc-pieces{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem;}
+.lc-piece{display:flex;align-items:center;gap:.625rem;font-size:.8125rem;color:#DCE3E2;}
+.lc-piece-dot{flex:none;width:1rem;height:1rem;border:1px solid rgba(255,255,255,.3);border-radius:4px;}
+.lc-piece-label{font-weight:600;color:#fff;}
+.lc-terms{display:flex;flex-direction:column;gap:.625rem;padding-top:1rem;border-top:1px solid var(--chrome-ink-700);}
+.lc-price-note{font-size:.8125rem;line-height:1.5;color:#A9BCC0;}
+.lc-order-note{margin:0;padding:.625rem .75rem;border-radius:10px;background:var(--chrome-ink-800);color:#DCE3E2;font-size:.8125rem;line-height:1.5;}
+.lc-proof-foot{margin:0;font-size:.75rem;line-height:1.5;color:#8FB3BA;}
+
+/* ---------- Buttons: .mp-btn in the page's action color, and a quiet one ---------- */
+.mp-btn.lc-cta,.mp-btn.lc-cta:visited,.mp-btn.lc-cta:active{min-height:3.25rem;border-radius:12px;background:var(--chrome-signal-500);color:var(--chrome-ink-950);font-size:1rem;}
+.mp-btn.lc-cta:hover{background:var(--chrome-signal-400);color:var(--chrome-ink-950);font-size:1rem;}
+.mp-btn.lc-cta:disabled{opacity:.55;cursor:not-allowed;transform:none;background:var(--chrome-signal-500);}
+.mp-btn.lc-btn-quiet,.mp-btn.lc-btn-quiet:hover,.mp-btn.lc-btn-quiet:active{min-height:3.25rem;border-radius:12px;border-color:var(--chrome-paper-line);background:#fff;color:var(--chrome-ink-700);}
+
+/* ---------- Floating buttons: put away while they would cover a preview, a price or an order button ---------- */
+.lc-page .lc-fab-away{visibility:hidden;}
+
+/* ---------- Side margins that keep the floating buttons off the panel ---------- */
+@media screen and (min-width:1000px) and (max-width:1099.98px){
+  .mp-canvas > main.lc-main{padding-left:1.5rem;padding-right:5.25rem;}
+}
+@media screen and (min-width:1100px) and (max-width:1439.98px){
+  .mp-canvas > main.lc-main,.lc-section-inner{padding-left:5.25rem;padding-right:5.25rem;}
+  .mp-hero.lc-hero{padding-left:5.25rem;padding-right:5.25rem;}
+}
+
+/* ---------- Short windows: a shorter preview leaves room for the price and the button ---------- */
+@media screen and (min-width:1000px) and (max-height:699.98px){
+  .mp-panel.lc-proof{gap:.625rem;padding-top:1rem;padding-bottom:1rem;}
+  .lc-stage{--lc-mh:130;min-height:9rem;padding:.875rem 1rem;}
+}
+@media screen and (min-width:1000px) and (max-height:579.98px){
+  .lc-stage{--lc-mh:72;min-height:6rem;padding:.625rem 1rem;}
+  .lc-price-big{font-size:1.5rem;}
+}
+
+/* ---------- Proof and price bar (under 1000px) ---------- */
+.lc-mini{display:none;}
+
+/* ---------- Florida life and the rules ---------- */
+.lc-section{background:var(--chrome-paper);border-top:1px solid var(--chrome-paper-line);color:var(--chrome-ink-950);}
+.lc-section--white{background:#fff;}
+.lc-section-inner{display:flex;flex-direction:column;gap:1rem;max-width:80rem;margin:0 auto;padding:2.75rem 1.25rem .75rem;}
+.lc-section-inner p{margin-bottom:0;}
+.lc-section--white .lc-section-inner{gap:1.25rem;padding-bottom:3.25rem;}
+@media (min-width:1024px){
+  .lc-section-inner{padding-left:2rem;padding-right:2rem;}
+}
+.lc-section .lc-small{font-size:.8125rem;color:var(--chrome-ink-600);}
+.mp-section-title.lc-section-title{margin:0;font-size:1.75rem;line-height:1.2;text-align:left;}
+.lc-section-lead{max-width:47.5rem;margin:-.625rem 0 0;font-size:.9375rem;line-height:1.6;color:var(--chrome-ink-600);}
+.lc-table-wrap{overflow-x:auto;border:1px solid var(--chrome-paper-line);border-radius:14px;background:#fff;}
+.lc-table{width:100%;min-width:35rem;margin:0;border-collapse:separate;border-spacing:0;}
+.lc-table th,.lc-table td{padding:.75rem 1rem;text-align:left;border-bottom:1px solid var(--chrome-paper-line);}
+.lc-table tbody tr:last-child th,.lc-table tbody tr:last-child td{border-bottom:none;}
+.lc-table thead th{width:27%;background:var(--chrome-paper-muted);color:var(--chrome-ink-600);font-family:var(--chrome-font-mono);font-size:.75rem;font-weight:600;letter-spacing:.08em;}
+.lc-table thead th:first-child{width:46%;}
+.lc-table tbody th{font-size:.875rem;font-weight:600;}
+.lc-table td{font-family:var(--chrome-font-mono);font-size:.875rem;color:var(--chrome-ink-700);}
+.mp-card.lc-rulecard{gap:.625rem;padding:1.25rem;border-radius:14px;background:var(--chrome-paper-muted);}
+.lc-rulecard .mp-card-title{margin:0;font-size:1rem;}
+.lc-rulecard .mp-card-text{margin:0;font-size:.875rem;}
+.lc-cite{margin-top:auto;font-family:var(--chrome-font-mono);font-size:.75rem;color:var(--chrome-ink-700);}
+
+/* ---------- Windows ---------- */
+.lc-page .modal-title{font-family:var(--chrome-font-sans);}
+.lc-confirm-warn{margin:0;font-size:.875rem;font-weight:600;line-height:1.6;color:#8A4D0E;}
+.lc-form{display:flex;flex-direction:column;gap:.75rem;}
+.lc-form .mp-input-label.lc-label{margin-bottom:.3rem;flex-direction:row;flex-wrap:wrap;gap:.3rem;}
+.lc-form .mp-select,.lc-form .mp-input{font-size:1rem;}
+.lc-form .lc-small{margin-bottom:.3rem;color:var(--chrome-ink-600);}
+.lc-need{font-weight:400;color:var(--chrome-ink-600);}
+
+/* ---------- Under 1000px: the bar holds the preview, price and order button, the panel the job specs ---------- */
+@media screen and (max-width:999.98px){
+  .mp-canvas > main.lc-main{margin-top:0;padding:0 1.5rem 2.25rem;}
+  .lc-mini{
+    display:grid;grid-template-columns:minmax(0,1fr) 15.625rem;gap:.5rem 1.125rem;align-items:center;flex:1 0 calc(100% + 3rem);box-sizing:border-box;
+    position:sticky;top:0;z-index:30;margin:0 -1.5rem;padding:.875rem 1.5rem;background:var(--chrome-ink-900);
+    box-shadow:0 10px 24px -14px rgba(4,20,26,.7);
+  }
+  .lc-mini-stage{--lc-mh:112;display:flex;align-items:center;justify-content:center;height:8.25rem;overflow:hidden;padding:.5rem .75rem;border:1px solid var(--chrome-ink-700);border-radius:10px;}
+  .lc-mini-info{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:.625rem;min-width:0;color:#fff;}
+  .lc-mini-price{font-family:var(--chrome-font-mono);font-size:1.5rem;font-weight:600;line-height:1.2;color:var(--chrome-on-500);overflow-wrap:anywhere;}
+  .lc-mini-size{font-family:var(--chrome-font-mono);font-size:.75rem;color:#A9BCC0;}
+  .lc-mini-line{font-size:.75rem;line-height:1.4;color:#A9BCC0;}
+  .lc-mini-why{grid-column:1 / -1;font-size:.75rem;line-height:1.4;color:var(--chrome-signal-200);text-align:center;}
+  .mp-btn.lc-cta.lc-mini-order,.mp-btn.lc-cta.lc-mini-order:visited,.mp-btn.lc-cta.lc-mini-order:hover,.mp-btn.lc-cta.lc-mini-order:active{
+    min-height:3rem;padding:0 1rem;border-radius:10px;font-size:.9375rem;
+  }
+  .mp-btn.lc-cta.lc-mini-btn{display:none;}
+  .lc-col{flex-basis:100%;}
+  .mp-panel.lc-proof{flex:1 1 100%;position:static;max-height:none;overflow:visible;scroll-margin-top:calc(var(--lc-bar-h, 10rem) + .75rem);}
+  .lc-proof > .lc-specs{min-height:0;}
+  .lc-specs{overflow:visible;}
+  .lc-proof .lc-stage,.lc-proof .lc-dim,.lc-proof .lc-price,.lc-proof .lc-cta,.lc-proof .lc-cta-why{display:none;}
+  .lc-t-wide{display:none;}
+  .lc-t-bar{display:inline;}
+}
+/* the job specs beside the steps, under the bar */
+@media screen and (min-width:872px) and (max-width:999.98px){
+  .mp-canvas > main.lc-main{padding-right:5.25rem;}
+  .lc-mini{flex-basis:calc(100% + 6.75rem);margin-right:-5.25rem;padding-right:5.25rem;}
+  .lc-col{flex:1 1 0;}
+  .mp-panel.lc-proof{
+    flex:0 0 18.75rem;position:sticky;top:calc(var(--lc-bar-h, 11rem) + .75rem);
+    max-height:calc(100vh - var(--lc-bar-h, 11rem) - 1.5rem);max-height:calc(100dvh - var(--lc-bar-h, 11rem) - 1.5rem);overflow-y:auto;
+    scrollbar-width:thin;scrollbar-color:var(--chrome-ink-500) transparent;
+  }
+}
+
+/* ---------- Phone: the bar leads to the order, which holds the price and the order button ---------- */
+@media screen and (max-width:760px){
+  .mp-hero.lc-hero{gap:.625rem;padding:1.5rem 1.125rem 1.625rem;}
+  .lc-hero .mp-hero-title{font-size:2rem;}
+  .lc-hero .mp-hero-tagline,.lc-hero .mp-hero-copy{font-size:.9375rem;}
+  .lc-hero-tag{display:none;}
+  .mp-canvas > main.lc-main{gap:.875rem;padding:0 .875rem 2.25rem;}
+  .lc-col{gap:.875rem;}
+  .mp-card.lc-card{padding:1rem;}
+  .lc-mini{grid-template-columns:minmax(0,1fr);gap:.5rem;flex-basis:calc(100% + 1.75rem);margin:0 -.875rem;padding:.625rem .875rem;}
+  .lc-mini-stage{--lc-mh:66;height:5.25rem;}
+  .lc-mini-info{flex-direction:row;align-items:center;justify-content:space-between;}
+  .lc-mini-price{font-size:1.125rem;}
+  .lc-mini .lc-mini-line,.lc-mini .lc-mini-why,.lc-mini .lc-mini-info .mp-btn.lc-mini-order{display:none;}
+  .lc-mini .mp-btn.lc-cta.lc-mini-btn,.lc-mini .mp-btn.lc-cta.lc-mini-btn:visited,.lc-mini .mp-btn.lc-cta.lc-mini-btn:hover,.lc-mini .mp-btn.lc-cta.lc-mini-btn:active{
+    display:inline-flex;min-height:2.75rem;padding:0 1rem;border-radius:10px;font-size:.875rem;white-space:nowrap;
+  }
+  .lc-proof .lc-price{display:flex;}
+  .lc-proof .lc-cta{display:inline-flex;}
+  .lc-proof .lc-cta-why{display:block;}
+  .lc-t-bar{display:none;}
+  .lc-t-phone{display:inline;}
+  .lc-choices--types{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;}
+  .lc-swipe{display:block;}
+  .lc-fonts{
+    grid-template-columns:none;grid-template-rows:5rem 5rem;grid-auto-flow:column;grid-auto-columns:9.375rem;
+    overflow-x:auto;margin:0 -1rem;padding:0 1rem .5rem;scroll-snap-type:x proximity;
+  }
+  .lc-fonts .lc-font{scroll-snap-align:start;scroll-margin-left:1rem;}
+  .lc-table{min-width:0;}
+  .lc-table thead th,.lc-table tbody th,.lc-table td{padding:.625rem .5rem;font-size:.75rem;letter-spacing:0;}
+}
+
+/* ---------- A screen held sideways: a low bar with a small preview ---------- */
+@media screen and (max-width:999.98px) and (max-height:479.98px){
+  .lc-mini{grid-template-columns:minmax(0,1fr) auto;gap:.5rem .75rem;padding-top:.5rem;padding-bottom:.5rem;}
+  .lc-mini-stage{--lc-mh:52;height:4.25rem;padding:.25rem .5rem;}
+  .lc-mini-info{flex-direction:row;align-items:center;justify-content:flex-end;gap:.75rem;width:auto;}
+  .lc-mini-text{max-width:15rem;}
+  .lc-mini-price{font-size:1.125rem;}
+  .lc-mini-line,.lc-mini-why{font-size:.6875rem;line-height:1.3;}
+  .lc-mini-info .mp-btn.lc-cta{white-space:nowrap;}
+}
+@media screen and (min-width:760.02px) and (max-width:999.98px) and (max-height:479.98px){
+  .lc-mini-why:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;}
+}

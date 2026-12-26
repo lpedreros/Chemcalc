@@ -203,6 +203,7 @@
       <a href="/estimate.html">Estimator</a>
       <a href="/services.html">Services</a>
       <a href="/kits.html">Kits</a>
+      <a href="/lettering.html">Lettering</a>
       <a href="/about.html">About</a>
       <a href="/contact.html">Contact</a>
       <a href="/history.html" id="navHistoryLink" class="d-none">History</a>
@@ -424,11 +425,13 @@
      Professional Repair Services shows and requires HIN, location and the Friday times, and requires phone and boat details.
      Training & Tele-Guiding shows and requires the training option and requires a phone number. Without a repair it also shows
      HIN and location (location is required for a hands-on option) and keeps the Friday times hidden.
-     Hidden, disabled or blank optional fields are not submitted. -->
+     Hidden, disabled or blank optional fields are not submitted.
+     A required text box holding only spaces stops the send. Quick clicks send one request. -->
 <script>
 (function() {
   var TEXT = {
     chooseOne: 'Please choose at least one service.',
+    fillOut: 'Please fill out this field.',
     optional: '(optional)',
     estimatorPrompt: 'Optional: your industry, how you quote jobs today, team size or quote volume, and the first workflow you would like to improve.',
     trainingPrompt: 'What you want to learn, the repair or paint job, and three dates that work for you.'
@@ -467,6 +470,8 @@
   var trainingOffer = document.getElementById('trainingOffer');
   var placeholder = message.getAttribute('placeholder');
   var repairRequired = ['phone', 'boatDetails', 'hin', 'location', 'availabilityDate', 'availabilityTimeFrom', 'availabilityTimeTo'];
+  var textBoxes = Array.prototype.slice.call(form.querySelectorAll('input[type="text"], input[type="email"], input[type="tel"], textarea'));
+  var sending = 0, dropped = [];   // the timer that ends the wait after a send, and the blank fields left out of it
 
   var params = new URLSearchParams(window.location.search);
   var sourceField = document.getElementById('sourceField');
@@ -540,7 +545,18 @@
     else if (training) message.setAttribute('placeholder', TEXT.trainingPrompt);
     else if (estimator && !brokenLink) message.setAttribute('placeholder', TEXT.estimatorPrompt);
     else message.removeAttribute('placeholder');
+
+    checkFilled();
   }
+
+  // A required box holding only spaces stops the send with a message; an optional box never does.
+  function checkFilled() {
+    textBoxes.forEach(function(el) {
+      el.setCustomValidity(el.required && el.value && !el.value.trim() ? TEXT.fillOut : '');
+    });
+  }
+  form.addEventListener('input', checkFilled);
+  form.querySelector('button[type="submit"]').addEventListener('click', checkFilled);   // runs before the browser checks the form
 
   group.addEventListener('change', apply);
   trainingOffer.addEventListener('change', apply);
@@ -551,13 +567,25 @@
     if (!brokenLink && !checkedLabels().length) { serviceError.textContent = TEXT.chooseOne; serviceError.hidden = false; }
   });
   group.addEventListener('change', function() { serviceError.hidden = true; serviceError.textContent = ''; });
-  form.addEventListener('submit', function() {
+  // Ends the wait after a send: the button works again and the fields left out are enabled.
+  function release() {
+    clearTimeout(sending);
+    sending = 0;
+    dropped.forEach(function(el) { el.disabled = false; });
+    dropped = [];
     apply();
-    Array.prototype.forEach.call(form.elements, function(el) {
-      if (el.name && el.name !== 'name' && el.name !== 'email' && el.name !== 'message' && el.name !== 'services' && !el.disabled && !String(el.value).trim()) el.disabled = true;
+  }
+  form.addEventListener('submit', function(e) {
+    // One send per request: further clicks do nothing until the page is shown again or 8 seconds pass.
+    if (sending) { e.preventDefault(); return; }
+    sending = setTimeout(release, 8000);
+    apply();
+    dropped = Array.prototype.filter.call(form.elements, function(el) {
+      return el.name && el.name !== 'name' && el.name !== 'email' && el.name !== 'message' && el.name !== 'services' && !el.disabled && !String(el.value).trim();
     });
+    dropped.forEach(function(el) { el.disabled = true; });
   });
-  window.addEventListener('pageshow', function() { apply(); });
+  window.addEventListener('pageshow', release);
   apply();
 })();
 </script>
