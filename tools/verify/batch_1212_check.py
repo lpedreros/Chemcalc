@@ -485,7 +485,7 @@ def f2(p):
     check("F2 no page errors", p.errs() == [], p.errs())
 
 
-AIR_LINE = "Alexseal requires a supplied-air respirator for spraying 501."
+AIR_LINE = "Alexseal's data sheets call for a supplied-air respirator for spraying 501."
 AIR_KEY = "3m_full_face_respirator_large_model_ultimate_fx_ff402_filter_kit_linked_below"
 AIR_URL = "https://example.invalid/respirator"
 AIR_STATE = """(() => { const line = document.getElementById('alexsealSuppliedAir'); const link = document.querySelector('#affiliateLinksList a[href="%s"]');

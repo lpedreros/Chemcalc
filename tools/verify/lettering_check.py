@@ -964,7 +964,9 @@ LLMS = ("- [Lettering Creator](https://chemcalc.co/lettering.html): Design boat 
         "lettering online, with true sizes, legal minimum letter heights built in, prices for boat lettering shipped or installed, and "
         "custom quotes for windows and stickers.")
 COOKIE = "<li><strong>Lettering Creator:</strong> your design is saved in your browser so it is there when you come back.</li>"
-LINKS = {"services.html": 1, "sitemap.xml": 1, "llms.txt": 1}   # links to the page besides the menu's
+LINKS = {"services.html": 2, "sitemap.xml": 1, "llms.txt": 1}   # times each names the page, besides the menu's link
+SEARCH = ("Vinyl lettering for boats and windows: boat names, hailing ports, registration numbers, window lettering and stickers. "
+          "Design it online, then have it shipped or installed.")
 
 
 def sec_page(page):
@@ -1000,7 +1002,11 @@ def sec_page(page):
         menu = 'id="mainNav"' in text
         if text.count("lettering.html") != (1 if menu else 0) + LINKS.get(p.name, 0):
             wrong.append([p.name, text.count("lettering.html"), menu])
-    check("page: the menu links to it once, the services page, sitemap.xml and llms.txt once more, and nothing else does", not wrong, wrong)
+    check("page: the menu links to it once, the services page names it twice more (card and search data), sitemap.xml and llms.txt once, "
+          "and nothing else does", not wrong, wrong)
+    services = (SITE / "services.html").read_text(encoding="utf-8")
+    check("page: the lettering entry in the services page's search data has the approved description and the page's address",
+          bool(re.search(r'"name": "Custom Vinyl Lettering",\s*"description": "%s",\s*"url": "%s",' % (re.escape(SEARCH), re.escape(ADDRESS)), services)))
     sitemap = (SITE / "sitemap.xml").read_text(encoding="utf-8")
     check("page: sitemap.xml lists it after the Training page, monthly, priority 0.8",
           bool(re.search(r"/training\.html</loc>(?:(?!</url>).)*</url>\s*<url>\s*<loc>%s</loc>\s*<lastmod>\d{4}-\d\d-\d\d</lastmod>\s*"

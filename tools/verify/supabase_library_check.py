@@ -6,7 +6,9 @@
 Runs the pages in headless Chrome/Edge (extensions off) with the library the site ships. `fetch` is replaced before any
 script runs: every request to the Supabase project is answered here and recorded; nothing is sent anywhere. Covers the
 version that runs, sign-in state on every page that loads the library, Related Products, the History list, save in place,
-the Trello call, Email Me with its analytics rows, sign in, and sign out with and without a reachable server.
+the Trello call, Email Me with its analytics rows, sign in, and sign out with and without a reachable server. On the same
+pages it reads the sign-in and account windows: every field has a name, every label points at one field, no id repeats.
+At 390 and 1280 px it opens each of those windows, clicks each label and types into each field.
 CHEMCALC_SITE points it at another tree (CHEMCALC_LIBRARY_VERSION sets the version expected there). DevTools port 9378.
 """
 import sys
@@ -71,6 +73,55 @@ FAKE = r"""
   };
 })();
 """
+
+
+# The two windows global-account-modal.js adds: their fields without a name, their labels that do not point at one field
+# of the same window, and every id the page uses more than once.
+ACCOUNT_AUDIT = r"""(() => {
+  const text = e => (e.textContent || '').replace(/\s+/g, ' ').trim();
+  const out = { fields: 0, unnamed: [], labels: [], twice: [] };
+  for (const w of ['loginModal', 'accountModal'].map(id => document.getElementById(id)).filter(Boolean)) {
+    for (const f of w.querySelectorAll('input:not([type="hidden"]), select, textarea')) {
+      out.fields++;
+      if (![...f.labels].some(text) && !(f.getAttribute('aria-label') || '').trim()) out.unnamed.push(f.id);
+    }
+    for (const l of w.querySelectorAll('label')) {
+      const id = l.getAttribute('for');
+      const at = id ? document.querySelectorAll('[id="' + id + '"]') : [];
+      if (at.length !== 1 || !at[0].matches('input, select, textarea') || !w.contains(at[0])) out.labels.push(text(l) + ' -> ' + id);
+    }
+  }
+  const seen = {};
+  document.querySelectorAll('[id]').forEach(e => { seen[e.id] = (seen[e.id] || 0) + 1; });
+  out.twice = Object.keys(seen).filter(k => seen[k] > 1);
+  return out;
+})()"""
+
+# Ids the estimator uses twice: its upgrade pop-up and the account window's Subscription tab both have them.
+SHARED_IDS = {"estimate": {"planToggleMonthly", "planToggleAnnual", "stripeCheckoutBtn"}}
+
+# (window, how the page shows it, the panel that holds its fields, the fewest fields it shows)
+SHOW_ACCOUNT = """(async () => { closeModal('loginModal'); await openAccountModal();
+  switchAcctTab(document.querySelector('#accountModal [data-panel="%s"]')); return 1; })()"""
+ACCOUNT_WINDOWS = (
+    ("sign-in", "(() => { openModal('loginModal'); switchAuthTab('login'); return 1; })()", "authPanelLogin", 2),
+    ("sign-up", "(() => { openModal('loginModal'); switchAuthTab('signup'); return 1; })()", "authPanelSignup", 3),
+    ("profile", SHOW_ACCOUNT % "acctPanelProfile", "acctPanelProfile", 4),
+    ("business info", SHOW_ACCOUNT % "acctPanelBizInfo", "acctPanelBizInfo", 9),
+    ("Trello", SHOW_ACCOUNT % "acctPanelTrello", "acctPanelTrello", 3),
+    ("materials library", SHOW_ACCOUNT % "acctPanelLibrary", "acctPanelLibrary", 6),
+)
+# Scrolls a field's label (or the field, when it has none) into view, empties the field and reports where to click.
+AIM = """((id) => {
+  const f = document.getElementById(id), label = f.labels[0], target = label || f;
+  target.scrollIntoView({ block: 'center' });
+  if (document.activeElement) document.activeElement.blur();
+  const r = target.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y);
+  const select = f.tagName === 'SELECT';
+  const typed = select || f.readOnly ? null : ({ number: '12', email: 'a@example.test', url: 'https://example.invalid/x', tel: '555' }[f.type] || 'Abc');
+  if (typed !== null) f.value = '';
+  return { label: !!label, select: select, typed: typed, x: x, y: y, onTop: !!top && target.contains(top) };
+})(%s)"""
 
 results, captured = [], {}
 
@@ -140,9 +191,17 @@ def hit(rows, method, path, query=""):
 def scenario_sweep(base):
     run = Run(base)
     try:
-        versions, bad = set(), {}
+        versions, bad, unnamed, labels, twice = set(), {}, {}, {}, {}
         for page in PAGES:
             run.go("/%s.html" % page)
+            seen = run.ev(ACCOUNT_AUDIT)
+            if seen["unnamed"] or seen["fields"] < (28 if page == "estimate" else 9):
+                unnamed[page] = {"fields": seen["fields"], "unnamed": seen["unnamed"]}
+            if seen["labels"]:
+                labels[page] = seen["labels"]
+            repeated = sorted(set(seen["twice"]) - SHARED_IDS.get(page, set()))
+            if repeated:
+                twice[page] = repeated
             who = run.ev("(async () => { const r = await _sb.auth.getSession(); return r.data.session ? r.data.session.user.email : null; })()", True)
             rows = run.net("page " + page)
             versions.update(m for r in rows for m in re.findall(r"\d+\.\d+\.\d+", r["client"] or ""))
@@ -151,8 +210,43 @@ def scenario_sweep(base):
                 bad[page] = {"session": who, "profile reads": len(hit(rows, "GET", "/rest/v1/profiles")), "errors": errs[:2]}
         check("the library that runs is supabase-js %s" % VERSION, versions == {VERSION}, versions)
         check("%d pages: signed-in session found, profile read, no errors" % len(PAGES), PAGES and not bad, bad)
+        check("%d pages: every field in the sign-in and account windows has a name" % len(PAGES), PAGES and not unnamed, unnamed)
+        check("%d pages: every label in those windows points at one existing field" % len(PAGES), PAGES and not labels, labels)
+        check("%d pages: no id is used twice, apart from the three the estimator shares with its upgrade pop-up" % len(PAGES), PAGES and not twice, twice)
     finally:
         run.close()
+
+
+def scenario_account_windows(base):
+    for width in (390, 1280):
+        run = Run(base)
+        try:
+            run.br.ws.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+            run.go("/estimate.html", 2.5)
+            for window, show, panel, least in ACCOUNT_WINDOWS:
+                run.ev(show, True); time.sleep(0.8)
+                if panel == "acctPanelTrello":   # the board and list row shows only when Trello is connected
+                    run.ev("['trelloConnectRow', 'trelloBoardRow'].forEach(id => { document.getElementById(id).style.display = ''; })")
+                ids = run.ev("[...document.querySelectorAll('#%s input, #%s select, #%s textarea')].filter(f => f.getClientRects().length).map(f => f.id)" % (panel, panel, panel))
+                shown = run.ev("[...document.querySelectorAll('#%s label')].filter(l => l.getClientRects().length).length" % panel)
+                bad, tied = {}, 0
+                for field in ids:
+                    aim = run.ev(AIM % json.dumps(field))
+                    tied += aim["label"]
+                    if aim["select"] and not aim["label"]:
+                        continue   # a click would open its list
+                    for kind in ("mousePressed", "mouseReleased"):
+                        run.br.ws.call("Input.dispatchMouseEvent", {"type": kind, "x": aim["x"], "y": aim["y"], "button": "left", "clickCount": 1})
+                    if aim["typed"] is not None:
+                        run.br.ws.call("Input.insertText", {"text": aim["typed"]})
+                    got = run.ev("(() => ({ focus: document.activeElement.id, value: document.getElementById(%s).value }))()" % json.dumps(field))
+                    if not aim["onTop"] or got["focus"] != field or (aim["typed"] is not None and got["value"] != aim["typed"]):
+                        bad[field] = dict(got, onTop=aim["onTop"], label=aim["label"])
+                check("%d px: the %s window opens, each label or field takes the cursor and holds what is typed" % (width, window),
+                      len(ids) >= least and tied == shown and not bad and not run.errors(),
+                      {"fields": len(ids), "labels shown": shown, "tied": tied, "bad": bad, "errors": run.errors()[:2]})
+        finally:
+            run.close()
 
 
 def scenario_products_history_save_trello(base):
@@ -223,7 +317,7 @@ def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), sip.Site); base = "http://127.0.0.1:%d" % srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        for f in (scenario_sweep, scenario_products_history_save_trello, scenario_email, scenario_sign_in_out):
+        for f in (scenario_sweep, scenario_account_windows, scenario_products_history_save_trello, scenario_email, scenario_sign_in_out):
             try:
                 f(base)
             except Exception as e:
