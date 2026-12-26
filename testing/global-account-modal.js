@@ -305,11 +305,17 @@
     });
   };
 
-  // The offer on a given plan, signed out included, for the addresses that open it. Not shown with Pro, or
-  // to a signed-in account whose profile could not be read.
+  // The offer on a given plan, signed out included, for the addresses that open it. Not shown with Pro. A
+  // signed-in account whose profile cannot be read gets a message and no offer.
   window.offerUpgrade = function (plan) {
-    return whenReady().then(function () {
-      if (getUser() && (!getProfile() || isPro())) return;
+    return whenReady().then(async function () {
+      var user = getUser();
+      if (user && !getProfile()) {
+        // For a sign-in that left the page, resumeUpgrade() gives the message.
+        if (!_resumeFromRedirect && !(await readTier(user))) alert(UNREAD_ACCOUNT);
+        return;
+      }
+      if (user && isPro()) return;
       setUpgradePlan(plan);
       showUpgrade();
     });
