@@ -38,16 +38,38 @@ function handleStripeReturn() {
 /* ── Back from a paid checkout ──────────────────────────────────────── */
 const CONFIRM_EVERY_MS = 2000;
 const CONFIRM_FOR_MS = 30000;
+const LOAD_WAIT_MS = 8000;
 
-// Reads the profile until the account has Pro, then shows Pro on the page and welcomes. Says nothing when signed out.
+// True when the server says the account has Pro. Reads the tier and subscription status only; the page's copy of the
+// profile is left as it is.
+async function serverSaysPro(userId) {
+  try {
+    const { data } = await _sb.from('profiles').select('tier, subscription_status').eq('id', userId).single();
+    return data?.tier === 'pro' || data?.subscription_status === 'active';
+  } catch (e) { return false; }
+}
+
+// Starts a read every 2 seconds, whether or not the one before has answered. True at the first read that says Pro,
+// false when 30 seconds pass without one.
+function waitForPro(userId) {
+  return new Promise(resolve => {
+    const finish = pro => { clearTimeout(limit); clearInterval(timer); resolve(pro); };
+    const read = () => serverSaysPro(userId).then(pro => { if (pro) finish(true); });
+    const limit = setTimeout(finish, CONFIRM_FOR_MS, false);
+    const timer = setInterval(read, CONFIRM_EVERY_MS);
+    read();
+  });
+}
+
+// Waits for the account to have Pro, loads the profile, shows Pro on the page and welcomes. Says nothing when signed out.
 async function confirmUpgrade() {
   if (typeof window.whenAccountReady !== 'function') return;
   await window.whenAccountReady();
-  if (!getUser()) return;
-  const end = Date.now() + CONFIRM_FOR_MS;
-  while (!isPro() && Date.now() < end) {
-    loadProfile();   // not waited for: a read that does not answer holds nothing up
-    await new Promise(resolve => setTimeout(resolve, CONFIRM_EVERY_MS));
+  const user = getUser();
+  if (!user) return;
+  if (!isPro() && await waitForPro(user.id)) {
+    // one load of the profile, given up after 8 seconds
+    await Promise.race([loadProfile(), new Promise(resolve => setTimeout(resolve, LOAD_WAIT_MS))]).catch(() => {});
   }
   if (!isPro()) {
     alert('Thank you. Your payment is still being confirmed. Please reload this page in a few minutes.');

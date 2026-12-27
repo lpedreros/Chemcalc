@@ -672,6 +672,33 @@ def scenario_payment(base):
         said = run.ev("window.__alerts.slice()")
         return said == [] and run.ev("location.search") == "", {"said": said}
 
+    def reading():
+        """Three returns side by side, watched from 3 seconds in, once the page's own loads are over."""
+        late, quiet, broken = start(PAID), start(PAID), start(PAID)
+        time.sleep(3)
+        # late: the next read never answers, the one after it says Free 7 seconds later, and by then the account has Pro
+        late.ev("window.__late = [{ms: null}, {ms: 7000, then: %s}]; 1" % json.dumps(sip.PRO))
+        quiet.ev("window.__copy = getProfile(); 1")
+        quiet_mark, broken_mark = quiet.ev("window.__net.length"), broken.ev("window.__net.length")
+        broken.ev("window.__failLoads = true; window.__profile = %s; 1" % json.dumps(sip.PRO))
+        since = "window.__net.slice(%d).filter(r => r.method === 'GET' && r.path === '/rest/v1/profiles').map(r => decodeURIComponent(r.query))"
+        broken.until("window.__alerts.length", 6)
+        broke = broken.ev("window.__alerts.slice()")
+        time.sleep(3)
+        loads = [q for q in broken.ev(since % broken_mark) if not q.startswith("?select=tier,subscription_status&")]
+        asked, kept = quiet.ev(since % quiet_mark), quiet.ev("getProfile() === window.__copy")
+        late.until("window.__lateDone", 14)
+        time.sleep(0.5)
+        said, pro = late.ev("window.__alerts.slice()"), late.ev("isPro()")
+        redrawn = late.ev("applyAuthUI(); " + SHOWN_TIER)
+        line("back from a paid checkout, a read with no answer and a late old Free: the welcome, and the page still shows Pro",
+             lambda: (said == [WELCOMED] and pro is True and redrawn == [True, False, True], {"said": said, "isPro": pro, "redrawn": redrawn}))
+        line("back from a paid checkout, while it waits: only the plan is read, and the page's copy is left alone",
+             lambda: (len(asked) >= 2 and all(q.startswith("?select=tier,subscription_status&") for q in asked) and kept is True,
+                      {"reads": [q[:40] for q in asked[:3]], "kept": kept}))
+        line("back from a paid checkout, the profile load fails after a Pro read: one load, then still being confirmed, no welcome",
+             lambda: (broke == [PENDING] and len(loads) == 1, {"said": broke, "loads": len(loads)}))
+
     def waiting():
         """Three waits side by side: a profile read and a checkout request that never answer, and a Pro that never arrives."""
         read = start()
@@ -711,6 +738,10 @@ def scenario_payment(base):
         line("the checkout answers has_subscription: the message, then the billing page of Manage Subscription", has_subscription)
         line("back from a paid checkout: the welcome waits for Pro, then the page shows Pro", welcome_waits)
         line("back from a paid checkout, signed out: no message", signed_out)
+        try:
+            reading()
+        except Exception as e:
+            check("payment, the returns ran", False, e)
         try:
             waiting()
         except Exception as e:

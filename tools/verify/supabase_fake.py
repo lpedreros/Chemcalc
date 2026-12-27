@@ -91,7 +91,18 @@ FAKE = r"""
       if (window.__hang) await new Promise(() => {});   // a case sets __hang for a read that never answers
       if (cfg.profileMs) await new Promise(done => setTimeout(done, cfg.profileMs));
       if (cfg.profileFails) return json({ code: 'XX000', message: 'the profile cannot be read' }, 400);
+      // a case sets __failLoads for loads of the profile that fail while reads of the plan alone still answer
+      if (window.__failLoads && u.searchParams.get('select') !== 'tier,subscription_status') return json({ code: 'XX000', message: 'the load fails' }, 400);
       const profile = window.__profile || cfg.profile;   // a case sets __profile to change the account after the page has loaded
+      // a case queues answers in __late, one for each next read: the account as it is when asked, given after ms (null:
+      // never). `then` is the account from that moment on, and __lateDone counts the late answers given.
+      const late = (window.__late || []).shift();
+      if (late) {
+        if (late.then) window.__profile = late.then;
+        if (late.ms === null) await new Promise(() => {});
+        await new Promise(done => setTimeout(done, late.ms));
+        window.__lateDone = (window.__lateDone || 0) + 1;
+      }
       return json(single ? profile : [profile]);
     }
     if (p === '/rest/v1/affiliate_materials') return json(cfg.materials);
