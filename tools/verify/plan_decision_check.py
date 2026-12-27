@@ -45,7 +45,8 @@ SUBJECT_CASES = {
     "tools/verify/estimate_logo_client.test.mjs": {LOGO},
 }
 SHARED_PAGE_FILES = ("testing/global-account-modal.js", "testing/style.css")
-FILES = sorted({MAP, PAGE, "PROJECT_RECORD.md", *SUBJECT_CASES, *SHARED_PAGE_FILES, *full_run.RUNNER_FILES})
+DOCS = "tools/verify/README.md"
+FILES = sorted({MAP, PAGE, DOCS, *SUBJECT_CASES, *SHARED_PAGE_FILES, *full_run.RUNNER_FILES})
 
 (folder / "gitconfig").write_bytes(b"")
 # The throwaway repository takes nothing from the git settings of this computer.
@@ -164,9 +165,9 @@ show("two pushes, the first succeeded", picked, jobs)
 check("two pushes, the first succeeded: the second runs only what it changed itself", picked == readers(PAGE) and IMPORT not in picked, sorted(picked))
 
 # ---- a docs file, one entry, a runner file -------------------------------------------------------------------------------
-back(); commit("PROJECT_RECORD.md")
+back(); commit(DOCS)
 picked, jobs = push(runs((base, "success")))
-show("only a docs file changed (PROJECT_RECORD.md)", picked, jobs)
+show("only a docs file changed (%s)" % DOCS, picked, jobs)
 check("only a docs file changed: nothing runs", picked == set() and jobs == {}, sorted(picked))
 
 for name in ("s1_text_check", IMPORT):

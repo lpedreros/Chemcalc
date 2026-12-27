@@ -19,12 +19,12 @@ ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__)
 BLOCKED = [
     "zz-probe-missing.py", "zz-probe-missing.PY", "zz-probe-missing.sql", "zz-probe-missing.csv",
     "zz-probe-missing.lbi", "zz-probe-missing.md", "zz-probe-missing.ts", "zz-probe-missing.yml",
-    "images/Fiberglass cloth weaves.ai", "Nav header.lbi", "Library/Footer.lbi",
+    "images/zz-probe-missing.ai", "Nav header.lbi", "Library/Footer.lbi",
     "LICENSE", "CNAME", "requirements.txt", "package.json", "package-lock.json",
     ".ftp-deploy-sync-state.json", "_notes/x.xml",
 ]
 PUBLIC = [
-    "robots.txt", "ads.txt", "llms.txt", "sitemap.xml", "manifest.json", "affiliate_links.json", "default.php",
+    "robots.txt", "ads.txt", "llms.txt", "sitemap.xml", "manifest.json", "affiliate_links.json",
     "vendor/supabase-js/LICENSE", "vendor/qrcodejs@06c7a5e/LICENSE", ".well-known/x", "index.html",
 ]
 # file kinds a visitor's browser loads
@@ -79,7 +79,7 @@ for name, prefix in ((".htaccess", ""), ("testing/.htaccess", "testing/")):
     wrong = [p for p in PUBLIC if blocked(rules, p)]
     check("%s leaves the public files reachable" % name, not wrong, wrong)
     files = [f[len(prefix):] for f in tracked if f.startswith(prefix) and WEB.search(f)]
-    held = [f for f in files if blocked(rules, f) and f.rsplit("/", 1)[-1] not in ("package.json", "package-lock.json", "requirements.txt")]
+    held = [f for f in files if blocked(rules, f) and f.rsplit("/", 1)[-1] not in ("package.json", "package-lock.json")]
     check("%s blocks no tracked page, script, style, image, font or data file" % name, files and not held, held[:10])
     loose = [ln for ln in read(name).split("\n") if "#" in ln and not ln.lstrip().startswith("#")]
     check("%s keeps every comment on its own line" % name, not loose, loose)

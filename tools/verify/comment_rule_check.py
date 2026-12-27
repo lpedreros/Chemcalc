@@ -6,7 +6,7 @@ reason, or that looks like commented-out code. SAMPLES are checked on every run.
 
 Scanned: the files git tracks, and new files it does not yet track and does not ignore.
 Not counted: the comments that are working parts (library and compare-page markers, licence notices, tool directives).
-Not scanned: testing/vendor, the held files (testing/products.html, testing/email-results.js), testing/chatbot_api.py.
+Not scanned: testing/vendor, the held files (testing/products.html, testing/email-results.js).
 supabase/functions is scanned and reported as known leftovers; it never fails the check.
 
     python tools/verify/comment_rule_check.py            exit code 0 only if no scanned file has a comment that breaks the rule
