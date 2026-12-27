@@ -1,5 +1,5 @@
 // supabase/functions/lettering-file/index.ts
-// Makes the cut or print PDF for one piece of a lettering order.
+// Makes the cut or print PDF for one piece of a lettering order, and measures designs.
 // The request handling is in handler.ts, the drawing in draw.mjs; both run under Node for the tests.
 //
 // Deploy:  supabase functions deploy lettering-file --no-verify-jwt
@@ -14,7 +14,7 @@
 
 import { handle } from './handler.ts';
 import { readDesign } from './rules.ts';
-import { drawPiece } from './draw.mjs';
+import { drawPiece, measurePiece } from './draw.mjs';
 
 const fonts = new Map<string, Uint8Array>();
 
@@ -27,6 +27,7 @@ Deno.serve((req: Request) =>
     fetch,
     readDesign,
     draw: drawPiece,
+    measure: measurePiece,
     fonts,
   })
 );

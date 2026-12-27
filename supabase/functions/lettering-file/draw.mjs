@@ -176,8 +176,8 @@ export function openFont(bytes) {
   return { font: new hb.Font(face), upem: face.upem };
 }
 
-// The overall width and height of a design in inches, and its capital height inside the limits: the box holds the
-// letters, the outlines, the shadow and the blur of a soft shadow.
+// The overall width and height of a design in inches, its capital height inside the limits, and the width of its
+// letters alone: the box holds the letters, the outlines, the shadow and the blur of a soft shadow.
 export function pieceSize(f, design, lines) {
   const cap = bounds(lineRings(hb, f.font, f.upem, 'H', 0))[3];
   const boxes = lines.map(t => { const r = lineRings(hb, f.font, f.upem, t, design.spacing); return r.length ? bounds(r) : [0, 0, 0, 0]; });
@@ -188,12 +188,20 @@ export function pieceSize(f, design, lines) {
   const past = sh ? dist + blur + Math.max(0, blur - dist) : 0;
   const kW = (wide + 2 * rim + past) / cap, kH = (tall + 2 * rim + past) / cap;
   const capIn = Math.min(Math.max(design.capIn, design.minCap), design.maxH / kH);
-  return { capIn, width: kW * capIn * design.sx, height: kH * capIn };
+  return { capIn, width: kW * capIn * design.sx, height: kH * capIn, letters: wide / cap * capIn * design.sx };
+}
+
+const linesOf = design => design.text.split('\n').slice(0, design.type.lines).map(t => t || ' ');
+
+// The size a design comes out at, without making a file.
+export function measurePiece(fontBytes, design) {
+  const s = pieceSize(openFont(fontBytes), design, linesOf(design));
+  return { width: s.width, height: s.height, cap: s.capIn, letters: s.letters };
 }
 
 export async function drawPiece(fontBytes, design) {
   const f = openFont(fontBytes), isPrint = design.material === 'print';
-  const lines = design.text.split('\n').slice(0, design.type.lines).map(t => t || ' ');
+  const lines = linesOf(design);
   const size = pieceSize(f, design, lines);
   const spec = {
     capIn: size.capIn, lines, spacing: design.spacing, align: design.align, sx: design.sx, upem: f.upem,

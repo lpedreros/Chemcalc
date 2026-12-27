@@ -223,7 +223,7 @@ function world(fontAnswer) {
     const name = url.split('/').pop();
     return fontAnswer ? fontAnswer(url, name) : new Response(fontFile(name));
   };
-  return { seen, deps: { env: ENV, fetch, readDesign: R.readDesign, draw: D.drawPiece, fonts: new Map() } };
+  return { seen, deps: { env: ENV, fetch, readDesign: R.readDesign, draw: D.drawPiece, measure: D.measurePiece, fonts: new Map() } };
 }
 const call = (deps, { token = 'service-key', body = { design: packed() }, method = 'POST', origin = 'https://chemcalc.co' } = {}) =>
   H.handle(new Request('https://db.test/functions/v1/lettering-file', { method, headers: { Origin: origin, ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: method === 'POST' ? JSON.stringify(body) : undefined }), deps);
@@ -240,6 +240,24 @@ test('only the service key and the owner get a file; anyone else gets 401', asyn
     assert.equal(res.status, 401, token || 'no token');
     assert.ok(!w.seen.some((u) => u.endsWith('.ttf')), 'nothing is read for a refused caller');
   }
+});
+
+test('a list of one to six designs is measured, for the same two callers, and no PDF is made', async () => {
+  const designs = [packed(), packed({ t: 'reg', x: 'FL 1234 AB', o: [], cap: 3, q: 2 })];
+  const w = world(), res = await call(w.deps, { body: { measure: designs } });
+  assert.equal(res.status, 200); assert.equal(res.headers.get('Content-Type'), 'application/json');
+  const { sizes } = await res.json();
+  assert.equal(sizes.length, 2);
+  for (const [i, size] of sizes.entries()) {
+    const d = R.readDesign(designs[i]), drawn = await D.drawPiece(fontFile(d.font.file), d);
+    near(size.width, drawn.width, 1e-9, 'width'); near(size.height, drawn.height, 1e-9, 'height');
+    assert.ok(size.cap > 0 && size.letters > 0 && size.letters <= size.width + 1e-9);
+  }
+  assert.equal((await call(world().deps, { token: 'other-token', body: { measure: designs } })).status, 401);
+  for (const measure of [[], Array(H.MAX_MEASURED + 1).fill(packed()), [packed(), null], 'x', {}]) {
+    assert.equal((await call(world().deps, { body: { measure } })).status, 400, JSON.stringify(measure).slice(0, 60));
+  }
+  assert.equal((await call(world().deps, { body: { measure: Array(H.MAX_MEASURED).fill(packed()) } })).status, 200);
 });
 
 test('the three ChemCalc origins are answered, and only POST', async () => {

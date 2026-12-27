@@ -227,3 +227,91 @@ export function readDesign(value: unknown): Design | null {
   if (material === 'cast' && (outlines.length || shadow) && layerColors(design).some((h) => !LAYERED.concat(LAYERED_METAL).some((c) => c[2] === h))) return null;
   return design;
 }
+
+/* ---------- prices ---------- */
+
+// Prices per square foot, per foot and per set.
+export const RATES = {
+  cutCast: { simple: 27, detailed: 33, fine: 47 },
+  cutCast225: { simple: 29, detailed: 35, fine: 49 },
+  cutStandard: { simple: 22, detailed: 28, fine: 42 },
+  metallicLayers: 1.5,
+  printPerFoot: 80,
+  orderFee: 60,
+  colorFee: 20,
+  shipMinimum: 75,
+  nameSmall: { simple: 235, detailed: 300, fine: 450 },
+  nameLarge: { simple: 400, detailed: 510, fine: 770 },
+  regInstalledLow: 100,
+  regInstalledHigh: 150,
+  portInstalledLow: 50,
+  portInstalledHigh: 75,
+  roundTo: 5,
+};
+
+// A design's size in inches: the whole box, the capital letters, and the width of the letters alone.
+export interface Size { width: number; height: number; cap: number; letters: number }
+export interface Price { price: string; ship: string }
+
+const dollars = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
+const rounded = (n: number) => RATES.roundTo * Math.round(n / RATES.roundTo);
+type Detail = keyof typeof RATES.cutCast;
+
+// The price text the lettering page shows for a design at a size, and its shipping when it is shipped.
+export function priceOf(d: Design, size: Size): Price {
+  const isPrint = d.material === 'print', isCast = d.material === 'cast', install = d.fulfill === 'install';
+  const hexes = [d.fill].concat(d.outlines.map((o) => o.color), d.shadow ? [d.shadow.color] : []);
+  const layers = isPrint ? 1 : hexes.length;
+  const metals = isPrint || !isCast ? 0 : hexes.filter((h) => METALLIC.some((c) => c[2] === h)).length;
+  const pieces = (d.type.id === 'reg' ? 2 : 1) * d.qty;
+  const detail = (size.cap < LIMIT.fineBelow ? 'fine' : d.font.tier) as Detail;
+  const rate = isPrint ? 0 : (d.material === 'cal' ? RATES.cutStandard : isCast && layers > 1 ? RATES.cutCast225 : RATES.cutCast)[detail];
+  const units = layers - metals + RATES.metallicLayers * metals;
+  const cutTotal = units * (size.width * size.height / 144) * rate * pieces;
+
+  let pkg: { price: Record<Detail, number>; sqft: number } | null = null;
+  if (install && d.type.id === 'name') {
+    if (size.letters <= LIMIT.nameSmallWidth) pkg = { price: RATES.nameSmall, sqft: LIMIT.nameSmallArea };
+    else if (size.letters <= LIMIT.nameLargeWidth) pkg = { price: RATES.nameLarge, sqft: LIMIT.nameLargeArea };
+  }
+  const rangeType = install && (d.type.id === 'reg' || d.type.id === 'port');
+  const rangeInstall = rangeType && +size.cap.toFixed(2) <= LIMIT.rangeCap;
+  const quoteInstall = (install && d.type.id === 'name' && !pkg) || (rangeType && !rangeInstall);
+  const usedIn = size.width <= LIMIT.printRoll ? Math.min(size.width, size.height) : size.width;
+  const printTotal = usedIn * pieces / 12 * RATES.printPerFoot;
+  const forSets = (one: number) => one * d.qty - PRICE.setSaving * (d.qty - 1);
+  const oneSet = (isPrint ? printTotal : cutTotal) / d.qty;
+
+  let price: string;
+  if (quoteInstall || d.type.id === 'other') price = 'Custom quote';
+  else if (pkg) {
+    const standard = rounded(pkg.price[detail] - pkg.sqft * (RATES.cutCast[detail] - RATES.cutStandard[detail]));
+    const one = isPrint ? pkg.price.simple : (d.material === 'cal' ? standard : pkg.price[detail]) * units;
+    price = dollars(d.qty > 1 ? rounded(forSets(one)) : one);
+  } else if (rangeInstall) {
+    const [low, high] = d.type.id === 'port' ? [RATES.portInstalledLow, RATES.portInstalledHigh] : [RATES.regInstalledLow, RATES.regInstalledHigh];
+    price = `${dollars(low * units * d.qty)} to ${dollars(high * units * d.qty)}`;
+  } else if (install) price = dollars(oneSet * d.qty) + ' + install';
+  else price = dollars(forSets(Math.max(RATES.shipMinimum, rounded(oneSet + RATES.orderFee + RATES.colorFee * (layers - 1)))));
+
+  const ship = install ? '' : size.height <= LIMIT.shipSmallHeight ? dollars(PRICE.shippingSmall)
+    : size.height <= LIMIT.shipLargeHeight ? dollars(PRICE.shippingLarge) : 'Quote';
+  return { price, ship };
+}
+
+// How far a size measured from the font file may stand from the size the page measured.
+export const SIZE_PLAY = 0.005;
+
+// Whether a price and a shipping the page shows are what a design costs at its measured size: each is what the rules give
+// for the size half a percent smaller or half a percent larger, or lies between the two.
+export function pricedAs(d: Design, size: Size, shown: Price): boolean {
+  const limited = size.cap < Math.max(d.capIn, d.minCap) - 1e-9;
+  const at = (f: number) => priceOf(d, { width: size.width * f, height: size.height * f, letters: size.letters * f, cap: limited ? size.cap * f : size.cap });
+  const low = at(1 - SIZE_PLAY), high = at(1 + SIZE_PLAY);
+  const amount = (s: string) => (/^\$\d{1,3}(?:,\d{3})*$/.test(s) ? Number(s.replace(/[$,]/g, '')) : null);
+  return (['price', 'ship'] as const).every((key) => {
+    if (shown[key] === low[key] || shown[key] === high[key]) return true;
+    const x = amount(shown[key]), a = amount(low[key]), b = amount(high[key]);
+    return x !== null && a !== null && b !== null && x >= Math.min(a, b) && x <= Math.max(a, b);
+  });
+}

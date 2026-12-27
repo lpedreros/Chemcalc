@@ -4,6 +4,9 @@
    POST { design } answers with the PDF for one piece: cut vinyl or printed vinyl, as the design says. The design is
    the packed value of a design link.
 
+   POST { measure: [design, ...] }, one to six designs, answers { sizes: [{ width, height, cap, letters }] } in inches,
+   from the font files, and makes no PDF.
+
    Two callers only: another function that sends the service role key, and a signed-in account whose
    app_metadata.role is "owner". Every other request gets 401.
 
@@ -22,6 +25,7 @@ export interface Deps {
   fetch: typeof fetch;
   readDesign: (packed: unknown) => Design | null;
   draw: (font: Uint8Array, design: never) => Promise<Drawn>;
+  measure: (font: Uint8Array, design: never) => { width: number; height: number; cap: number; letters: number };
   fonts: Map<string, Uint8Array>;
 }
 
@@ -46,6 +50,7 @@ export const FONT_SHA256: Record<string, string> = {
   'yellowtail-400.ttf': '9c34bc6a0b5072a79f62561c8b0e9fb8879209be29765070586b9faca940fd5d',
 };
 export const MAX_BODY_BYTES = 16 * 1024;
+export const MAX_MEASURED = 6;
 export const TOO_WIDE = 'This design is wider than 200 in, too wide for one file.';
 
 function corsHeaders(req: Request): Record<string, string> {
@@ -110,6 +115,24 @@ async function fontBytes(d: Deps, file: string): Promise<Uint8Array | null> {
   return null;
 }
 
+// The size of each design of a list.
+async function measured(d: Deps, list: unknown, cors: Record<string, string>): Promise<Response> {
+  const designs = Array.isArray(list) && list.length >= 1 && list.length <= MAX_MEASURED ? list.map((x) => d.readDesign(x)) : [];
+  if (!designs.length || designs.some((x) => !x)) return reply(400, 'This design cannot be read.', cors);
+  const sizes: unknown[] = [];
+  for (const design of designs as Design[]) {
+    const font = await fontBytes(d, design.font.file);
+    if (!font) return reply(502, 'The font file could not be read.', cors);
+    try {
+      sizes.push(d.measure(font, design as never));
+    } catch (e) {
+      console.error('lettering-file: measuring failed:', (e as Error).name);
+      return reply(500, 'The design could not be measured.', cors);
+    }
+  }
+  return new Response(JSON.stringify({ sizes }), { status: 200, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
 export async function handle(req: Request, d: Deps): Promise<Response> {
   const cors = corsHeaders(req);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -117,13 +140,15 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   if (!d.env.SUPABASE_URL || !d.env.SUPABASE_SERVICE_ROLE_KEY) return reply(503, 'Service unavailable', cors);
   if (!(await allowed(req, d))) return reply(401, 'Not allowed', cors);
 
-  let design: Design | null = null;
+  let body: { design?: unknown; measure?: unknown } | null = null;
   try {
     const text = await req.text();
-    if (text.length <= MAX_BODY_BYTES) design = d.readDesign((JSON.parse(text) as { design?: unknown } | null)?.design);
+    if (text.length <= MAX_BODY_BYTES) body = JSON.parse(text);
   } catch {
-    design = null;
+    body = null;
   }
+  if (body?.measure !== undefined) return measured(d, body.measure, cors);
+  const design = body ? d.readDesign(body.design) : null;
   if (!design) return reply(400, 'This design cannot be read.', cors);
 
   const font = await fontBytes(d, design.font.file);
