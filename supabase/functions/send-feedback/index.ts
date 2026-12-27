@@ -1,4 +1,10 @@
 // supabase/functions/send-feedback/index.ts
+// Sends a calculator's feedback form by email through Resend.
+//
+// verify_jwt is OFF.
+// Env: RESEND_API_KEY
+// Files deployed together: index.ts
+
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 
 const corsHeaders = {

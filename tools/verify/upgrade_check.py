@@ -7,7 +7,8 @@ Runs the pages in headless Chrome/Edge (extensions off) against the fake project
 opened. Covers Upgrade to Pro on the estimator: signed out, signed in from either window, from other pages, two clicks, a
 failed answer and the Back button. It drives each page's upgrade button, a favorite star, the History button, the
 ?upgrade=monthly and ?upgrade=annual addresses and the confirmation link of a new account, signed out, Free and Pro, and
-reads the address a sign-up asks to return to. The guard lines drive the same buttons for an account that has Pro, one
+reads the address a sign-up asks to return to. The payment lines give the checkout's two refusals, a profile read and a
+checkout request that never answer, and the return from a paid checkout. The guard lines drive the same buttons for an account that has Pro, one
 whose profile cannot be read, one whose profile is slow to load, a Free one and a signed-out visitor, and open the
 ?upgrade= addresses for one whose profile cannot be read.
 CHEMCALC_SITE points it at another tree. DevTools port 9383.
@@ -294,7 +295,7 @@ def scenario_upgrade(base):
         steps("services", elsewhere("/services.html", "annual"))
         steps("contact", elsewhere("/contact.html?subject=x", "monthly"))
         steps("session ended", session_gone)
-        steps("welcome", welcome)
+        steps("welcome", welcome, profile=sip.PRO)
     finally:
         kept_server.shutdown()
 
@@ -603,11 +604,127 @@ def scenario_guard(base):
     steps("profile slow to load, Free, signing in after Upgrade to Pro: waits, then the offer, nothing said", after_sign_in(["upgrade"], []), signed_in=False, profileMs=SLOW_MS)
 
 
+ALREADY = "This account already has Pro. Please reload the page."
+SUBSCRIBED = ("This account already has a subscription. Your billing page opens next. "
+              "If a payment failed, update your card there and Pro comes back.")
+NO_CHECKOUT = "Could not start checkout. Please try again or contact support."
+WELCOMED = "Welcome to ChemCalc Pro! Your account has been upgraded."
+PENDING = "Thank you. Your payment is still being confirmed. Please reload this page in a few minutes."
+PAID = "/estimate.html?upgrade=success"
+# The tier the estimator shows: the body class, the toolbar's Upgrade button and the tier label.
+SHOWN_TIER = """[document.body.classList.contains('pro-user'), document.querySelector('.btn-tier-upgrade').getClientRects().length > 0,
+    document.getElementById('tierLabel').textContent.includes('Pro \\u2014')]"""
+READS = "window.__net.filter(r => r.method === 'GET' && r.path === '/rest/v1/profiles').length"
+
+
+def scenario_payment(base):
+    """What the page does with the checkout's answers, with no answer, and back from a paid checkout."""
+    runs = []
+
+    def start(path="/estimate.html", **cfg):
+        cfg.setdefault("profile", sip.FREE)
+        run = Run(base, **cfg)
+        runs.append(run)
+        run.go(path)
+        return run
+
+    def line(name, body):
+        try:
+            ok, seen = body()
+            errs = [e for r in runs for e in r.errors()]
+            check("payment, " + name, ok and not errs, dict(seen, errors=errs[:2]) if errs else seen)
+        except Exception as e:
+            check("payment, %s ran" % name, False, e)
+
+    def refused(code):
+        run = start(checkoutAnswer=[409, {"error": "no", "code": code}])
+        estimator_checkout(run)
+        s = state(run, lambda s: s["alerts"], PROOF)
+        return run, s
+
+    def already_pro():
+        run, s = refused("already_pro")
+        return s["alerts"] == [ALREADY] and s["windows"] == [] and run.ev("window.__left") == [], {"alerts": s["alerts"], "windows": s["windows"]}
+
+    def has_subscription():
+        run, s = refused("has_subscription")
+        left = run.ev("window.__left")
+        buttons = run.ev("[document.getElementById('manageSubBtn'), document.querySelector('#subManageBlock button')].map(b => b.getAttribute('onclick'))")
+        ok = (s["alerts"] == [SUBSCRIBED] and len(left) == 1 and left[0][1] == 1 and left[0][0].startswith("https://billing.stripe.com/")
+              and all("'%s'" % left[0][0] in b for b in buttons))
+        return ok, {"alerts": s["alerts"], "left": left}
+
+    def welcome_waits():
+        run = start(PAID)
+        before = run.ev(READS)
+        time.sleep(5)
+        early, reads = run.ev("window.__alerts.slice()"), run.ev(READS) - before
+        free = run.ev(SHOWN_TIER)
+        run.ev("window.__profile = %s; 1" % json.dumps(sip.PRO))
+        run.until("window.__alerts.length", 6)
+        said, shown = run.ev("window.__alerts.slice()"), run.ev(SHOWN_TIER)
+        return (early == [] and 2 <= reads <= 4 and free == [False, True, False] and said == [WELCOMED] and shown == [True, False, True],
+                {"early": early, "reads in 5s": reads, "said": said, "shown": [free, shown]})
+
+    def signed_out():
+        run = start(PAID, signed_in=False)
+        time.sleep(5)
+        said = run.ev("window.__alerts.slice()")
+        return said == [] and run.ev("location.search") == "", {"said": said}
+
+    def waiting():
+        """Three waits side by side: a profile read and a checkout request that never answer, and a Pro that never arrives."""
+        read = start()
+        click(read, TOOLBAR)
+        read.ev("window.__hang = true; 1")
+        click(read, BUY)
+        read_at = time.time()
+        quiet = start(checkoutMs=600000)
+        estimator_checkout(quiet)
+        quiet_at = time.time()
+        never = start(PAID)
+        never_at = time.time()
+        after = lambda began, seconds: time.sleep(max(0, began + seconds - time.time()))
+        after(read_at, 6.5)
+        early_read = len(state(read)["sent"])
+        after(read_at, 10.5)
+        late_read = state(read)
+        after(quiet_at, 18)
+        early_quiet = state(quiet)
+        after(quiet_at, 23)
+        late_quiet = state(quiet)
+        after(never_at, 27)
+        early_never = never.ev("window.__alerts.slice()")
+        after(never_at, 34)
+        late_never, reads = never.ev("window.__alerts.slice()"), never.ev(READS)
+        line("a checkout click whose profile read does not answer: after 8 seconds the page's copy is used, one request",
+             lambda: (early_read == 0 and len(late_read["sent"]) == 1 and not late_read["alerts"], {"at 6.5s": early_read, "at 10.5s": len(late_read["sent"])}))
+        free_buttons = [["Upgrade to Pro", False], ["Upgrade to Pro", False]]
+        line("a checkout request with no answer: after 20 seconds the message, and the buttons come back",
+             lambda: (early_quiet["alerts"] == [] and early_quiet["buttons"] != free_buttons and late_quiet["alerts"] == [NO_CHECKOUT]
+                      and late_quiet["buttons"] == free_buttons, {"at 18s": early_quiet["alerts"], "at 23s": [late_quiet["alerts"], late_quiet["buttons"]]}))
+        line("back from a paid checkout, Pro never arrives: after 30 seconds it says the payment is still being confirmed",
+             lambda: (early_never == [] and late_never == [PENDING] and 13 <= reads <= 19, {"at 27s": early_never, "at 34s": late_never, "reads": reads}))
+
+    try:
+        line("the checkout answers already_pro: the windows close, then the message", already_pro)
+        line("the checkout answers has_subscription: the message, then the billing page of Manage Subscription", has_subscription)
+        line("back from a paid checkout: the welcome waits for Pro, then the page shows Pro", welcome_waits)
+        line("back from a paid checkout, signed out: no message", signed_out)
+        try:
+            waiting()
+        except Exception as e:
+            check("payment, the waits ran", False, e)
+    finally:
+        for run in runs:
+            run.close()
+
+
 def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), sip.Site); base = "http://127.0.0.1:%d" % srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        for f in (scenario_upgrade, scenario_upgrade_buttons, scenario_new_accounts, scenario_confirmation_link, scenario_slow_page, scenario_guard):
+        for f in (scenario_upgrade, scenario_upgrade_buttons, scenario_new_accounts, scenario_confirmation_link, scenario_slow_page, scenario_guard, scenario_payment):
             try:
                 f(base)
             except Exception as e:

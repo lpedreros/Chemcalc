@@ -49,21 +49,26 @@ test('the checker itself: a third raw non-breaking space, a zero-width space, a 
 /* ---- every function folder: handler.ts runs under Node and Deno unchanged, never switches certificate checking off, never reaches the network by itself ---- */
 const FOLDERS = readdirSync(FUNCTIONS).filter((n) => statSync(join(FUNCTIONS, n)).isDirectory());
 const read = (n, f) => readFileSync(join(FUNCTIONS, n, f), 'utf8');
+// A function in ONE_FILE is its index.ts alone; every other one is split into index.ts and handler.ts.
+const ONE_FILE = ['send-feedback'];
+const SPLIT = FOLDERS.filter((n) => !ONE_FILE.includes(n));
+const filesOf = (n) => (ONE_FILE.includes(n) ? ['index.ts'] : ['handler.ts', 'index.ts']);
 const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 const TLS = ['ignoreCertificate', 'rejectUnauthorized', 'NODE_TLS_REJECT_UNAUTHORIZED', 'createHttpClient', 'caCerts', 'unsafely-ignore'];
 
-test('every function folder (logo-import included) has handler.ts and index.ts, and index.ts imports only ./handler.ts', () => {
-  assert.ok(FOLDERS.includes('logo-import') && FOLDERS.includes('estimate-pdf'), FOLDERS.join());
-  for (const n of FOLDERS) {
+test('every function folder but the one-file ones (logo-import included) has handler.ts and index.ts, and index.ts imports only ./handler.ts', () => {
+  assert.ok(['logo-import', 'estimate-pdf', 'create-checkout', 'stripe-webhook'].every((n) => SPLIT.includes(n)), FOLDERS.join());
+  for (const n of ONE_FILE) assert.deepEqual(readdirSync(join(FUNCTIONS, n)), ['index.ts'], n);
+  for (const n of SPLIT) {
     const imports = read(n, 'index.ts').split('\n').filter((l) => /^\s*import\s/.test(l));
     assert.deepEqual(imports.map((l) => l.trim()), ["import { handle } from './handler.ts';"], n);
   }
 });
 test('no function source names a way to ignore certificate errors (handler.ts and index.ts, comments included)', () => {
-  for (const n of FOLDERS) for (const f of ['handler.ts', 'index.ts']) for (const w of TLS) assert.ok(!read(n, f).includes(w), `${n}/${f} contains ${w}`);
+  for (const n of FOLDERS) for (const f of filesOf(n)) for (const w of TLS) assert.ok(!read(n, f).includes(w), `${n}/${f} contains ${w}`);
 });
 test('no handler.ts has an import, a require, eval, new Function, XMLHttpRequest, a WebSocket, a Deno-only API or a network call that is not the injected fetch', () => {
-  for (const n of FOLDERS) {
+  for (const n of SPLIT) {
     const code = strip(read(n, 'handler.ts'));
     assert.ok(!/^\s*import[\s{*]/m.test(code), `${n}: no import statement`);
     for (const [re, what] of [[/\brequire\s*\(/, 'require('], [/\beval\s*\(/, 'eval('], [/\bnew\s+Function\b/, 'new Function'], [/\bXMLHttpRequest\b/, 'XMLHttpRequest'], [/\bWebSocket\b/, 'WebSocket'], [/\bDeno\b/, 'Deno'], [/\bprocess\.env\b/, 'process.env'], [/\bimport\s*\(/, 'dynamic import'], [/(^|[^.\w$])fetch\s*\(/, 'a bare fetch( call (only the injected d.fetch)']])

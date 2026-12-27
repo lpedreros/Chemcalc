@@ -44,6 +44,12 @@ FAKE = r"""
   window.addEventListener('error', e => window.__errs.push('error: ' + e.message));
   window.addEventListener('unhandledrejection', e => window.__errs.push('rejection: ' + (e.reason && e.reason.message || e.reason)));
   window.__confirms = [];
+  // A jump to the billing page is recorded, with the number of messages shown before it, and cancelled.
+  window.__left = [];
+  if (window.navigation) window.navigation.addEventListener('navigate', e => {
+    if (new URL(e.destination.url).host !== 'billing.stripe.com') return;
+    e.preventDefault(); window.__left.push([e.destination.url, window.__alerts.length]);
+  });
   window.alert = m => window.__alerts.push(String(m)); window.confirm = m => { window.__confirms.push(String(m)); return true; }; window.print = () => {};
   const lib = (cfg.library || []).slice(); let made = 0;
   if (cfg.signedIn && !sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(cfg.key, JSON.stringify(cfg.session)); }
@@ -63,6 +69,7 @@ FAKE = r"""
       const sent = JSON.parse(localStorage.getItem('checkouts') || '[]'); sent.push(JSON.parse(body));
       localStorage.setItem('checkouts', JSON.stringify(sent));
       await new Promise(done => setTimeout(done, cfg.checkoutMs || 300));
+      if (cfg.checkoutAnswer) return json(cfg.checkoutAnswer[1], cfg.checkoutAnswer[0]);
       return cfg.checkoutFails ? json({ error: 'no' }, 500) : json({ url: cfg.checkoutUrl || '#checkout' });
     }
     if (p.startsWith('/functions/v1/')) return json({ success: true });
@@ -81,6 +88,7 @@ FAKE = r"""
       return json(single ? row : [row], req.method === 'POST' ? 201 : 200);
     }
     if (p === '/rest/v1/profiles') {
+      if (window.__hang) await new Promise(() => {});   // a case sets __hang for a read that never answers
       if (cfg.profileMs) await new Promise(done => setTimeout(done, cfg.profileMs));
       if (cfg.profileFails) return json({ code: 'XX000', message: 'the profile cannot be read' }, 400);
       const profile = window.__profile || cfg.profile;   // a case sets __profile to change the account after the page has loaded
@@ -99,7 +107,8 @@ FAKE = r"""
     const req = new Request(input, init), u = new URL(req.url);
     if (u.host !== cfg.host) return real(input, init);
     window.__busy++;
-    try { return await answer(req, u); } finally { window.__busy--; }
+    const stopped = new Promise((_, fail) => req.signal.addEventListener('abort', () => fail(req.signal.reason)));
+    try { return await Promise.race([answer(req, u), stopped]); } finally { window.__busy--; }
   };
 })();
 """
@@ -176,7 +185,7 @@ class Run:
                 self.thrown.append(((d.get("exception") or {}).get("description") or d.get("text") or "")[:160])
             return m
         self.br.ws._msg = spy
-        self.br.ws.call("Network.enable"); self.br.ws.call("Network.setBlockedURLs", {"urls": BLOCK + ["*ipapi.co*", "*cdn.botpress*"]})
+        self.br.ws.call("Network.enable"); self.br.ws.call("Network.setBlockedURLs", {"urls": BLOCK + ["*ipapi.co*", "*cdn.botpress*", "*stripe.com*"]})
         self.br.ws.call("Page.addScriptToEvaluateOnNewDocument", {"source": FAKE % json.dumps(cfg)})
 
     def go(self, path, ready=READY, quiet=0.0):
