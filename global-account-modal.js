@@ -186,7 +186,17 @@
       annual:  'price_1U1b8jFiIkcVqHXINIsKENRB'
     },
     checkoutFunctionUrl: 'https://rnrzjlfpwxzomupnxikt.supabase.co/functions/v1/create-checkout',
-    successUrl: 'https://chemcalc.co/estimate.html?upgrade=success'
+    successUrl: 'https://chemcalc.co/estimate.html?upgrade=success',
+    billingUrl: 'https://billing.stripe.com/p/login/7sY8wPehIbUY6Wn6xE6wE00'
+  };
+
+  var PROFILE_WAIT_MS = 8000;    // the longest a checkout click waits for the profile
+  var CHECKOUT_WAIT_MS = 20000;  // the longest the checkout request is waited for
+
+  // What is said when the checkout will not sell, by the code it answers with.
+  var REFUSED = {
+    already_pro: 'This account already has Pro. Please reload the page.',
+    has_subscription: 'This account already has a subscription. Your billing page opens next. If a payment failed, update your card there and Pro comes back.'
   };
 
   var _selectedPlan = 'monthly';
@@ -291,6 +301,8 @@
   function whenReady() {
     return Promise.all([_sessionReady || _announced, _windowsReady]);
   }
+  // Resolves once the sign-in state is known and the windows are on the page.
+  window.whenAccountReady = whenReady;
 
   // Every "Upgrade to Pro" button and link, and the favorite stars. Signed out: the sign-in window with its
   // upgrade line, then the upgrade offer after signing in. Signed in without Pro: the offer. With Pro: nothing.
@@ -348,6 +360,14 @@
     closeModal('accountModal');
   }
 
+  // The promise's value, or null once the time has passed.
+  function within(promise, ms) {
+    return new Promise(function (resolve) {
+      var timer = setTimeout(function () { resolve(null); }, ms);
+      promise.then(function (value) { clearTimeout(timer); resolve(value); });
+    });
+  }
+
   // Never starts a checkout for an account that has Pro, or whose profile cannot be read.
   window.launchStripeCheckout = async function (clicked) {
     if (_checkoutBusy) return;
@@ -361,20 +381,23 @@
     var plan = _selectedPlan;
     document.querySelectorAll('[data-checkout]').forEach(function (b) { b.disabled = true; });
     if (clicked) clicked.textContent = 'Redirecting to checkout\u2026';
-    // The plan is read again before anything is sent; the page's copy is used only when that read fails.
-    var profile = (await readTier(user)) || getProfile();
+    // The plan is read again before anything is sent; the page's copy is used when that read fails or takes too long.
+    var profile = (await within(readTier(user), PROFILE_WAIT_MS)) || getProfile();
     if (!profile || hasPro(profile)) {
       releaseCheckout();
       closeOfferWindows();
       if (!profile) alert(UNREAD_ACCOUNT);
       return;
     }
+    var giveUp = new AbortController();
+    var timer;
     try {
       var sessionResult = await _sb.auth.getSession();
       var session = sessionResult.data && sessionResult.data.session;
       var authHeader = (session && session.access_token)
         ? { 'Authorization': 'Bearer ' + session.access_token }
         : {};
+      timer = setTimeout(function () { giveUp.abort(); }, CHECKOUT_WAIT_MS);
       var res = await fetch(STRIPE_CONFIG.checkoutFunctionUrl, {
         method: 'POST',
         headers: Object.assign({ 'Content-Type': 'application/json' }, authHeader),
@@ -384,16 +407,26 @@
           userId:     user.id,
           successUrl: STRIPE_CONFIG.successUrl,
           cancelUrl:  thisPage()
-        })
+        }),
+        signal: giveUp.signal
       });
+      var data = await res.json().catch(function () { return null; });
+      if (res.status === 409 && data && REFUSED[data.code]) {
+        releaseCheckout();
+        closeOfferWindows();
+        alert(REFUSED[data.code]);
+        if (data.code === 'has_subscription') window.location.href = STRIPE_CONFIG.billingUrl;
+        return;
+      }
       if (!res.ok) throw new Error('Checkout session creation failed.');
-      var data = await res.json();
-      if (!data.url) throw new Error('No checkout URL returned.');
+      if (!data || !data.url) throw new Error('No checkout URL returned.');
       window.location.href = data.url;
     } catch (err) {
       console.error('Stripe checkout error:', err);
       releaseCheckout();
       alert('Could not start checkout. Please try again or contact support.');
+    } finally {
+      clearTimeout(timer);
     }
   };
 
@@ -528,7 +561,7 @@
       '    </div>' +
       '    <div id="subManageBlock" style="display:none;">' +
       '      <p class="modal-sub">You are on the <strong>Pro</strong> plan. Manage your billing and subscription below.</p>' +
-      '      <button class="btn-modal-secondary" onclick="window.open(\'https://billing.stripe.com/p/login/7sY8wPehIbUY6Wn6xE6wE00\',\'_blank\')">Manage Subscription</button>' +
+      '      <button class="btn-modal-secondary" onclick="window.open(\'' + STRIPE_CONFIG.billingUrl + '\',\'_blank\')">Manage Subscription</button>' +
       '    </div>' +
       '    <div id="subCompedBlock" style="display:none;">' +
       '      <p class="modal-sub">You\'re on a complimentary Pro plan. Contact us if you need to make changes.</p>' +
