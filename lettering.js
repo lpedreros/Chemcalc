@@ -1,5 +1,6 @@
 /* Lettering Creator (lettering.html): the design controls, the live proof, true sizes and prices,
-   the design link, the saved design and the "Send your design" window. */
+   the order of one or more pieces, the design link, the saved design and order, and the "Send your design"
+   window. */
 (function () {
   'use strict';
 
@@ -26,6 +27,9 @@
     portInstalledHigh: 75,
     laborPerHour: 100,
     depositPercent: 50,
+    measureVisit: 75,                                       // measuring on site, driving included
+    driveNear: 25,                                          // driving to install, near ZIP codes
+    driveFar: 75,                                           // driving to install, far ZIP codes
     roundTo: 5                                              // prices are rounded to this step
   };
 
@@ -57,18 +61,17 @@
     nameLines: 2,
     otherLines: 10,
     lineChars: 28,
-    otherLineChars: 60
+    otherLineChars: 60,
+    pieces: 6                 // most pieces in one order
   };
 
   /* ------------------------------------------------------------
-     Drive time, one way, in minutes, to the ZIP codes of the install area
+     The ZIP codes of the install area: near is Titusville to Daytona Beach; far is Ormond Beach,
+     Port St. John, Cocoa, Cocoa Beach, Merritt Island and Cape Canaveral
      ------------------------------------------------------------ */
   var DRIVE = {
-    8: '32780 32796 32781 32782 32783', 12: '32754', 16: '32775', 18: '32927 32959', 22: '32953 32954',
-    23: '32926 32922 32923', 24: '32759', 30: '32920', 31: '32141', 34: '32132 32952', 35: '32168 32170',
-    37: '32931 32932', 40: '32169', 43: '32127 32128 32129 32123', 44: '32119',
-    47: '32114 32115 32116 32120 32121 32122 32125 32126 32198', 49: '32117', 50: '32124', 51: '32118',
-    53: '32174 32173 32175', 60: '32176'
+    near: '32780 32781 32782 32783 32796 32754 32775 32759 32141 32132 32168 32170 32169 32127 32128 32129 32123 32119 32114 32115 32116 32120 32121 32122 32125 32126 32198 32117 32124 32118',
+    far: '32174 32173 32175 32176 32927 32959 32926 32922 32923 32953 32954 32952 32920 32931 32932'
   };
 
   var LIFE_YEARS = { standard: 4, metallic: 5, whiteBlack: 8, color: 6 };
@@ -210,10 +213,10 @@
   function roundPrice(n) { return PRICE.roundTo * Math.round(n / PRICE.roundTo); }
   function metalBackground(h) { return 'linear-gradient(135deg, ' + mix(h, '#FFFFFF', 0.45) + ' 0%, ' + h + ' 50%, ' + mix(h, '#000000', 0.3) + ' 100%)'; }
   function zipDigits(value) { return value.replace(/[^0-9]/g, '').slice(0, 5); }
-  // The minutes to a ZIP code of the install area, or null.
-  function driveMinutes(zip) {
-    var found = Object.keys(DRIVE).filter(function (minutes) { return DRIVE[minutes].split(' ').indexOf(zip) >= 0; })[0];
-    return found ? Number(found) : null;
+  // The price of driving to install at a ZIP code, or null outside the install area.
+  function driveRate(zip) {
+    if (DRIVE.near.split(' ').indexOf(zip) >= 0) return PRICE.driveNear;
+    return DRIVE.far.split(' ').indexOf(zip) >= 0 ? PRICE.driveFar : null;
   }
 
   /* ------------------------------------------------------------
@@ -350,8 +353,8 @@
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
-  function designLink() {
-    return location.origin + location.pathname + '#d=' + toBase64Url(JSON.stringify(pack(S, true)));
+  function designLink(d) {
+    return location.origin + location.pathname + '#d=' + toBase64Url(JSON.stringify(pack(d, true)));
   }
   // The design a link holds, or null when the address holds none or it cannot be read.
   function designFromHash(hash) {
@@ -360,17 +363,42 @@
   }
 
   var STORE_KEY = 'chemcalc-lettering-design';
+  var ORDER_KEY = 'chemcalc-lettering-order';
   function savedDesign() {
     try { return unpack(JSON.parse(localStorage.getItem(STORE_KEY))); } catch (e) { return null; }
   }
+  // The saved order: its pieces, the one being edited, the measuring choice and what was confirmed or sent.
+  function savedOrder() {
+    try {
+      var d = JSON.parse(localStorage.getItem(ORDER_KEY));
+      if (!d || d.v !== 1 || !Array.isArray(d.pieces)) return null;
+      var list = d.pieces.slice(0, LIMIT.pieces).map(unpack).filter(Boolean);
+      var at = typeof d.at === 'number' && list[d.at] ? d.at : 0;
+      list.forEach(function (p) { p.fulfill = list[at].fulfill; });
+      return { list: list, at: at, skip: d.skip === true, confirmed: typeof d.confirmed === 'string' ? d.confirmed : '',
+        attempt: d.attempt && typeof d.attempt.id === 'string' && typeof d.attempt.sig === 'string' ? d.attempt : null };
+    } catch (e) { return null; }
+  }
   function saveDesign() {
     if (V.hold) return;
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(pack(S, false))); } catch (e) { /* storage is off or full */ }
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(pack(S, false)));
+      if (!O.list.length && !V.skip && !V.attempt) localStorage.removeItem(ORDER_KEY);
+      else {
+        localStorage.setItem(ORDER_KEY, JSON.stringify({ v: 1, at: O.at, skip: V.skip, confirmed: V.confirmed, attempt: V.attempt,
+          pieces: O.list.map(function (p) { return pack(p, false); }) }));
+      }
+    } catch (e) { /* storage is off or full */ }
   }
 
-  // S is the design; V holds what is only on screen and is never saved or linked.
+  // S is the design on screen. O holds the pieces of an order of more than one, and which of them is on screen.
+  // V holds what is only on screen and is never linked: loose is true while S is a piece from a link and not one of O.
   var S = defaultDesign();
-  var V = { target: 'fill', hDraft: null, wDraft: null, sizeMsg: '', pending: null, want: null, zip: '', hold: false, said: null, sayTimer: 0 };
+  var O = { list: [], at: 0 };
+  var V = { target: 'fill', hDraft: null, wDraft: null, sizeMsg: '', pending: null, want: null, zip: '', hold: false, said: null, sayTimer: 0,
+    note: '', loose: false, skip: false, confirmed: '', attempt: null, sending: false };
+  var STOCK = null;          // the film and color pairs in stock, once the shop's list has answered
+  var stockVersion = 0;
 
   /* ------------------------------------------------------------
      Measuring: the drawn pixels of each line, with the same font, kerning and
@@ -442,7 +470,7 @@
   /* ------------------------------------------------------------
      Colors a design of more than one color is not offered in
      ------------------------------------------------------------ */
-  function badLayers(m) {
+  function badLayers(m, S) {
     if (!m.layered225) return [];
     var layers = [{ label: 'Letters', hex: S.fill }];
     S.outlines.forEach(function (o, i) { layers.push({ label: 'Outline ' + (i + 1), hex: o.color }); });
@@ -457,9 +485,9 @@
   }
 
   /* ------------------------------------------------------------
-     Sizes and prices of the design
+     Sizes and price of one piece
      ------------------------------------------------------------ */
-  function compute() {
+  function compute(S) {
     var type = byId(TYPES, S.type), font = byId(FONTS, S.font);
     var isPrint = S.material === 'print', isCast = S.material === 'cast', isStandard = S.material === 'cal';
     var isOther = type.id === 'other', isInstall = S.fulfill === 'install';
@@ -489,15 +517,7 @@
     m.layered225 = isCast && m.layerCount > 1;
     m.sides = S.type === 'reg' ? 2 : 1;
     m.pieceCount = m.sides * S.qty;
-    m.bad = badLayers(m);
-    // driving applies to an install once five digits are typed
-    var zip = isInstall && V.zip.length === 5 ? V.zip : '';
-    var minutes = zip ? driveMinutes(zip) : null;
-    var drive = minutes === null ? '' : money(roundPrice(minutes * 2 / 60 * PRICE.laborPerHour));
-    m.zipNote = !zip ? '' : drive ? 'Driving to this ZIP code: about ' + drive + ' per visit, round trip.'
-      : 'This is outside our usual area, so we will quote the travel. We can also ship it to you.';
-    m.driving = !zip ? '' : drive ? 'about ' + drive + ' per visit' : 'Outside our usual area, to be quoted';
-    var driveLine = drive ? '+ driving, about ' + drive + ' per visit.' : '';
+    m.bad = badLayers(m, S);
     if (!loaded) return m;
 
     var capU = Math.max(1, inkBox(font, 'H', 0).a);
@@ -572,30 +592,128 @@
     else if (isInstall) m.priceBig = money(oneSet * S.qty) + ' + install';
     else m.priceBig = money(shipPrice);
 
-    var andDrive = driveLine ? ' ' + driveLine : '';
-    if (isOther) m.priceLine = 'Every job is different, so we price this one after we see your design.' + andDrive;
-    else if (quoteInstall) m.priceLine = (rangeType ? 'Installed letters over ' + LIMIT.rangeCap + ' in' : 'Installed names over ' + f2(LIMIT.nameLargeWidth / 12) + ' ft')
-      + ' are quoted after we measure your boat.' + andDrive;
-    else if (isInstall) m.priceLine = driveLine;
-    else if (shipCost !== null) m.priceLine = '+ ' + money(shipCost) + ' shipping and handling. Total ' + money(shipPrice + shipCost) + ' before tax.';
-    else m.priceLine = '+ shipping and handling, quoted for lettering over ' + LIMIT.shipLargeHeight + ' in tall.';
+    // why a piece has no price yet, when it has none
+    var seen = V.skip ? 'see your design.' : 'measure your boat.';
+    m.lead = isOther ? 'Every job is different, so we price this one after we see your design.'
+      : quoteInstall ? (rangeType ? 'Installed letters over ' + LIMIT.rangeCap + ' in' : 'Installed names over ' + f2(LIMIT.nameLargeWidth / 12) + ' ft')
+        + ' are quoted after we ' + seen : '';
 
     var insideNote = isOther && !isPrint && S.inside ? ' Cut mirrored for the inside of the glass. The proof shows how it reads from outside.' : '';
     var labor = money(PRICE.laborPerHour);
     if (isInstall) {
       m.priceLine2 = (pkg || rangeInstall || quoteInstall
         ? 'Removal of old lettering, repairs and prep, if needed, at ' + labor + ' per hour. '
-        : 'Install, removal and prep at ' + labor + ' per hour, estimated at the measuring visit. ')
-        + 'Measuring visit and driving at ' + labor + ' per hour. A ' + PRICE.depositPercent + '% deposit on labor books the job.' + insideNote;
+        : 'Install, removal and prep at ' + labor + ' per hour' + (V.skip ? '. ' : ', estimated at the measuring visit. '))
+        + 'A ' + PRICE.depositPercent + '% deposit on labor books the job.' + insideNote;
     } else {
       m.priceLine2 = (isPrint ? 'Printed cast vinyl, one laminated piece' : (isStandard ? 'ORACAL 651' : 'Cast vinyl') + ', cut, weeded and masked, ready to apply') + '.' + insideNote;
     }
-    m.cta = isOther ? 'Ask for a quote' : isInstall ? 'Book install' : shipCost !== null ? 'Request this order' : 'Get a shipping quote';
-    m.request = isOther ? 'Custom quote' : isInstall ? 'Install booking' : shipCost !== null ? 'Order request' : 'Shipping quote';
     return m;
   }
 
-  var M = null;   // the sizes and prices on screen
+  var M = null;   // the sizes and price of the piece on screen
+
+  /* ------------------------------------------------------------
+     The order: its pieces and what they come to
+     ------------------------------------------------------------ */
+  function filled(d) { return !!d.texts[d.type].trim().length; }
+  // The pieces of the order: the kept ones, or the one on screen.
+  function kept() { return !V.loose && O.list.length ? O.list : [S]; }
+  // Each piece that has text, with its sizes and price.
+  function measured() {
+    return kept().filter(filled).map(function (d) { return { d: d, m: d === S ? M : compute(d) }; });
+  }
+  function zipOf() { return V.zip.length === 5 ? V.zip : ''; }
+  function amount(price) { return Number(price.replace(/[^0-9]/g, '')); }
+  function range(low, high) { return low === high ? money(low) : money(low) + ' to ' + money(high); }
+
+  // What the pieces come to together. Shipping, the measuring visit and the driving are charged once.
+  function orderTotals(items) {
+    var install = S.fulfill === 'install', zip = install ? zipOf() : '', rate = zip ? driveRate(zip) : null;
+    // a piece with no size yet, its font not loaded or its text not typed, has no price to add
+    var sized = items.filter(function (x) { return x.m.ready; });
+    var priced = sized.filter(function (x) { return x.m.priceBig !== 'Custom quote'; });
+    var low = 0, high = 0;
+    priced.forEach(function (x) {
+      var p = x.m.priceBig.split(' to ');
+      low += amount(p[0]);
+      high += amount(p[1] || p[0]);
+    });
+    var saving = priced.length > 1 ? PRICE.setSaving * (priced.length - 1) : 0;
+    low -= saving;
+    high -= saving;
+    var t = {
+      custom: priced.length < sized.length, saving: saving, shipping: null, driving: rate,
+      measuring: rate !== null && !V.skip ? PRICE.measureVisit : null,
+      shipQuote: !install && sized.some(function (x) { return x.m.shipCost === null; }),
+      travelQuote: !!zip && rate === null
+    };
+    if (!install && !t.shipQuote && priced.length) t.shipping = Math.max.apply(null, sized.map(function (x) { return x.m.shipCost; }));
+    t.big = priced.length ? range(low, high) + (t.custom ? ' + custom quote' : '') : 'Custom quote';
+
+    // an install has no total until a ZIP code is typed, and none where the travel is quoted
+    var extra = (t.shipping || 0) + (t.measuring || 0) + (t.driving || 0);
+    var sums = priced.length && (install ? rate !== null : !t.shipQuote);
+    t.total = sums ? range(low + extra, high + extra) + (t.custom ? ' + custom quote' : ' before tax') : '';
+
+    var parts = [];
+    if (t.shipping !== null) parts.push('+ ' + money(t.shipping) + ' shipping and handling');
+    if (t.measuring !== null) parts.push('+ ' + money(t.measuring) + ' measuring visit');
+    if (t.driving !== null) parts.push('+ ' + money(t.driving) + ' driving to install');
+    var added = parts.length ? parts.join(' ') + '.' : '';
+    var line = [];
+    // one piece says why it has no price; so does an order in which no piece has one
+    if (!priced.length || items.length === 1) line.push(items[0].m.lead);
+    if (priced.length) {
+      if (t.shipQuote) line.push('+ shipping and handling, quoted for lettering over ' + LIMIT.shipLargeHeight + ' in tall.');
+      else line.push(added, t.total ? 'Total ' + t.total + '.' : '', t.travelQuote ? '+ travel, quoted for this ZIP code.' : '');
+    } else if (install) {
+      line.push(added);
+    }
+    t.line = line.filter(Boolean).join(' ');
+
+    var allOther = items.every(function (x) { return x.m.isOther; });
+    t.cta = allOther ? 'Ask for a quote' : install ? 'Book install' : t.custom ? 'Ask for a quote' : t.shipQuote ? 'Get a shipping quote' : 'Request this order';
+    t.request = allOther ? 'Custom quote' : install ? 'Install booking' : t.custom ? 'Custom quote' : t.shipQuote ? 'Shipping quote' : 'Order request';
+    return t;
+  }
+
+  // Why a piece cannot be sent, or nothing when it can.
+  function whyOf(m) {
+    if (fontState[m.font.id] === 'failed') return 'This font did not load. Reload the page, or pick another font.';
+    if (!m.loaded) return 'Loading the font\u2026';
+    if (m.empty) return 'Type your text to send this design.';
+    if (m.missing.length) return missingMessage(m.font, m.missing);
+    return badMessage(m);
+  }
+
+  /* ---------- in-stock colors ---------- */
+  // The film and name a cast or standard color is cut from, as the shop's stock list names them.
+  function stockKey(m, h) {
+    var c = (m.isStandard ? STANDARD : CAST_ALL).filter(function (x) { return x.hex === h; })[0];
+    if (!c) return '';
+    var film = m.isStandard ? 651 : c.code === '225' || (m.layered225 && c.name !== 'Navy') ? 225 : 220;
+    return film + '|' + c.name;
+  }
+  // The shop's list once it has answered; until then the colors built in here.
+  function inStock(m, h) {
+    if (m.isPrint) return false;
+    if (STOCK) return !!STOCK[stockKey(m, h)];
+    return m.isCast && !!IN_STOCK[h];
+  }
+  function supabaseClient() { return typeof _sb !== 'undefined' && _sb ? _sb : null; }
+  function loadStock() {
+    var sb = supabaseClient();
+    if (!sb) return;
+    Promise.resolve().then(function () { return sb.functions.invoke('lettering-order', { body: { action: 'stock' } }); }).then(function (res) {
+      var data = res && res.data;
+      if (!data || data.rolls !== true || !Array.isArray(data.in_stock)) return;
+      STOCK = {};
+      data.in_stock.forEach(function (x) { STOCK[x.film + '|' + x.color] = true; });
+      stockVersion++;
+      render();
+    }).catch(function () { /* the built-in list stays */ });
+  }
 
   /* ------------------------------------------------------------
      The proof
@@ -918,24 +1036,25 @@
     var title = m.isStandard ? 'ORACAL 651 colors' : m.isPrint ? 'Printed: any color' : m.layered225 ? 'Colors for multi-color designs' : 'Cast vinyl colors';
     write(el.paletteTitle, title);
     write(el.curName, colorName(m, cur));
-    write(el.legend, m.isCast ? '\u25CF in stock \u00B7 screen colors are close, not exact' : 'Screen colors are close, not exact.');
+    write(el.legend, m.isCast || (m.isStandard && STOCK) ? '\u25CF in stock \u00B7 screen colors are close, not exact' : 'Screen colors are close, not exact.');
 
     var bad = badMessage(m);
     el.bad.hidden = !bad;
     write(el.badText, bad);
 
     function fillPalette(node, list, key) {
-      rebuild(node, key, function () {
+      rebuild(node, key + '-' + stockVersion, function () {
         list.forEach(function (c) {
           var b = make('button', 'lc-swatch');
           b.type = 'button';
-          var name = c.name + (S.material === 'cast' && IN_STOCK[c.hex] ? ', in stock' : '');
+          var stocked = inStock(m, c.hex);
+          var name = c.name + (stocked ? ', in stock' : '');
           b.setAttribute('aria-label', name);
           b.title = name;
           b.setAttribute('data-hex', c.hex);
           b.style.background = S.material === 'cast' && METAL_SET[c.hex] ? metalBackground(c.hex) : c.hex;
           b.style.color = lum(c.hex) > 0.4 ? '#04141A' : '#FFFFFF';
-          if (S.material === 'cast' && IN_STOCK[c.hex]) b.textContent = '\u25CF';
+          if (stocked) b.textContent = '\u25CF';
           b.addEventListener('click', function () { setColor(c.hex); });
           node.appendChild(b);
         });
@@ -974,6 +1093,8 @@
 
   function renderProofPanel(m) {
     var ready = m.ready;
+    var items = measured(), counted = items.length ? items : [{ d: S, m: m }];
+    var sums = orderTotals(counted), priced = counted.every(function (x) { return x.m.ready; });
     var sh = S.shadow;
     var outer = S.outlines.length ? S.outlines[S.outlines.length - 1].color : S.fill;
     var low = Math.max(contrast(outer, S.hull), contrast(S.fill, S.hull)) < 3;
@@ -1024,25 +1145,36 @@
       el.pieces.appendChild(item);
     });
 
-    var price = ready ? m.priceBig : '\u2014';
-    var line = ready ? m.priceLine : '';
+    var price = priced ? sums.big : '\u2014';
+    var line = priced ? sums.line : '';
     write(el.priceBig, price);
     write(el.priceLine, line);
     el.priceLine.hidden = !line;
     write(el.priceLine2, ready ? m.priceLine2 : '');
     el.priceLine2.hidden = !ready;
     var special = [];
-    if (m.isCast) m.layerHexes.forEach(function (h) { if (!IN_STOCK[h] && special.indexOf(h) < 0) special.push(h); });
+    counted.forEach(function (x) {
+      if (!x.m.isCast && !(x.m.isStandard && STOCK)) return;
+      x.m.layerHexes.forEach(function (h) {
+        var name = colorName(x.m, h);
+        if (!inStock(x.m, h) && special.indexOf(name) < 0) special.push(name);
+      });
+    });
     el.orderNote.hidden = !special.length;
-    write(el.orderNote, special.length ? 'Ordered for you: ' + special.map(function (h) { return colorName(m, h); }).join(', ') + '. Adds about 2 weeks for ordering and production.' : '');
+    write(el.orderNote, special.length ? 'Ordered for you: ' + special.join(', ') + '. Adds about 2 weeks for ordering and production.' : '');
 
-    var why = '';
-    if (fontState[m.font.id] === 'failed') why = 'This font did not load. Reload the page, or pick another font.';
-    else if (!m.loaded) why = 'Loading the font\u2026';
-    else if (m.empty) why = 'Type your text to send this design.';
-    else if (m.missing.length) why = missingMessage(m.font, m.missing);
-    else why = badMessage(m);
-    var ctaLabel = m.cta || (m.isOther ? 'Ask for a quote' : m.isInstall ? 'Book install' : 'Request this order');
+    // every piece with text must be fit to send; a piece without text is left out
+    var mine = whyOf(m), why = mine, list = kept();
+    if (list.length > 1) {
+      why = '';
+      list.forEach(function (d, i) {
+        if (why || !filled(d)) return;
+        var found = whyOf(d === S ? m : compute(d));
+        if (found) why = d === S ? found : 'Piece ' + (i + 1) + ': ' + found;
+      });
+      if (!items.length) why = 'Type your text to send this design.';
+    }
+    var ctaLabel = sums.cta;
     // the panel and the bar each have an order button: the same words, off for the same reason
     [el.cta, el.miniCta].forEach(function (button) {
       write(button, ctaLabel);
@@ -1058,7 +1190,153 @@
     write(el.miniLine, line);
     el.miniLine.hidden = !line;
 
+    // one more piece: after this one has text and can be sent, up to the order's limit
+    var next = (V.loose ? O.list.length + 1 : Math.max(1, O.list.length)) + 1;
+    var full = next > LIMIT.pieces;
+    [el.add, el.miniAdd].forEach(function (button) {
+      write(button, full ? 'Up to ' + LIMIT.pieces + ' pieces' : 'Add another piece');
+      button.disabled = full || !!mine;
+    });
+    renderOrder(sums, priced);
+
     if (ready || V.said !== null) announce(ready ? 'Size ' + f2(m.W) + ' inches wide, ' + f2(m.H) + ' inches tall. Price ' + price + '.' : '');
+  }
+
+  /* ---------- "Your order" ---------- */
+  function sizeText(m) { return f2(m.W) + ' x ' + f2(m.H) + ' in'; }
+  function pieceTitle(d) { return byId(TYPES, d.type).label.toLowerCase(); }
+
+  function itemRow(current, i) {
+    var item = make('li', 'lc-item');
+    if (current) item.setAttribute('aria-current', 'true');
+    var info = make('div', 'lc-stack lc-item-info');
+    info.appendChild(make('span', 'lc-item-title'));
+    info.appendChild(make('span', 'lc-item-text'));
+    info.appendChild(make('span', 'lc-item-meta'));
+    var actions = make('div', 'lc-item-actions');
+    function action(name, run) {
+      var b = make('button', 'lc-item-btn', name);
+      b.type = 'button';
+      b.setAttribute('data-act', name.toLowerCase());
+      b.addEventListener('click', function () { run(i); });
+      actions.appendChild(b);
+    }
+    if (current) actions.appendChild(make('span', 'lc-item-now', 'Editing'));
+    else action('Edit', editPiece);
+    action('Remove', removePiece);
+    item.appendChild(info);
+    item.appendChild(actions);
+    return item;
+  }
+
+  // The kept pieces with their sizes and prices, and what the order comes to line by line.
+  function renderOrder(sums, priced) {
+    var list = V.loose || O.list.length > 1 ? O.list : [];
+    el.yours.hidden = !list.length;
+    el.loose.hidden = !V.loose;
+    rebuild(el.items, list.length + ':' + (V.loose ? -1 : O.at), function () {
+      list.forEach(function (d, i) { el.items.appendChild(itemRow(!V.loose && i === O.at, i)); });
+    });
+    list.forEach(function (d, i) {
+      var row = el.items.children[i], m = d === S ? M : compute(d), has = filled(d);
+      var title = (i + 1) + '. ' + byId(TYPES, d.type).label;
+      write(row.querySelector('.lc-item-title'), title);
+      write(row.querySelector('.lc-item-text'), has ? d.texts[d.type].trim().replace(/\n+/g, ' / ') : 'No text yet');
+      write(row.querySelector('.lc-item-meta'), has && m.ready ? f2(m.W) + ' \u00D7 ' + f2(m.H) + ' in \u00B7 ' + m.priceBig + (d.qty > 1 ? ' \u00B7 ' + d.qty + ' sets' : '') : '');
+      Array.prototype.forEach.call(row.querySelectorAll('button'), function (b) {
+        b.setAttribute('aria-label', b.textContent + ' piece ' + (i + 1) + ', ' + pieceTitle(d));
+      });
+    });
+    var lines = [];
+    // the totals are those of the pieces in the order, so none is shown beside a piece from a link
+    if (list.length && !V.loose && priced && measured().length) {
+      if (sums.saving) lines.push(['Same order: -' + money(sums.saving)]);
+      if (sums.shipQuote) lines.push(['Shipping and handling: quoted']);
+      else if (sums.shipping !== null) lines.push(['Shipping and handling: ' + money(sums.shipping)]);
+      if (sums.measuring !== null) lines.push(['Measuring visit: ' + money(sums.measuring) + ', driving included']);
+      if (sums.driving !== null) lines.push(['Driving to install: ' + money(sums.driving)]);
+      if (sums.travelQuote) lines.push(['Travel: quoted']);
+      if (sums.total) lines.push(['Total: ' + sums.total, 'lc-sum-total']);
+    }
+    rebuild(el.sums, lines.map(function (l) { return l[0]; }).join('|'), function () {
+      lines.forEach(function (l) { el.sums.appendChild(make('li', l[1] || '', l[0])); });
+    });
+  }
+
+  /* ---------- the pieces of the order ---------- */
+  function showPiece() {
+    V.target = 'fill';
+    V.hDraft = V.wDraft = null;
+    V.sizeMsg = '';
+    V.hold = false;
+    V.said = '';
+  }
+  function focusText() {
+    var box = byId(TYPES, S.type).lines > 1 ? el.textMulti : el.textSingle;
+    box.focus({ preventScroll: true });
+    box.scrollIntoView({ block: 'center' });
+  }
+  function copyOf(d) { return unpack(pack(d, false)); }
+
+  // Keeps the piece on screen and starts the next one with its font, vinyl, colors and delivery and no text.
+  function addPiece() {
+    if (el.add.disabled) return;
+    if (V.loose) { O.list.push(S); V.loose = false; }
+    else if (!O.list.length) O.list = [S];
+    var held = O.list.map(function (d) { return d.type; });
+    var type = ['name', 'reg', 'port'].filter(function (id) { return held.indexOf(id) < 0; })[0] || S.type;
+    var piece = copyOf(S);
+    piece.type = type;
+    piece.texts = { name: '', port: '', reg: '', other: '' };
+    piece.qty = 1;
+    piece.capIn = type === 'name' ? defaultDesign().capIn : byId(TYPES, type).min;
+    if (type === 'reg' && !byId(FONTS, piece.font).block) piece.font = 'anton';
+    O.list.push(piece);
+    O.at = O.list.length - 1;
+    S = piece;
+    showPiece();
+    V.note = 'Piece ' + O.list.length + ' added, ' + pieceTitle(piece) + '. Type its text. ';
+    render();
+    focusText();
+  }
+
+  function editPiece(i) {
+    // a piece left without text is dropped when another is opened
+    if (!V.loose && O.list[O.at] && !filled(O.list[O.at]) && i !== O.at) {
+      O.list.splice(O.at, 1);
+      if (i > O.at) i--;
+    }
+    S = O.list[i];
+    O.at = i;
+    V.loose = false;
+    if (O.list.length < 2) { O.list = []; O.at = 0; }
+    showPiece();
+    V.note = 'Editing piece ' + (i + 1) + ', ' + pieceTitle(S) + '. ';
+    render();
+    focusText();
+  }
+
+  function removePiece(i) {
+    var title = pieceTitle(O.list[i]);
+    O.list.splice(i, 1);
+    if (O.at > i || O.at >= O.list.length) O.at = Math.max(0, O.at - 1);
+    if (!V.loose) S = O.list[O.at];
+    else if (!O.list.length) V.loose = false;
+    if (!V.loose && O.list.length < 2) { O.list = []; O.at = 0; }
+    showPiece();
+    V.note = 'Piece ' + (i + 1) + ', ' + title + ', removed. ';
+    render();
+    var next = el.items.querySelector('button');
+    (next && !el.yours.hidden ? next : el.add.getClientRects().length ? el.add : el.miniAdd).focus();
+  }
+
+  function backToOrder() {
+    V.loose = false;
+    S = O.list[O.at] || O.list[0];
+    if (O.list.length < 2) { O.list = []; O.at = 0; }
+    showPiece();
+    render();
+    focusText();
   }
 
   // Screen readers hear the size and price one second after the last change. The first ones, shown as the
@@ -1068,11 +1346,23 @@
     var first = V.said === null;
     V.said = text;
     clearTimeout(V.sayTimer);
-    if (!first) V.sayTimer = setTimeout(function () { write(el.say, text); }, 1000);
+    if (!first) V.sayTimer = setTimeout(function () { write(el.say, V.note + text); V.note = ''; }, 1000);
+  }
+
+  // What measuring and driving cost: for the ZIP code typed, or for the whole area before one is.
+  function travelNote() {
+    var zip = zipOf(), rate = zip ? driveRate(zip) : null;
+    var visit = V.skip ? '' : 'Measuring visit: ' + money(PRICE.measureVisit) + ', driving included.';
+    if (!zip) {
+      return (visit ? visit + ' ' : '') + 'Driving to install: ' + money(PRICE.driveNear) + ' from Titusville to Daytona Beach, ' + money(PRICE.driveFar)
+        + ' for Ormond Beach, Port St. John, Cocoa, Cocoa Beach, Merritt Island and Cape Canaveral.';
+    }
+    if (rate === null) return 'This is outside our usual area, so we will quote the travel. We can also ship it to you.';
+    return (visit ? visit + '\n' : '') + 'Driving to install: ' + money(rate) + '.';
   }
 
   function render() {
-    var m = M = compute();
+    var m = M = compute(S);
     all('[data-type]').forEach(function (b) {
       var t = byId(TYPES, b.getAttribute('data-type'));
       press(b, t.id === S.type);
@@ -1101,10 +1391,16 @@
 
     pressSet('fulfill', S.fulfill);
     el.zipBlock.hidden = !m.isInstall;
+    el.shipText.hidden = m.isInstall;
+    el.measureVisit.checked = !V.skip;
+    el.measureSkip.checked = V.skip;
+    el.visitText.hidden = V.skip;
+    write(el.installSub, (V.skip ? 'We make it and install it on site.' : 'We measure, make and install it on site.') + ' Cape Canaveral to Ormond Beach.');
     write(el.zipLabel, m.isOther ? 'Where is the job? (ZIP code)' : 'Where is the boat? (ZIP code)');
     if (el.zip.value !== V.zip) el.zip.value = V.zip;
-    write(el.zipNote, m.zipNote);
-    el.zipNote.hidden = !m.zipNote;
+    var note = m.isInstall ? travelNote() : '';
+    write(el.zipNote, note);
+    el.zipNote.hidden = !note;
 
     renderProofPanel(m);
     drawProofs();
@@ -1151,7 +1447,7 @@
   // or leads to ordering, and while a window of this page is open.
   function clearFloating() {
     var keep = [];
-    [el.stage, el.miniStage, el.cta, el.miniCta, el.review].forEach(function (node) { keep.push(node.getBoundingClientRect()); });
+    [el.stage, el.miniStage, el.cta, el.miniCta, el.add, el.miniAdd, el.review].forEach(function (node) { keep.push(node.getBoundingClientRect()); });
     [el.priceBig, el.priceLine, el.miniPrice, el.miniLine].forEach(function (node) { keep = keep.concat(textBoxes(node)); });
     all('.fab-donate, #chatbot-toggle').forEach(function (button) {
       var b = button.getBoundingClientRect(), gap = 4;
@@ -1181,7 +1477,8 @@
     settle();
   }
   function closeDialog() {
-    if (!dialog) return;
+    // the send window stays while an order is on its way
+    if (!dialog || (V.sending && dialog.overlay === el.send)) return;
     var d = dialog;
     dialog = null;
     d.overlay.style.display = 'none';
@@ -1228,7 +1525,7 @@
     if (found && (found.code === '225' || (m.layered225 && name !== 'Navy'))) return name + ' (225 film)';
     return name + (found ? ' (' + found.code + ')' : '');
   }
-  function describeColors(m) {
+  function describeColors(m, S) {
     var out = [];
     if (m.isPrint && S.fillMode === 'gradient') out.push('Letters: gradient, ' + colorLine(m, S.fill) + ' at the top to ' + colorLine(m, S.fill2) + ' at the bottom');
     else out.push('Letters: ' + colorLine(m, S.fill));
@@ -1243,27 +1540,57 @@
     return out.join('\n');
   }
 
+  // The form's fields that say what one piece is.
+  var PIECE_FIELDS = ['piece', 'text', 'font', 'size', 'vinyl', 'colors', 'sets', 'letterSpacing', 'alignment', 'documented', 'insideWindow', 'designLink'];
+  function pieceFields(d, m) {
+    return {
+      piece: m.type.label,
+      text: d.texts[d.type].replace(/\s+$/, ''),
+      font: m.font.name,
+      size: f2(m.W) + ' in wide \u00D7 ' + f2(m.H) + ' in tall, capital letters ' + f2(m.cap) + ' in',
+      vinyl: MATERIALS[d.material],
+      colors: describeColors(m, d),
+      sets: String(d.qty),
+      letterSpacing: (d.spacing >= 0 ? '+' : '') + Math.round(d.spacing * 100),
+      alignment: d.align.charAt(0).toUpperCase() + d.align.slice(1),
+      documented: m.documented ? 'Yes' : 'No',
+      insideWindow: m.isOther && !m.isPrint && d.inside ? 'Yes' : 'No',
+      designLink: designLink(d)
+    };
+  }
+
+  // Every piece of an order of several, written out with its design link, and what they come to.
+  function writtenOrder(items, sums) {
+    var blocks = items.map(function (x, i) {
+      var f = pieceFields(x.d, x.m);
+      return ['Piece ' + (i + 1) + ' of ' + items.length, f.piece + ': ' + f.text, 'Font: ' + f.font, 'Size: ' + f.size, 'Vinyl: ' + f.vinyl, f.colors,
+        'Sets: ' + f.sets, 'Letter spacing: ' + f.letterSpacing, 'Alignment: ' + f.alignment, 'Documented: ' + f.documented,
+        'Inside window: ' + f.insideWindow, 'Price: ' + x.m.priceBig, 'Design: ' + f.designLink].join('\n');
+    });
+    var end = sums.saving ? ['Same order: -' + money(sums.saving)] : [];
+    end.push('Total: ' + (sums.total || sums.big));
+    blocks.push(end.join('\n'));
+    return blocks.join('\n\n');
+  }
+
+  // Fills the form that is posted when the shop's function cannot take the order.
   function fillHiddenFields() {
-    var m = M, f = el.form.elements;
-    f.namedItem('request').value = m.request;
-    f.namedItem('piece').value = m.type.label;
-    f.namedItem('text').value = S.texts[S.type].replace(/\s+$/, '');
-    f.namedItem('font').value = m.font.name;
-    f.namedItem('size').value = f2(m.W) + ' in wide \u00D7 ' + f2(m.H) + ' in tall, capital letters ' + f2(m.cap) + ' in';
-    f.namedItem('vinyl').value = MATERIALS[S.material];
-    f.namedItem('colors').value = describeColors(m);
-    f.namedItem('sets').value = String(S.qty);
-    f.namedItem('letterSpacing').value = (S.spacing >= 0 ? '+' : '') + Math.round(S.spacing * 100);
-    f.namedItem('alignment').value = S.align.charAt(0).toUpperCase() + S.align.slice(1);
-    f.namedItem('documented').value = m.documented ? 'Yes' : 'No';
-    f.namedItem('insideWindow').value = m.isOther && !m.isPrint && S.inside ? 'Yes' : 'No';
-    f.namedItem('delivery').value = FULFILL[S.fulfill];
-    f.namedItem('price').value = m.priceBig;
-    var shipping = '';
-    if (!m.isOther && !m.isInstall) shipping = m.shipCost !== null ? money(m.shipCost) : 'Quoted for lettering over ' + LIMIT.shipLargeHeight + ' in tall';
-    f.namedItem('shipping').value = shipping;
-    f.namedItem('driving').value = m.driving;
-    f.namedItem('designLink').value = designLink();
+    var f = el.form.elements, items = measured();
+    if (!items.length) return;
+    var sums = orderTotals(items), one = items.length === 1 ? pieceFields(items[0].d, items[0].m) : null;
+    var install = S.fulfill === 'install', zip = install ? zipOf() : '', rate = zip ? driveRate(zip) : null;
+    var allOther = items.every(function (x) { return x.m.isOther; });
+    function put(name, value) { f.namedItem(name).value = value; }
+    PIECE_FIELDS.forEach(function (name) { put(name, one ? one[name] : ''); });
+    put('order', one ? '' : writtenOrder(items, sums));
+    put('request', sums.request);
+    put('delivery', FULFILL[S.fulfill]);
+    put('price', one ? items[0].m.priceBig : sums.total || sums.big);
+    put('shipping', install || allOther ? '' : sums.shipQuote ? 'Quoted for lettering over ' + LIMIT.shipLargeHeight + ' in tall'
+      : sums.shipping !== null ? money(sums.shipping) : '');
+    put('driving', !zip ? '' : rate === null ? 'Outside our usual area, to be quoted' : money(rate));
+    put('measuring', !install ? '' : V.skip ? 'Skipped. Customer confirmed the sizes.' : rate === null ? '' : money(PRICE.measureVisit) + ', driving included');
+    put('orderId', V.attempt ? V.attempt.id : '');
   }
 
   // Phone and ZIP are required for an install.
@@ -1284,38 +1611,170 @@
     });
   }
 
+  /* ---------- skipping the measuring visit ---------- */
+  // What the confirmation belongs to: every piece that would be sent.
+  function signature() { return JSON.stringify(measured().map(function (x) { return pack(x.d, true); })); }
+
+  function openSkip() {
+    el.skipList.textContent = '';
+    measured().forEach(function (x) {
+      el.skipList.appendChild(make('li', '', x.d.texts[x.d.type].trim().replace(/\n+/g, ' / ') + ': ' + f2(x.m.W) + ' in wide x ' + f2(x.m.H) + ' in tall'));
+    });
+    el.skipOk.checked = false;
+    el.skipGo.disabled = true;
+    openDialog(el.skip, el.skipBack, null);
+  }
+
+  /* ---------- the send window ---------- */
+  // The window shows the form until an order has been sent.
+  function showForm() {
+    write(el.sendTitle, 'Send your design');
+    el.form.hidden = false;
+    el.sendSummary.hidden = false;
+    el.done.hidden = true;
+    el.send.querySelector('[role="dialog"]').setAttribute('aria-describedby', 'lcSendSummary');
+  }
+
   function openSend() {
     if (!M || el.cta.disabled) return;
+    if (S.fulfill === 'install' && V.skip && V.confirmed !== signature()) { openSkip(); return; }
     releaseSend();
+    showForm();
     setRequired();
     el.sendZip.value = V.zip;
     fillHiddenFields();
-    write(el.sendSummary, M.type.label + ', ' + f2(M.W) + ' \u00D7 ' + f2(M.H) + ' in' + (S.qty > 1 ? ', ' + S.qty + ' sets' : '') + ': ' + M.priceBig);
+    var items = measured(), sums = orderTotals(items);
+    write(el.sendSummary, items.length > 1
+      ? items.length + ' pieces: ' + sums.big + (sums.total ? ', total ' + sums.total : '')
+      : items[0].m.type.label + ', ' + f2(items[0].m.W) + ' \u00D7 ' + f2(items[0].m.H) + ' in' + (items[0].d.qty > 1 ? ', ' + items[0].d.qty + ' sets' : '') + ': ' + items[0].m.priceBig);
     openDialog(el.send, el.sendName, null);
   }
 
-  var BLANK_LEFT_OUT = ['phone', 'zip', 'shipping', 'driving', 'message'];
-  var sending = 0;   // while a send is under way, the timer that ends the wait
+  var SEND_WAIT_MS = 20000;
+  var BLANK_LEFT_OUT = ['phone', 'zip', 'shipping', 'driving', 'measuring', 'message', 'orderId', 'order'].concat(PIECE_FIELDS);
+  var sending = 0;   // after the form is posted, the timer that ends the wait
+  function setBusy(busy) {
+    V.sending = busy;
+    [el.sendName, el.sendEmail, el.sendPhone, el.sendZip, el.sendMessage].forEach(function (box) { box.readOnly = busy; });
+    el.sendClose.disabled = busy;
+    var button = el.form.querySelector('button[type="submit"]');
+    button.setAttribute('aria-disabled', busy ? 'true' : 'false');
+    write(button, busy ? 'Sending\u2026' : 'Send my design');
+    write(el.sending, busy ? 'Sending your order\u2026' : '');
+  }
   function releaseSend() {
     clearTimeout(sending);
     sending = 0;
+    setBusy(false);
     enableFields();
   }
-  function onSubmit(e) {
-    // One send per request: further clicks do nothing until the page or the window is shown again, or
-    // 8 seconds pass.
-    if (sending) { e.preventDefault(); return; }
+  function enableFields() {
+    BLANK_LEFT_OUT.forEach(function (n) { el.form.elements.namedItem(n).disabled = false; });
+  }
+
+  function newId() {
+    if (window.crypto.randomUUID) return window.crypto.randomUUID();
+    var b = window.crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+    return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-');
+  }
+
+  // A short mark of a text, by which the same text is known again without keeping what it says.
+  function markOf(text) {
+    var a = 5381, b = 52711;
+    for (var i = 0; i < text.length; i++) {
+      a = (Math.imul(a, 33) ^ text.charCodeAt(i)) >>> 0;
+      b = (Math.imul(b, 31) + text.charCodeAt(i)) >>> 0;
+    }
+    return a.toString(36) + '-' + b.toString(36) + '-' + text.length;
+  }
+
+  // The order as the shop's function takes it. The same order keeps its id; a changed one gets a new one.
+  function orderBody(items) {
+    var f = el.form.elements, install = S.fulfill === 'install';
+    var body = { action: 'order', name: f.namedItem('name').value, email: f.namedItem('email').value, phone: f.namedItem('phone').value,
+      zip: f.namedItem('zip').value, message: f.namedItem('message').value, fulfill: S.fulfill, skipMeasure: install && V.skip,
+      pieces: items.map(function (x) {
+        return { design: pack(x.d, true), price: x.m.priceBig, ship: install ? '' : x.m.shipCost !== null ? money(x.m.shipCost) : 'Quote',
+          size: sizeText(x.m), capitals: f2(x.m.cap) + ' in' };
+      }) };
+    if (body.skipMeasure) body.confirmed = body.pieces.map(function (p) { return p.size; });
+    var sig = markOf(JSON.stringify(body));
+    if (!V.attempt || V.attempt.sig !== sig) V.attempt = { id: newId(), sig: sig };
+    body.id = V.attempt.id;
+    return body;
+  }
+
+  // The answer of the shop's function: the order's number, or a failure when it says anything else or nothing in time.
+  function postOrder(body) {
+    var sb = supabaseClient();
+    if (!sb) return Promise.reject(new Error('no client'));
+    var stop = window.AbortController ? new AbortController() : null, timer = 0;
+    var late = new Promise(function (resolve, reject) {
+      timer = setTimeout(function () { if (stop) stop.abort(); reject(new Error('no answer')); }, SEND_WAIT_MS);
+    });
+    var call = Promise.resolve().then(function () {
+      return sb.functions.invoke('lettering-order', stop ? { body: body, signal: stop.signal } : { body: body });
+    });
+    return Promise.race([call, late]).then(function (res) {
+      clearTimeout(timer);
+      if (!res || res.error || !res.data || typeof res.data.number !== 'number') throw new Error('refused');
+      return res.data;
+    }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  // After a send the order is empty again; the piece on screen stays.
+  function emptyOrder() {
+    if (!V.loose && O.list.length) {
+      if (!filled(S)) S = O.list.filter(filled).pop() || S;
+      O = { list: [], at: 0 };
+    }
+    V.skip = false;
+    V.confirmed = '';
+    V.attempt = null;
+    el.form.reset();
+    render();
+    saveDesign();
+  }
+
+  function sent(data, body) {
+    setBusy(false);
+    write(el.sendTitle, 'Thanks, ' + body.name.split(/\s+/)[0] + '.');
+    write(el.doneText, 'We have your ' + (data.kind === 'request' ? 'request' : 'order') + ', number L-' + data.number
+      + '. A confirmation is on its way to ' + body.email + '.');
+    el.form.hidden = true;
+    el.sendSummary.hidden = true;
+    el.done.hidden = false;
+    el.send.querySelector('[role="dialog"]').setAttribute('aria-describedby', 'lcDoneText');
+    emptyOrder();
+    el.doneClose.focus();
+  }
+
+  // Posts the form as it stands to the form provider, which shows its own page.
+  function sendByForm() {
+    setBusy(false);
+    fillHiddenFields();
+    BLANK_LEFT_OUT.forEach(function (n) { el.form.elements.namedItem(n).disabled = el.form.elements.namedItem(n).value === ''; });
+    // one post: further clicks do nothing until the page or the window is shown again, or 8 seconds pass
     sending = setTimeout(releaseSend, 8000);
+    el.form.submit();
+  }
+
+  function onSubmit(e) {
+    e.preventDefault();
+    if (V.sending || sending) return;
     var f = el.form.elements;
     ['name', 'email', 'phone', 'zip', 'message'].forEach(function (n) { f.namedItem(n).value = f.namedItem(n).value.trim(); });
     V.zip = zipDigits(f.namedItem('zip').value);
     render();
-    fillHiddenFields();
-    BLANK_LEFT_OUT.forEach(function (n) { f.namedItem(n).disabled = f.namedItem(n).value === ''; });
+    var items = measured();
+    if (!items.length) return;
+    var body = orderBody(items);
     saveDesign();
-  }
-  function enableFields() {
-    BLANK_LEFT_OUT.forEach(function (n) { el.form.elements.namedItem(n).disabled = false; });
+    setBusy(true);
+    postOrder(body).then(function (data) { sent(data, body); }, sendByForm);
   }
 
   /* ------------------------------------------------------------
@@ -1400,6 +1859,8 @@
   function takeLink(hash) {
     if (typeof hash !== 'string' || hash.indexOf('#d=') !== 0) return false;
     var linked = designFromHash(hash);
+    // a link opens its one piece beside a kept order, which it does not change
+    V.loose = O.list.length > 0;
     S = linked || defaultDesign();
     V.hold = !linked;
     V.target = 'fill';
@@ -1418,18 +1879,28 @@
       'statDetail', 'statPieces', 'life', 'piecesTitle', 'pieces', 'priceBig', 'priceLine', 'priceLine2', 'orderNote', 'cta', 'ctaWhy',
       'mini', 'miniStage', 'miniProof', 'miniPrice', 'miniSize', 'miniLine', 'miniCta', 'miniWhy', 'zipNote', 'specs', 'say',
       'confirm', 'confirmTitle', 'confirmBody', 'confirmWarn', 'confirmCancel', 'confirmOk',
-      'send', 'sendClose', 'sendSummary', 'form', 'sendName', 'sendPhone', 'sendZip', 'phoneNeed', 'zipNeed'].forEach(function (name) {
+      'send', 'sendClose', 'sendSummary', 'form', 'sendName', 'sendPhone', 'sendZip', 'phoneNeed', 'zipNeed',
+      'sendTitle', 'sendEmail', 'sendMessage', 'sending', 'done', 'doneText', 'doneClose', 'add', 'miniAdd', 'yours', 'loose', 'back', 'items', 'sums',
+      'measureVisit', 'measureSkip', 'visitText', 'shipText', 'installSub', 'skip', 'skipList', 'skipOk', 'skipBack', 'skipGo'].forEach(function (name) {
       el[name] = $('lc' + name.charAt(0).toUpperCase() + name.slice(1));
     });
 
     // the numbers the page text states come from the price and size blocks
     var stated = {
       capName: inch(LIMIT.capName), capDocumented: inch(LIMIT.capDocumented), capReg: inch(LIMIT.capReg),
-      laborPerHour: money(PRICE.laborPerHour), depositPercent: PRICE.depositPercent + '%'
+      laborPerHour: money(PRICE.laborPerHour), depositPercent: PRICE.depositPercent + '%', measureVisit: money(PRICE.measureVisit)
     };
     all('[data-lc]').forEach(function (n) { write(n, stated[n.getAttribute('data-lc')]); });
 
-    if (!takeLink(window.lcLinkHash)) S = savedDesign() || S;
+    var saved = savedOrder(), only = null;
+    if (saved) {
+      V.skip = saved.skip;
+      V.confirmed = saved.confirmed;
+      V.attempt = saved.attempt;
+      if (saved.list.length > 1) { O.list = saved.list; O.at = saved.at; }
+      else only = saved.list[0] || null;
+    }
+    if (!takeLink(window.lcLinkHash)) S = O.list.length ? O.list[O.at] : only || savedDesign() || S;
     var main = el.main = document.querySelector('.lc-main');
     el.review = document.querySelector('.lc-mini-btn');
     ['click', 'input', 'change'].forEach(function (type) {
@@ -1516,7 +1987,18 @@
     on(el.locked, 'change', function () { S.locked = el.locked.checked; S.sx = 1; V.sizeMsg = ''; render(); });
     on(el.qDown, 'click', function () { S.qty = Math.max(1, S.qty - 1); render(); });
     on(el.qUp, 'click', function () { S.qty = Math.min(LIMIT.sets, S.qty + 1); render(); });
-    each('fulfill', function (f) { S.fulfill = f; render(); });
+    // install or ship is one choice for every piece of the order
+    each('fulfill', function (f) {
+      S.fulfill = f;
+      if (!V.loose) O.list.forEach(function (d) { d.fulfill = f; });
+      render();
+    });
+    [el.measureVisit, el.measureSkip].forEach(function (radio) {
+      on(radio, 'change', function () { V.skip = el.measureSkip.checked; render(); });
+    });
+    on(el.add, 'click', addPiece);
+    on(el.miniAdd, 'click', addPiece);
+    on(el.back, 'click', backToOrder);
     on(el.zip, 'input', function () {
       V.zip = zipDigits(el.zip.value);
       el.zip.value = V.zip;
@@ -1532,7 +2014,22 @@
     on(el.cta, 'click', openSend);
     on(el.miniCta, 'click', openSend);
     on(el.sendClose, 'click', closeDialog);
-    [el.confirm, el.send].forEach(function (o) { on(o, 'click', function (e) { if (e.target === o) closeDialog(); }); });
+    [el.confirm, el.send, el.skip].forEach(function (o) { on(o, 'click', function (e) { if (e.target === o) closeDialog(); }); });
+    on(el.doneClose, 'click', closeDialog);
+    on(el.skipOk, 'change', function () { el.skipGo.disabled = !el.skipOk.checked; });
+    on(el.skipBack, 'click', function () {
+      V.skip = false;
+      V.confirmed = '';
+      closeDialog();
+      render();
+    });
+    on(el.skipGo, 'click', function () {
+      if (!el.skipOk.checked) return;
+      V.confirmed = signature();
+      closeDialog();
+      saveDesign();
+      openSend();
+    });
     on(el.sendZip, 'input', function () {
       V.zip = zipDigits(el.sendZip.value);
       el.sendZip.value = V.zip;
@@ -1564,7 +2061,7 @@
     // coming back with the browser's Back button shows the design with an empty, closed form
     on(window, 'pageshow', function (e) {
       releaseSend();
-      if (e.persisted) { closeDialog(); el.form.reset(); }
+      if (e.persisted) { closeDialog(); el.form.reset(); showForm(); }
     });
     on(window, 'hashchange', function () {
       if (takeLink(location.hash)) {
@@ -1577,6 +2074,7 @@
     el.form.reset();
     render();
     loadFonts();
+    loadStock();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

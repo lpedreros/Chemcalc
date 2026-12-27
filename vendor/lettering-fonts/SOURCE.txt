@@ -18,4 +18,7 @@ version 5.3.1. Source: https://fontsource.org
 @fontsource/russo-one
 @fontsource/yellowtail
 
+Each .ttf file is the .woff2 file of the same name unpacked to TrueType. The lettering-file Edge Function reads the
+.ttf files to make cut and print files; no page loads them.
+
 Each font's licence is the LICENSE file beside it.

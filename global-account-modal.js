@@ -540,6 +540,7 @@
       '  </div>' +
       '  <button class="btn-modal-primary mt-4" onclick="saveProfile()">Save Profile</button>' +
       '  <p class="modal-footer-link" id="profileSaveStatus" role="status" aria-live="polite"></p>' +
+      '  <p class="modal-footer-link" id="profileOwnerLink" hidden><a href="/lettering-orders.html">Jobs and vinyl</a></p>' +
       '  <hr class="trello-divider" />' +
       '  <button class="btn-logout-sm" onclick="doLogout()">Log Out</button>' +
       '</div>';
@@ -719,6 +720,9 @@
   function populateAccountModal() {
     var user = (typeof getUser === 'function') ? getUser() : null;
     var profile = (typeof getProfile === 'function') ? getProfile() : null;
+    var ownerLink = document.getElementById('profileOwnerLink');
+    // the shop owner's account has the way to the jobs page
+    if (ownerLink) ownerLink.hidden = !(user && user.app_metadata && user.app_metadata.role === 'owner');
     if (!user) return;
 
     // Profile tab

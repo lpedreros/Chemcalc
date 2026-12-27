@@ -3539,13 +3539,7 @@ body,
      the dark box with the same inset on both sides. */
 }
 
-/* Email-capture input (#captureEmailInput + #btnEmailResults, a Bootstrap
-   .input-group inside each calculator page's .mp-email-capture container).
-   The input has a 10rem minimum width; the Email Me button wraps onto its
-   own line once the row gets tight. */
-#captureEmailInput{min-width:10rem;}
-
-/* The same row's buttons (Email Me, Log In / Sign Up) use the darker blues. */
+/* The buttons of the results panel's email row (Email Me, Log In / Sign Up) use the darker blues. */
 .mp-results-panel .mp-email-capture .btn-primary{background-color:#0069d9;border-color:#0069d9;}
 .mp-results-panel .mp-email-capture .btn-primary:hover{background-color:#0056b3;border-color:#0056b3;}
 .mp-results-head{
@@ -6380,7 +6374,9 @@ h2.trello-setup-title{
 .lc-zip{max-width:17.5rem;}
 .lc-zip .mp-input{height:3rem;font-size:1rem;border-radius:10px;}
 .lc-zip .mp-input::placeholder{color:var(--chrome-ink-600);}
-.lc-zip-note{margin:0;padding:.625rem .75rem;border-radius:10px;background:#E8F3F3;color:var(--chrome-ink-700);font-size:.875rem;font-weight:600;line-height:1.5;}
+.lc-zip-note{margin:0;padding:.625rem .75rem;border-radius:10px;background:#E8F3F3;color:var(--chrome-ink-700);font-size:.875rem;font-weight:600;line-height:1.5;white-space:pre-line;}
+.lc-measure{margin:0;padding:0;border:none;min-width:0;}
+.lc-measure legend{margin:0;padding:0;width:auto;float:none;}
 
 /* ---------- Live proof: as tall as the window, and only the job specs scroll ---------- */
 .mp-panel.lc-proof{
@@ -6415,6 +6411,9 @@ h2.trello-setup-title{
 .lc-price-big{font-family:var(--chrome-font-mono);font-size:2rem;font-weight:600;line-height:1.15;color:var(--chrome-on-500);overflow-wrap:anywhere;}
 .lc-price-line{font-family:var(--chrome-font-mono);font-size:.75rem;line-height:1.6;color:#A9BCC0;}
 .lc-order{display:flex;flex-direction:column;gap:.5rem;}
+.lc-buttons{display:flex;flex-wrap:wrap;gap:.5rem;}
+.lc-buttons > .lc-cta{flex:1 1 9rem;}
+.lc-buttons > .lc-add-piece{flex:1 0 auto;}
 .lc-cta-note{margin:0;font-size:.75rem;line-height:1.5;color:#A9BCC0;text-align:center;}
 .lc-cta-why{margin:0;font-size:.8125rem;line-height:1.5;color:var(--chrome-signal-200);text-align:center;}
 .lc-low{margin:0;padding:.625rem .75rem;border-radius:10px;background:rgba(242,166,60,.14);color:var(--chrome-signal-200);font-size:.8125rem;line-height:1.5;}
@@ -6437,11 +6436,31 @@ h2.trello-setup-title{
 .lc-order-note{margin:0;padding:.625rem .75rem;border-radius:10px;background:var(--chrome-ink-800);color:#DCE3E2;font-size:.8125rem;line-height:1.5;}
 .lc-proof-foot{margin:0;font-size:.75rem;line-height:1.5;color:#8FB3BA;}
 
+/* ---------- Your order: the pieces and what they come to ---------- */
+.lc-yours{padding-top:1rem;border-top:1px solid var(--chrome-ink-700);}
+.lc-yours-title{margin:0;}
+.lc-loose{display:flex;flex-wrap:wrap;align-items:center;gap:.625rem;padding:.625rem .75rem;border-radius:10px;background:var(--chrome-ink-800);color:#DCE3E2;font-size:.8125rem;line-height:1.5;}
+.lc-loose p{flex:1;min-width:12rem;margin:0;}
+.lc-items,.lc-sums{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem;}
+.lc-sums{gap:.125rem;font-family:var(--chrome-font-mono);font-size:.75rem;line-height:1.6;color:#A9BCC0;}
+.lc-sums:empty{display:none;}
+.lc-sum-total{font-size:.875rem;font-weight:600;color:var(--chrome-on-500);}
+.lc-item{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;padding:.625rem .75rem;border:1px solid var(--chrome-ink-700);border-radius:10px;}
+.lc-item[aria-current="true"]{border-color:var(--chrome-signal-400);}
+.lc-item-info{flex:1 1 9rem;font-size:.8125rem;color:#DCE3E2;overflow-wrap:anywhere;}
+.lc-item-title{font-weight:700;color:#fff;}
+.lc-item-meta{font-family:var(--chrome-font-mono);font-size:.75rem;color:#8FB3BA;}
+.lc-item-actions{display:flex;align-items:center;gap:.375rem;}
+.lc-item-now{padding:0 .25rem;font-size:.75rem;font-weight:600;color:var(--chrome-signal-200);}
+.lc-item-btn{min-height:2.75rem;padding:0 .75rem;border:1px solid var(--chrome-ink-500);border-radius:8px;background:transparent;color:#fff;font-size:.8125rem;font-weight:600;cursor:pointer;}
+
 /* ---------- Buttons: .mp-btn in the page's action color, and a quiet one ---------- */
 .mp-btn.lc-cta,.mp-btn.lc-cta:visited,.mp-btn.lc-cta:active{min-height:3.25rem;border-radius:12px;background:var(--chrome-signal-500);color:var(--chrome-ink-950);font-size:1rem;}
 .mp-btn.lc-cta:hover{background:var(--chrome-signal-400);color:var(--chrome-ink-950);font-size:1rem;}
 .mp-btn.lc-cta:disabled{opacity:.55;cursor:not-allowed;transform:none;background:var(--chrome-signal-500);}
 .mp-btn.lc-btn-quiet,.mp-btn.lc-btn-quiet:hover,.mp-btn.lc-btn-quiet:active{min-height:3.25rem;border-radius:12px;border-color:var(--chrome-paper-line);background:#fff;color:var(--chrome-ink-700);}
+.mp-btn.lc-add-piece,.mp-btn.lc-add-piece:hover,.mp-btn.lc-add-piece:active{min-height:3.25rem;border:1px solid var(--chrome-ink-500);border-radius:12px;background:transparent;color:#fff;font-size:.9375rem;}
+.mp-btn.lc-add-piece:disabled{opacity:.55;cursor:not-allowed;transform:none;}
 
 /* ---------- Floating buttons: put away while they would cover a preview, a price or an order button ---------- */
 .lc-page .lc-fab-away{visibility:hidden;}
@@ -6501,6 +6520,8 @@ h2.trello-setup-title{
 .lc-form .mp-select,.lc-form .mp-input{font-size:1rem;}
 .lc-form .lc-small{margin-bottom:.3rem;color:var(--chrome-ink-600);}
 .lc-need{font-weight:400;color:var(--chrome-ink-600);}
+.lc-skip-text > *{margin:0 0 .75rem;}
+.lc-skip-list{padding-left:1.25rem;font-size:.875rem;font-weight:600;line-height:1.6;overflow-wrap:anywhere;}
 
 /* ---------- Under 1000px: the bar holds the preview, price and order button, the panel the job specs ---------- */
 @media screen and (max-width:999.98px){
@@ -6520,6 +6541,7 @@ h2.trello-setup-title{
     min-height:3rem;padding:0 1rem;border-radius:10px;font-size:.9375rem;
   }
   .mp-btn.lc-cta.lc-mini-btn{display:none;}
+  .mp-btn.lc-add-piece.lc-mini-add,.mp-btn.lc-add-piece.lc-mini-add:hover,.mp-btn.lc-add-piece.lc-mini-add:active{min-height:2.75rem;padding:0 1rem;border-radius:10px;font-size:.875rem;}
   .lc-col{flex-basis:100%;}
   .mp-panel.lc-proof{flex:1 1 100%;position:static;max-height:none;overflow:visible;scroll-margin-top:calc(var(--lc-bar-h, 10rem) + .75rem);}
   .lc-proof > .lc-specs{min-height:0;}
@@ -6553,7 +6575,9 @@ h2.trello-setup-title{
   .lc-mini-stage{--lc-mh:66;height:5.25rem;}
   .lc-mini-info{flex-direction:row;align-items:center;justify-content:space-between;}
   .lc-mini-price{font-size:1.125rem;}
-  .lc-mini .lc-mini-line,.lc-mini .lc-mini-why,.lc-mini .lc-mini-info .mp-btn.lc-mini-order{display:none;}
+  .lc-mini .lc-mini-line,.lc-mini .lc-mini-why,.lc-mini .lc-mini-info .mp-btn.lc-mini-order,.lc-mini .lc-mini-info .mp-btn.lc-mini-add{display:none;}
+  /* the panel's own title already says "Your order" */
+  .lc-yours-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
   .lc-mini .mp-btn.lc-cta.lc-mini-btn,.lc-mini .mp-btn.lc-cta.lc-mini-btn:visited,.lc-mini .mp-btn.lc-cta.lc-mini-btn:hover,.lc-mini .mp-btn.lc-cta.lc-mini-btn:active{
     display:inline-flex;min-height:2.75rem;padding:0 1rem;border-radius:10px;font-size:.875rem;white-space:nowrap;
   }
@@ -6582,7 +6606,48 @@ h2.trello-setup-title{
   .lc-mini-price{font-size:1.125rem;}
   .lc-mini-line,.lc-mini-why{font-size:.6875rem;line-height:1.3;}
   .lc-mini-info .mp-btn.lc-cta{white-space:nowrap;}
+  .lc-mini .lc-mini-info .mp-btn.lc-mini-add{display:none;}
 }
 @media screen and (min-width:760.02px) and (max-width:999.98px) and (max-height:479.98px){
   .lc-mini-why:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;}
 }
+
+/* ============================================================
+   JOBS AND VINYL (lettering-orders.html): the shop owner's page.
+   ============================================================ */
+.lo-main{max-width:54rem;margin:0 auto;padding:1.25rem 1rem 6rem;color:var(--chrome-ink-800);}
+.lo-stack{display:flex;flex-direction:column;gap:1rem;}
+.lo-page [hidden]{display:none !important;}
+.lo-gate{margin:2rem 0;text-align:center;font-weight:600;color:var(--chrome-ink-900);}
+.lo-title{margin:.75rem 0 0;font-size:1.3rem;font-weight:800;color:var(--chrome-ink-900);}
+.lo-group-title,.lo-form-title,.lo-group-title h3{margin:0;font-size:1rem;font-weight:700;color:var(--chrome-ink-900);}
+.lo-group-title h3{display:inline;}
+.lo-group-jobs{display:flex;flex-direction:column;gap:.75rem;margin-top:.5rem;}
+.lo-job{display:flex;flex-direction:column;gap:.5rem;overflow-wrap:anywhere;}
+.lo-job-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;}
+.lo-job-title{margin:0;font-size:1.05rem;font-weight:700;color:var(--chrome-ink-900);}
+.lo-flags{display:flex;flex-wrap:wrap;gap:.375rem;margin:0;}
+.lo-flag{padding:.15rem .5rem;border-radius:999px;background:#E8F3F3;color:var(--chrome-ink-700);font-size:.75rem;font-weight:700;}
+.lo-flag--off{background:var(--chrome-paper-line);color:#7A3E00;}
+.lo-line{margin:0;line-height:1.5;color:var(--chrome-ink-800);}
+.lo-small{font-size:.85rem;color:var(--chrome-ink-600);}
+.lo-contact{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;}
+.lo-contact a{display:inline-flex;align-items:center;min-height:2.75rem;}
+.lo-text,.lo-message{white-space:pre-line;}
+.lo-pieces{display:flex;flex-direction:column;gap:.75rem;margin:0;padding-left:1.25rem;}
+.lo-piece{padding-top:.25rem;}
+.lo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;}
+.lo-actions .mp-btn,.lo-problem .mp-btn,.lo-move .mp-btn,.lo-form .mp-btn{min-height:2.75rem;}
+.lo-problem{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .75rem;padding:.625rem .75rem;border:1px solid #E5A34C;border-radius:10px;background:#FFF5E6;color:#5C3200;font-weight:600;}
+.lo-move{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;}
+.lo-move .est-label{margin:0;}
+.lo-move .est-input{width:auto;min-width:12rem;min-height:2.75rem;}
+.lo-colors,.lo-changes{list-style:none;margin:0;display:flex;flex-direction:column;gap:.375rem;}
+.lo-changes{padding:0;}
+.lo-color{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;}
+.lo-color-name{flex:1 1 12rem;}
+.lo-form{display:flex;flex-direction:column;gap:.375rem;}
+.lo-form .est-input{max-width:22rem;min-height:2.75rem;}
+.lo-form .mp-btn{align-self:flex-start;margin-top:.5rem;}
+.lo-how summary{cursor:pointer;font-weight:700;color:var(--chrome-ink-900);min-height:2rem;}
+.lo-how h3{margin-top:1rem;}
