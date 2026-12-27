@@ -29,15 +29,32 @@ function handleStripeReturn() {
   window.history.replaceState({}, '', cleanUrl);
 
   if (status === 'success') {
-    // Reload the profile to pick up the new tier
-    setTimeout(async () => {
-      if (typeof loadProfile === 'function') await loadProfile();
-      if (typeof applyAuthUI === 'function') applyAuthUI();
-      alert('Welcome to ChemCalc Pro! Your account has been upgraded.');
-    }, 2000);
+    confirmUpgrade();
   } else if (status === 'cancelled') {
     // Silent — user cancelled, no action needed
   }
+}
+
+/* ── Back from a paid checkout ──────────────────────────────────────── */
+const CONFIRM_EVERY_MS = 2000;
+const CONFIRM_FOR_MS = 30000;
+
+// Reads the profile until the account has Pro, then shows Pro on the page and welcomes. Says nothing when signed out.
+async function confirmUpgrade() {
+  if (typeof window.whenAccountReady !== 'function') return;
+  await window.whenAccountReady();
+  if (!getUser()) return;
+  const end = Date.now() + CONFIRM_FOR_MS;
+  while (!isPro() && Date.now() < end) {
+    loadProfile();   // not waited for: a read that does not answer holds nothing up
+    await new Promise(resolve => setTimeout(resolve, CONFIRM_EVERY_MS));
+  }
+  if (!isPro()) {
+    alert('Thank you. Your payment is still being confirmed. Please reload this page in a few minutes.');
+    return;
+  }
+  applyAuthUI();
+  alert('Welcome to ChemCalc Pro! Your account has been upgraded.');
 }
 
 /* ── Init: run on page load ── */
