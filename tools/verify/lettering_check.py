@@ -45,7 +45,7 @@ Serves the site folder itself; DevTools port 9379. Exit code 0 only if every che
 """
 import sys
 sys.dont_write_bytecode = True
-import base64, http.server, json, os, re, threading, time
+import base64, http.server, json, os, re, subprocess, threading, time
 from pathlib import Path
 
 from common import SITE
@@ -331,8 +331,44 @@ def table(page, label):
     check("%s: no page errors" % label, not page.errors(), page.errors())
 
 
+# Letter spacing changes the letters a font shapes, so designs that have it are sent in every font and measured as the server does.
+SPACED_TEXTS = (("Sea", 0.16), ("Aquaholic", 0.16), ("Salty Dog", 0.06), ("Reel Therapy", -0.04))
+SEND_SPACED = r"""(async (font, text, sp) => {
+  location.hash = '#d=' + b64({v: 1, t: 'name', d: 0, f: 'anton', sp: sp, al: 'center', m: 'cast', c: '#141414', c2: '#141414', fm: 'solid', o: [],
+    sh: [0, 'hard', 'br', 'mid', 'medium', '#141414'], hu: '#F3F4F1', cap: 4, sx: 1, lk: 1, q: 1, fu: 'ship', in: 0, x: text});
+  await tick();
+  press(fontButton(font));
+  press('#lcCta');
+  put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test');
+  q('#lcCheckOk').checked = true;
+  const before = __calls.length;
+  q('#lcForm button[type=submit]').click();
+  for (let i = 0; i < 100 && (__calls.length === before || q('#lcDone').hidden); i++) await tick();
+  const body = __calls.length > before ? __calls[__calls.length - 1][1] : null;
+  press('#lcDoneClose');
+  return body && body.checked === true && body.pieces.length === 1 && body.pieces[0].design.sp === sp ? body.pieces[0] : null;
+})(%s, %s, %s)"""
+
+
+def spaced(page):
+    page.open()
+    page.ev("__reply.order = {number: 1, kind: 'order'}; 1")
+    pieces = []
+    for font in NOT_IN:
+        for text, spacing in SPACED_TEXTS:
+            got = page.ev(SEND_SPACED % (json.dumps(font), json.dumps(text), spacing), True)
+            if got:
+                pieces.append(dict(got, label="%s %r at %s" % (font, text, spacing)))
+    done = subprocess.run(["node", str(HERE / "lettering_shown.mjs")], input=json.dumps(pieces), capture_output=True, text=True, encoding="utf-8", cwd=HERE, timeout=120)
+    found = json.loads(done.stdout) if done.returncode == 0 else {"bad": [done.stderr[-400:]], "worst": 0}
+    check("sizes: with letter spacing in all %d fonts, the server takes the size and price the page sends" % len(NOT_IN),
+          len(pieces) == len(NOT_IN) * len(SPACED_TEXTS) and not found["bad"], [len(pieces), len(found["bad"])] + found["bad"][:8])
+    print("      %d spaced designs; largest size difference %.3f percent" % (len(pieces), found["worst"]))
+
+
 def sec_sizes(page):
     table(page, "sizes")
+    spaced(page)
 
 
 def sec_spacing(page):

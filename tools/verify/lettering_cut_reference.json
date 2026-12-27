@@ -635,27 +635,27 @@
    "font": "pacifico-400.ttf",
    "text": "Reel Affair & Co.",
    "spacing": 0.04,
-   "wide": 58.4097,
-   "tall": 10.2726,
+   "wide": 58.2453,
+   "tall": 10.2722,
    "layers": {
     "Letters": {
-     "area": 126.669,
-     "wide": 56.7298,
+     "area": 128.535,
+     "wide": 56.5656,
      "tall": 8.5929,
      "pieces": 6,
      "holes": 10
     },
     "Outline 1": {
-     "area": 249.77,
-     "wide": 57.5697,
-     "tall": 9.4328,
+     "area": 253.268,
+     "wide": 57.4053,
+     "tall": 9.4323,
      "pieces": 4,
      "holes": 0
     },
     "Outline 2": {
-     "area": 335.169,
-     "wide": 58.4097,
-     "tall": 10.2726,
+     "area": 339.905,
+     "wide": 58.2453,
+     "tall": 10.2722,
      "pieces": 4,
      "holes": 0
     }

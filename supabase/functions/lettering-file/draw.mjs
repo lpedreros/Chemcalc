@@ -32,7 +32,8 @@ export function bounds(rings) { let a = Infinity, b = Infinity, c = -Infinity, d
 
 export function lineRings(hb, font, upem, text, spacing, tol = 0.2) {
   const buf = new hb.Buffer(); buf.addText(text); buf.guessSegmentProperties();
-  hb.shape(font, buf, spacing ? [new hb.Feature('liga', 0), new hb.Feature('clig', 0)] : []);
+  // with letter spacing the page's canvas joins no letters and picks no alternates
+  hb.shape(font, buf, spacing ? ['liga', 'clig', 'calt'].map(tag => new hb.Feature(tag, 0)) : []);
   const info = buf.getGlyphInfos(), pos = buf.getGlyphPositions(), out = []; let x = 0;
   for (let i = 0; i < info.length; i++) { const p = pos[i]; flatten(font.glyphToPath(info[i].codepoint), x + p.xOffset, p.yOffset, out, tol); x += p.xAdvance + spacing * upem; }
   return out;
