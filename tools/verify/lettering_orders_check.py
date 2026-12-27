@@ -70,9 +70,13 @@ addEventListener('error', e => __errs.push(String(e.message || (e.target && (e.t
 addEventListener('unhandledrejection', e => __errs.push('rejection: ' + e.reason));
 (() => { const was = console.error; console.error = (...a) => { __errs.push('console.error: ' + a.join(' ')); was.apply(console, a); }; })();
 window.__calls = []; window.__reads = []; window.__downloads = [];
-window.__db = %(db)s;
+// What a check asks to have in place from the first read on: tables, what Stripe has refunded, how long it takes, replies.
+const preset = JSON.parse(localStorage.getItem('__preset') || '{}');
+window.__db = preset.db || %(db)s;
 window.__board = %(board)s;
-window.__reply = {};
+window.__reply = preset.reply || {};
+window.__refunds = preset.refunds || {};
+window.__slow = preset.slow || 0;
 window.__who = () => JSON.parse(localStorage.getItem('__who') || 'null');
 window.__session = () => { const u = __who(); return u ? {access_token: 'stand-in', user: u} : null; };
 const listeners = [];
@@ -130,6 +134,13 @@ const client = {
     if (action === 'sync') return answer({data: {board: __board, colors: {220: ['White', 'Black'], 225: ['Gloss Black'], 651: ['Black', 'Gold', 'Powder Blue']}, half_down_over: 500}, error: null});
     const row = __db.lettering_orders.find(r => r.id === body.order);
     if (said && said.error) return answer({data: {ok: false, error: said.error}, error: null});
+    if (action === 'check') return new Promise(done => setTimeout(() => {
+      (__db.lettering_payments || []).filter(p => p.order_id === body.order).forEach(p => {
+        const back = __refunds[p.payment_intent];
+        if (back !== undefined && back !== p.refunded) Object.assign(p, {refunded: back, state: back >= p.total ? 'refunded' : 'part refunded'});
+      });
+      done({data: {ok: true}, error: null});
+    }, __slow));
     if (row && action === 'price') Object.assign(row, {price_cents: Math.round(body.price * 100), ship_cents: Math.round(body.shipping * 100), due_part: null, linked_at: null});
     if (row && action === 'link') Object.assign(row, {due_part: {half: 'deposit', all: 'full', rest: 'balance'}[body.part], linked_at: '2026-12-28T19:15:00Z'});
     if (row && action === 'record') __db.lettering_payments.push({order_id: row.id, part: 'other', how: body.how, mode: 'live', amount: Math.round(body.amount * 100), shipping: 0, tax: 0,
@@ -192,12 +203,13 @@ class Page:
             time.sleep(0.05)
         raise RuntimeError("the page did not %s" % what)
 
-    def open(self, who=OWNER, page="lettering-orders.html", ready=None):
+    def open(self, who=OWNER, page="lettering-orders.html", ready=None, preset=None):
         self.br.ws.call("Page.navigate", {"url": "about:blank"})
         self.until("location.href === 'about:blank'", "close")
         self.br.ws.call("Page.navigate", {"url": self.base + "/index.html?blank"})
         self.until("location.pathname === '/index.html' && document.readyState !== 'loading'", "open the site")
         self.ev("localStorage.setItem('__who', %s)" % json.dumps(json.dumps(who)) if who else "localStorage.removeItem('__who')")
+        self.ev("localStorage.setItem('__preset', %s)" % json.dumps(json.dumps(preset or {})))
         self.br.ws.call("Page.navigate", {"url": "%s/%s" % (self.base, page)})
         self.until("document.readyState === 'complete' && location.pathname === '/%s'" % page, "load")
         if ready is None and page == "lettering-orders.html":
@@ -711,6 +723,73 @@ def sec_money(page):
     check("money: no error on the page", not page.errors(), page.errors())
 
 
+def sec_opening(page):
+    ident = lambda n: "00000000-0000-4000-8000-%012d" % n
+    rows, payments = money_shop()
+
+    def load(**preset):
+        preset.setdefault("db", dict(shop(), lettering_orders=rows, lettering_payments=payments))
+        page.open(OWNER, ready="!!job(1020) && /^Read /.test(q('#loStatus').textContent)", preset=preset)
+
+    def mark():
+        page.ev("qa('.lo-job').forEach(c => { c.__first = true; })")
+
+    kept = lambda: page.ev("qa('.lo-job').filter(c => c.__first).map(c => Number(c.id.slice(5))).sort()")
+    every = sorted(r["number"] for r in rows)
+    asked = lambda: sorted(c[1]["order"] for c in page.calls("lettering-order") if c[1]["action"] == "check")
+    typed = lambda n, value: page.ev("(() => { const i = job(%d).querySelector('[name=price]'); i.value = '%s'; "
+                                     "i.dispatchEvent(new Event('input', {bubbles: true})); })()" % (n, value))
+    price = lambda n: page.ev("job(%d).querySelector('[name=price]').value" % n)
+
+    load(refunds={"pi_1021": 30353}, slow=900)
+    mark()
+    shown = page.ev("job(1021).textContent.includes('Refunded')")
+    typed(1020, "481")
+    typed(1021, "600")
+    page.ev("job(1022).closest('details').open = true; job(1021).querySelector('.lo-move select').value = 'L3'")
+    page.until("job(1021).textContent.includes('Refunded $303.53')", "show the refund")
+    time.sleep(0.3)
+    check("opening: the page shows before Stripe has answered, then the refund shows with nothing pressed",
+          not shown and asked() == [ident(1021), ident(1023), ident(1024)], [shown, asked()])
+    check("opening: only the job that changed is drawn again", kept() == [n for n in every if n != 1021], kept())
+    check("opening: what was typed, picked and opened stays", price(1020) == "481" and price(1021) == "600"
+          and page.ev("job(1021).querySelector('.lo-move select').value === 'L3' && job(1022).closest('details').open"), [price(1020), price(1021)])
+    check("opening: the job has one card on the page", page.ev("qa('#loJob1021').length === 1"))
+
+    before = len(page.calls())
+    time.sleep(3.3)
+    page.ev("window.dispatchEvent(new Event('focus'))")
+    page.idle()
+    got = [c[1]["action"] for c in page.calls()[before:]]
+    check("opening: Stripe is asked once; coming back to the tab reads the board only", got == ["sync"], got)
+
+    load(slow=500)
+    mark()
+    reads = lambda: page.ev("__reads.filter(r => r[0] === 'lettering_payments').length")
+    first = reads()
+    time.sleep(1.2)
+    check("opening: when nothing changed the tables are read and no job is drawn again", len(asked()) == 3 and reads() == first + 1 and kept() == every,
+          [asked(), first, reads(), kept()])
+
+    load(reply={"check": "down"}, refunds={"pi_1021": 30353})
+    mark()
+    first = reads()
+    time.sleep(0.8)
+    check("opening: when Stripe does not answer the page stays as it is, with no error", len(asked()) == 3 and reads() == first and kept() == every
+          and page.ev("q('#loTrouble').hidden && !q('.lo-job .lo-problem[role=alert]')") and not page.errors(), [asked(), kept(), page.errors()])
+
+    page.open(OWNER)
+    time.sleep(0.5)
+    check("opening: a page with no card payments makes no extra call", [c[1]["action"] for c in page.calls()] == ["sync"], page.calls())
+
+    many = [order(1100 + i, "Pat %d" % i, price_cents=10000, ship_cents=0, waiting=False, due_part=None, linked_at=None) for i in range(25)]
+    page.open(OWNER, ready="!!job(1100)", preset={"db": dict(shop(), lettering_orders=many, lettering_payments=[payment(1100 + i) for i in range(25)])})
+    time.sleep(0.5)
+    check("opening: at most 20 orders are asked about", len(asked()) == 20, len(asked()))
+    words = page.ev("q('.lo-how').textContent")
+    check("opening: How this works says to come back to the page after a refund", "refund it in Stripe, then come back to this page." in words, words[:200])
+
+
 def picture(page, selector, out):
     """Saves a picture of one part of the page."""
     box = page.ev("(() => { const e = %s; e.scrollIntoView({block: 'start'}); const r = e.getBoundingClientRect(); "
@@ -721,7 +800,7 @@ def picture(page, selector, out):
     print("shot", out)
 
 
-SECTIONS = {"access": sec_access, "account": sec_account, "jobs": sec_jobs, "actions": sec_actions, "vinyl": sec_vinyl, "money": sec_money, "reading": sec_reading, "layout": sec_layout}
+SECTIONS = {"access": sec_access, "account": sec_account, "jobs": sec_jobs, "actions": sec_actions, "vinyl": sec_vinyl, "money": sec_money, "opening": sec_opening, "reading": sec_reading, "layout": sec_layout}
 
 
 def main():
