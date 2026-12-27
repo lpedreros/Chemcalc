@@ -6,7 +6,7 @@
    holds both to the values in testing/lettering.js. No imports.
    ============================================================ */
 
-export const PRICE = { setSaving: 20, shippingSmall: 15, shippingLarge: 25, depositPercent: 50, halfDownOver: 500, measureVisit: 75, driveNear: 25, driveFar: 75 };
+export const PRICE = { setSaving: 20, shippingSmall: 15, shippingLarge: 25, halfDownOver: 500, measureVisit: 75, driveNear: 25, driveFar: 75 };
 
 export const LIMIT = {
   capName: 3, capPort: 3, capReg: 3, capOther: 0.5, capDocumented: 4, capGreatVibes: 10, fineBelow: 1,
@@ -18,7 +18,7 @@ export const LIMIT = {
 // Install area ZIP codes, by the price of the drive to install.
 export const DRIVE = {
   near: '32780 32781 32782 32783 32796 32754 32775 32759 32141 32132 32168 32170 32169 32127 32128 32129 32123 32119 32114 32115 32116 32120 32121 32122 32125 32126 32198 32117 32124 32118',
-  far: '32174 32173 32175 32176 32927 32959 32926 32922 32923 32953 32954 32952 32920 32931 32932',
+  far: '32174 32173 32175 32176 32927 32959 32926 32922 32923 32953 32954 32952 32920 32931 32932 32955 32956',
 };
 
 export interface PieceType { id: string; label: string; min: number; lines: number; chars: number }

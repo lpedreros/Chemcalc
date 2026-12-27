@@ -6651,3 +6651,14 @@ h2.trello-setup-title{
 .lo-form .mp-btn{align-self:flex-start;margin-top:.5rem;}
 .lo-how summary{cursor:pointer;font-weight:700;color:var(--chrome-ink-900);min-height:2rem;}
 .lo-how h3{margin-top:1rem;}
+
+/* ---------- the pay page of a lettering order ---------- */
+.lp-main{max-width:34rem;margin:0 auto;padding:1.25rem 1rem 3rem;color:var(--chrome-ink-800);}
+.lp-title{margin:0;}
+.lp-sums{display:flex;flex-direction:column;gap:.25rem;margin:0;}
+.lp-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;}
+.lp-row dt{font-weight:600;}
+.lp-row dd{margin:0;font-variant-numeric:tabular-nums;}
+.lp-row--due{padding-top:.5rem;border-top:1px solid var(--chrome-paper-line);font-weight:800;color:var(--chrome-ink-900);}
+.lp-row--due dt{font-weight:800;}
+.lp-btn{justify-content:center;min-height:2.75rem;}

@@ -23,6 +23,8 @@ driving   the ZIP code and the measuring visit: the travel prices, the totals an
 order     several pieces: add, edit, remove, the limit, the totals, reload and a design link beside a kept order
 send      the body posted to the shop's function, the thank-you, and the form post when the function fails, refuses
           or does not answer
+pay       ordering and paying a shipped order, and the pay page, lettering-pay.html, at desktop and phone width;
+          --shots FOLDER also saves pictures of them
 skip      skipping the measuring visit: the confirmation, going back, and a size changed after confirming
 stock     the in-stock colors from the shop's list, and the built-in list without one
 films     the film each color of an order is cut from
@@ -79,9 +81,12 @@ const __post = HTMLFormElement.prototype.submit;
 HTMLFormElement.prototype.submit = function () { if (window.__live) return __post.call(this); __sent.push([...new FormData(this)]); };
 // the shop's function: every client the page makes answers from __reply, inside the page
 window.__calls = []; window.__reply = {order: 'fail', stock: 'fail'};
+try { Object.assign(__reply, JSON.parse(sessionStorage.getItem('standIn') || '{}')); window.__quick = !!sessionStorage.getItem('quick'); } catch (e) {}
 window.__standIn = {invoke(name, options) {
   const body = JSON.parse(JSON.stringify(options.body)); __calls.push([name, body]);
-  const reply = __reply[body.action === 'stock' ? 'stock' : 'order'];
+  let reply = __reply[body.action === 'stock' || __reply[body.action] !== undefined ? body.action : 'order'];
+  if (Array.isArray(reply)) reply = reply.length > 1 ? reply.shift() : reply[0];
+  if (reply && reply.refuse) return Promise.resolve({data: null, error: {message: 'stand-in', context: new Response(JSON.stringify({error: reply.error}), {status: reply.refuse})}});
   if (reply === 'never') return new Promise(() => {});
   if (reply === 'throw') return Promise.reject(new Error('stand-in'));
   return Promise.resolve(reply === 'fail' ? {data: null, error: {message: 'stand-in'}} : {data: reply, error: null});
@@ -90,9 +95,10 @@ window.__standIn = {invoke(name, options) {
   lib = value && value.createClient ? {createClient: (...a) => { const client = value.createClient(...a);
     Object.defineProperty(client, 'functions', {configurable: true, get: () => __standIn}); return client; }} : value;
 }}); })();
-// the 20 seconds the page waits for an answer pass in 0.3 when the check asks for that
+// the 20 or 30 seconds the page waits for an answer, and the 3 between two looks at a payment, pass quickly when asked
 const __later = window.setTimeout; window.__waits = [];
-window.setTimeout = (run, ms, ...more) => { if (ms === 20000) { __waits.push(ms); if (window.__quick) ms = 300; } return __later.call(window, run, ms, ...more); };
+window.setTimeout = (run, ms, ...more) => { if (ms === 20000 || ms === 30000) { __waits.push(ms); if (window.__quick) ms = 300; } if (ms === 3000 && window.__quick) ms = 100;
+  return __later.call(window, run, ms, ...more); };
 window.tick = () => new Promise(done => __later.call(window, done, 30));
 
 window.q = s => document.querySelector(s);
@@ -404,7 +410,7 @@ def sec_sent(page):
         for field, value in (("#lcSendName", name), ("#lcSendEmail", email), ("#lcSendPhone", phone), ("#lcSendZip", zip_), ("#lcSendMessage", message)):
             page.ev("put(%s, %s); 1" % (json.dumps(field), json.dumps(value)))
         before = page.ev("__sent.length")
-        page.ev("press('#lcForm button[type=submit]'); 1")
+        page.ev(TICK + "press('#lcForm button[type=submit]'); 1")
         return page.sent() if page.ev("__sent.length") > before else None
 
     page.open()
@@ -433,7 +439,7 @@ def sec_sent(page):
     page.ev("press('[data-fulfill=ship]'); put('#lcWidth', '24'); 1")
     got = send()
     want = lead("Order request") + body("Boat name", "Second Wind", "24 in wide × 4.86 in tall, capital letters 3.98 in", GOLD % "0.28",
-                                        "Ship it to me", "$125") + [("shipping", "$15")] + TRACE
+                                        "Ship it to me", "$125") + [("shipping", "$15")] + [TRACE[0], ("note", "Not paid. " + TRACE[1][1])]
     check("sent: a shipped order sends exactly these fields and leaves out the blank phone, ZIP and message", not same_fields(want, got), same_fields(want, got))
 
     page.open()
@@ -471,7 +477,7 @@ def sec_links(page):
         page.open()
         first = page.ev("location.hash = '#d=' + b64(%s); new Promise(r => setTimeout(() => r(snap()), 200))" % json.dumps(design), True)
         page.ev("press('#lcCta'); put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); put('#lcSendPhone', '321-555-0100'); "
-                "put('#lcSendZip', '32780'); press('#lcForm button[type=submit]'); 1")
+                "put('#lcSendZip', '32780'); " + TICK + "press('#lcForm button[type=submit]'); 1")
         link = dict(page.sent() or []).get("designLink", "")
         if "#d=" not in link:
             check("links: %s sends a design link" % piece, False, first)
@@ -539,13 +545,13 @@ def sec_old(page):
 
 
 FIELD = """(async () => { press('#lcCta'); put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); put('#lcSendPhone', '321-555-0100');
-  if (%s !== null) put('#lcSendZip', %s); const before = __sent.length; press('#lcForm button[type=submit]'); await tick();
+  if (%s !== null) put('#lcSendZip', %s); if (!q('#lcPaying').hidden) q('#lcCheckOk').checked = true; const before = __sent.length; press('#lcForm button[type=submit]'); await tick();
   const got = __sent.length > before ? __sent[__sent.length - 1] : null; press('#lcSendClose');
   return got && {names: got.map(f => f[0]), driving: Object.fromEntries(got).driving || '', measuring: Object.fromEntries(got).measuring || ''}; })()"""
 NOTE = "q('#lcZipNote') && !q('#lcZipNote').hidden ? q('#lcZipNote').textContent : ''"
 LINE = "q('#lcPriceLine').hidden ? '' : q('#lcPriceLine').textContent"
 BEFORE = ("Measuring visit: $75, driving included. Driving to install: $25 from Titusville to Daytona Beach, $75 for Ormond Beach, "
-          "Port St. John, Cocoa, Cocoa Beach, Merritt Island and Cape Canaveral.")
+          "Port St. John, Cocoa, Rockledge, Cocoa Beach, Merritt Island and Cape Canaveral.")
 OUTSIDE = "This is outside our usual area, so we will quote the travel. We can also ship it to you."
 # the body text of the delivery step, and the two terms lines under the proof
 STEP = ("We measure on site first and confirm the size before we cut. The measuring visit is $75, driving included. Install extras, "
@@ -563,7 +569,7 @@ def sec_driving(page):
     check("driving: the step says what is measured, what the visit costs and what the extras cost", got == STEP, got)
     terms = page.ev("q('#lcPriceLine2').textContent")
     check("driving: the terms under the proof leave the visit and the drive to their own lines",
-          terms == "Removal of old lettering, repairs and prep, if needed, at $100 per hour. A 50% deposit on labor books the job.", terms)
+          terms == "Removal of old lettering, repairs and prep, if needed, at $100 per hour. Jobs over $500 need half down to book. The rest is due when it's installed.", terms)
     for zip_, drive in (("32127", 25), ("32780", 25), ("32174", 75), ("32922", 75)):
         page.ev("put('#lcZip', '%s'); 1" % zip_)
         got = [page.ev(NOTE), page.ev(LINE)]
@@ -642,7 +648,7 @@ def sec_order(page):
     check("order: shipped, $80 and $75 come to $135, plus $15 once: $150",
           price(page) == ["$135", "+ $15 shipping and handling. Total $150 before tax."]
           and box["sums"] == ["Same order: -$20", "Shipping and handling: $15", "Total: $150 before tax"], [price(page), box["sums"]])
-    check("order: the order button asks to request it", page.ev("q('#lcCta').textContent") == "Request this order")
+    check("order: a shipped order that is fully priced is ordered and paid", page.ev("q('#lcCta').textContent") == "Order and pay")
 
     page.ev("press('[data-fulfill=install]'); 1")
     check("order: installed without a ZIP code, there is no total", price(page) == ["$315 to $365", ""] and page.ev(BOX)["sums"] == ["Same order: -$20"],
@@ -702,8 +708,9 @@ def sec_order(page):
     check("order: no page errors", not page.errors(), page.errors())
 
 
+TICK = "if (!q('#lcPaying').hidden) q('#lcCheckOk').checked = true; "
 FORM = ("press('#lcCta'); put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); "
-        "put('#lcSendPhone', '321-555-0100'); put('#lcSendMessage', 'Please call in the morning.'); 1")
+        "put('#lcSendPhone', '321-555-0100'); put('#lcSendMessage', 'Please call in the morning.'); " + TICK + "1")
 WINDOW = """(() => ({title: q('#lcSendTitle').textContent, done: q('#lcDone').hidden ? '' : q('#lcDoneText').textContent,
   form: !q('#lcForm').hidden, open: q('#lcSend').style.display !== 'none', focus: document.activeElement.id,
   path: location.pathname, sent: __sent.length}))()"""
@@ -733,7 +740,7 @@ def sec_send(page):
     check("send: one order goes to lettering-order with the contact details and each piece as shown",
           len(got) == 1 and got[0][0] == "lettering-order" and bool(UUID.match(body.get("id", "")))
           and [body.get(k) for k in ("name", "email", "phone", "zip", "message", "fulfill", "skipMeasure")]
-          == ["Pat Sample", "pat@example.test", "321-555-0100", "", "Please call in the morning.", "ship", False] and "confirmed" not in body
+          == ["Pat Sample", "pat@example.test", "321-555-0100", "", "Please call in the morning.", "ship", False] and "confirmed" not in body and body.get("checked") is True
           and [(p["design"]["t"], p["design"]["x"], p["design"]["fu"], p["price"], p["ship"]) for p in pieces]
           == [("name", "Second Wind", "ship", "$80", "$15"), ("reg", "FL 1234 AB", "ship", "$75", "$15")]
           and all(re.match(r"^[\d.]+ x [\d.]+ in$", p["size"]) and re.match(r"^[\d.]+ in$", p["capitals"]) for p in pieces), got)
@@ -747,7 +754,7 @@ def sec_send(page):
     page.ev("press('#lcCta'); 1")
     seen = page.ev(WINDOW)
     check("send: the window opens on an empty form again",
-          seen["form"] and seen["title"] == "Send your design" and seen["done"] == "" and page.ev("q('#lcSendName').value") == "", seen)
+          seen["form"] and seen["title"] == "Order and pay" and seen["done"] == "" and page.ev("q('#lcSendName').value + q('#lcCheckOk').checked") == "false", seen)
 
     two_pieces(page, {"number": 1002, "kind": "request"})
     page.ev(submit)
@@ -768,10 +775,10 @@ def sec_send(page):
               len(got) == 1 and page.ev("__sent.length") == 1 and "Piece 1 of 2\nBoat name: Second Wind" in written
               and "Piece 2 of 2\nRegistration number: FL 1234 AB" in written and "Same order: -$20\nTotal: $150 before tax" in written
               and [d.get("x") for d in links] == ["Second Wind", "FL 1234 AB"] and form.get("price") == "$150 before tax"
-              and form.get("shipping") == "$15" and form.get("orderId") == got[0][1]["id"] and form.get("note") == TRACE[1][1]
+              and form.get("shipping") == "$15" and form.get("orderId") == got[0][1]["id"] and form.get("note") == "Not paid. " + TRACE[1][1]
               and not {"text", "piece", "designLink"} & set(form), [len(got), form])
         if quick:
-            check("send: the wait for an answer is 20 seconds", page.ev("__waits") == [20000], page.ev("__waits"))
+            check("send: the wait for an answer is 30 seconds when the order is paid", page.ev("__waits") == [30000], page.ev("__waits"))
     check("send: a failed send keeps the order", page.ev("qa('#lcItems .lc-item').length") == 2 and page.ev(STORED) is not None)
     kept = page.ev(STORED) or ""
     check("send: nothing typed in the window is kept in the browser", not any(c in kept for c in CONTACT + ("321-555-0100",)), kept[:200])
@@ -793,7 +800,7 @@ def sec_send(page):
     got = page.ev("[__calls.filter(c => c[1].action === 'order').length, q('#lcForm button[type=submit]').textContent, q('#lcSending').textContent, "
                   "q('#lcSend').style.display !== 'none', q('#lcSendName').readOnly, q('#lcSendClose').disabled]")
     check("send: while the order is on its way it is sent once, says so and the window stays",
-          got == [1, "Sending…", "Sending your order…", True, True, True], got)
+          got == [1, "Continue to payment", "Opening the payment page…", True, True, True], got)
 
     two_pieces(page, {"number": 1003, "kind": "order"})
     page.ev("[0, 40, 90].forEach(t => setTimeout(() => q('#lcForm button[type=submit]').click(), t)); 1")
@@ -809,6 +816,216 @@ def sec_send(page):
     got = [p["design"]["t"] for p in calls(page)[0][1]["pieces"]] if calls(page) else []
     check("send: a piece without text is not sent", got == ["name"], got)
     check("send: no page errors", not page.errors(), page.errors())
+
+
+PAY_WINDOW = """(() => ({title: q('#lcSendTitle').textContent, tick: !q('#lcPaying').hidden, need: q('#lcCheckOk').required, box: q('#lcCheckOk').checked,
+  label: q('#lcPaying label').textContent.trim(), line: q('#lcPaying p').textContent, button: q('#lcForm button[type=submit]').textContent}))()"""
+PAY_PAGE = """(() => { const t = e => e && !e.hidden ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; return {title: t(q('#lpTitle')), note: t(q('#lpNote')),
+  test: !q('#lpTest').hidden, pieces: q('#lpPieces').hidden ? [] : qa('#lpPieces li').map(t), sums: q('#lpSums').hidden ? [] : qa('#lpSums .lp-row').map(r => [...r.children].map(t).join(': ')),
+  refund: t(q('#lpRefund')), pay: t(q('#lpPay')), payOff: q('#lpPay').disabled, again: t(q('#lpAgain')), change: q('#lpChange').hidden ? '' : q('#lpChange').getAttribute('href'),
+  contact: q('#lpContact').hidden ? '' : q('#lpContact a').getAttribute('href'), calls: __calls.map(c => c[1].action)}; })()"""
+PAY_URL = "https://pay.stand-in.test/c/cs_test_1"
+TOKEN = "A" * 43
+PAGE_CONTRAST = CONTRAST.replace("['.lc-hero', 'main', '#florida-life', '#rules', '#lcConfirm', '#lcSkip', '#lcSend']", "['main', 'footer']")
+PAID_ANSWER = {"number": 1001, "fulfill": "ship", "test": False, "part": "full", "paid": True, "checking": False, "amount": "$165.00", "tax": "$10.73", "total": "$175.73"}
+
+
+def due(**over):
+    return dict({"number": 1003, "test": False, "cancelled": False, "checking": False, "fulfill": "install", "waiting": False,
+                 "pieces": [{"type": "Boat name", "text": "Second Wind", "size": "24.15 x 4.89 in", "price": "$235"}],
+                 "price": "$570.00", "shipping": None, "paid": None, "left": "$570.00", "due": {"part": "deposit", "now": "$285.00"}}, **over)
+
+
+def pay_page(page, address, replies, quick=True):
+    """Loads the pay page with the stand-in answering as told."""
+    page.leave()
+    page.br.ws.call("Page.navigate", {"url": page.base + "/llms.txt"})
+    page._until("location.pathname === '/llms.txt' && document.readyState === 'complete'", "open a plain file")
+    page.ev("sessionStorage.setItem('standIn', %s); sessionStorage.setItem('quick', %s); 1" % (json.dumps(json.dumps(replies)), json.dumps("1" if quick else "")))
+    page.br.ws.call("Page.navigate", {"url": page.base + "/lettering-pay.html" + address})
+    page._until("document.readyState === 'complete' && location.pathname === '/lettering-pay.html'", "open the pay page")
+    time.sleep(0.4)
+
+
+def gone_to(page, url, seconds=5):
+    """Whether the browser set out for this address: it is not one that answers."""
+    end = time.time() + seconds
+    while time.time() < end:
+        history = page.br.ws.call("Page.getNavigationHistory")
+        entries = history.get("result", history)["entries"]
+        if any(e.get("userTypedURL") == url or e.get("url") == url for e in entries[-3:]):
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def shot(page, name, width):
+    folder = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else ""
+    if not folder:
+        return
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    got = page.br.ws.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False})
+    data = got.get("result", got)["data"]
+    (Path(folder) / ("%s_%d.png" % (name, width))).write_bytes(base64.b64decode(data))
+
+
+def sec_pay(page):
+    submit = "q('#lcForm button[type=submit]').click(); 1"
+    ship = "press('[data-fulfill=ship]'); press('.lc-remove'); put('#lcWidth', '24'); 1"
+    page.open()
+    page.ev(ship)
+    got = page.ev("[q('#lcCta').textContent, q('#lcCtaNote').textContent]")
+    check("pay: a shipped order that is fully priced says Order and pay, with its note",
+          got == ["Order and pay", "You pay on Stripe's secure page. We check your design before we cut."], got)
+    page.ev(FORM.replace(TICK, ""))
+    got = page.ev(PAY_WINDOW)
+    check("pay: the window asks for one tick, says the refund rule and goes on to payment",
+          got == {"title": "Order and pay", "tick": True, "need": True, "box": False, "label": "I checked the spelling and the sizes. This is made just for me.",
+                  "line": "Full refund until we cut your vinyl. After that, no refunds unless the mistake is ours.", "button": "Continue to payment"}, got)
+    page.ev(submit)
+    time.sleep(0.3)
+    check("pay: without the tick nothing is sent", len(calls(page)) == 0 and page.ev("__sent.length") == 0, calls(page))
+
+    page.ev("__reply.order = {refuse: 409, error: 'x'}; " + TICK + submit)
+    time.sleep(0.4)
+    got = page.ev("[q('#lcSending').textContent, __sent.length, q('#lcForm button[type=submit]').getAttribute('aria-disabled'), q('#lcSend').style.display !== 'none']")
+    check("pay: a changed price is said on the page, and nothing goes by the form",
+          got == ["The price changed while this page was open. Please reload the page and check your order again.", 0, "false", True], got)
+
+    page.ev("__reply.order = {number: 1005, kind: 'order', pay: %s}; %s" % (json.dumps(PAY_URL), TICK + submit))
+    check("pay: the answer's payment page is opened", gone_to(page, PAY_URL), PAY_URL)
+    time.sleep(0.5)
+    page.br.ws.call("Page.navigate", {"url": page.base + "/llms.txt"})
+    page._until("location.pathname === '/llms.txt' && document.readyState === 'complete'", "open a plain file")
+    kept = json.loads(page.ev(STORED) or "null") or {}
+    check("pay: the order stays in the browser, with its number, until it is paid", kept.get("attempt", {}).get("number") == 1005, kept)
+
+    page.open(keep=True)
+    page.ev("__reply.order = {number: 1005, kind: 'order', pay: null, token: %s}; %s" % (json.dumps(TOKEN), FORM))
+    page.ev(submit)
+    page._until("location.pathname === '/lettering-pay.html'", "go on to the pay page")
+    check("pay: without a payment page it goes to the pay page with the token after the #", page.ev("location.hash") == "#t=" + TOKEN, page.ev("location.href"))
+
+    for label, steps, button in (("installed", "press('[data-fulfill=install]'); put('#lcZip', '32127'); 1", "Book install"),
+                                 ("shipped and quoted", "press('[data-fulfill=ship]'); put('#lcHeight', '27'); 1", "Get a shipping quote")):
+        page.open()
+        page.ev(steps)
+        page.ev("__reply.order = {number: 1006, kind: 'request'}; " + FORM)
+        seen = page.ev(PAY_WINDOW)
+        note = page.ev("[q('#lcCta').textContent, q('#lcCtaNote').textContent]")
+        page.ev(submit)
+        time.sleep(0.3)
+        body = calls(page)[0][1] if calls(page) else {}
+        check("pay: %s keeps its button, note and window, and sends no tick" % label,
+              note == [button, "No payment now. We confirm the design and the price with you first."] and not seen["tick"] and not seen["need"]
+              and seen["title"] == "Send your design" and seen["button"] == "Send my design" and bool(body) and "checked" not in body, [note, seen, body.get("checked")])
+    page.open()
+    got = page.ev("q('[data-fulfill=install] .lc-choice-tag').textContent")
+    check("pay: the install choice says half down on jobs over $500", got == "HALF DOWN ON JOBS OVER $500", got)
+
+    # the pay page
+    pay_page(page, "#t=" + TOKEN, {"pay_info": due()})
+    got = page.ev(PAY_PAGE)
+    check("pay page: half down shows the order, the price, what is due, the refund line and the button",
+          got["title"] == "Order L-1003" and got["pieces"] == ["Boat name: Second Wind, 24.15 x 4.89 in"] and got["sums"] == ["Price: $570.00", "Half down: $285.00 plus sales tax"]
+          and got["pay"] == "Pay $285.00 plus tax" and got["refund"].startswith("Full refund until we cut your vinyl.") and not got["change"] and not got["test"]
+          and got["calls"] == ["pay_info"], got)
+    page.ev("__reply.pay = {refuse: 409, error: 'This order was cancelled.'}; press('#lpPay'); 1")
+    time.sleep(0.5)
+    got = page.ev(PAY_PAGE)
+    check("pay page: a refused payment says why, and the button can be pressed again",
+          got["note"] == "This order was cancelled." and got["pay"] == "Pay $285.00 plus tax" and not got["payOff"], got)
+    page.ev("__reply.pay = {pay: %s}; press('#lpPay'); 1" % json.dumps(PAY_URL))
+    check("pay page: Pay opens the payment page", gone_to(page, PAY_URL), PAY_URL)
+
+    pay_page(page, "#t=" + TOKEN, {"pay_info": due(number=1001, test=True, fulfill="ship", waiting=True, price="$150.00", shipping="$15.00", left="$165.00",
+                                                   due={"part": "full", "now": "$165.00"})})
+    got = page.ev(PAY_PAGE)
+    check("pay page: an unpaid shipped order can be changed, and a test says so",
+          got["sums"] == ["Price: $150.00", "Shipping and handling: $15.00", "Due now: $165.00 plus sales tax"] and got["change"] == "lettering.html" and got["test"], got)
+
+    for label, data, note in (("paid", due(paid="$570.00", left="$0.00", due=None), "This order is paid. Thank you."),
+                              ("half paid", due(paid="$285.00", left="$285.00", due=None), "Nothing is due right now. The rest is due when it's installed."),
+                              ("price changed", due(due=None), "Nothing is due right now. We will email you when it is."),
+                              ("being checked", due(checking=True, due=None), "Your payment is still being checked. You don't need to pay again. We will email you.")):
+        pay_page(page, "#t=" + TOKEN, {"pay_info": data})
+        got = page.ev(PAY_PAGE)
+        check("pay page: %s says so and has no pay button" % label, got["note"] == note and not got["pay"], got)
+    pay_page(page, "#t=" + TOKEN, {"pay_info": due(cancelled=True, due=None)})
+    got = page.ev(PAY_PAGE)
+    check("pay page: a cancelled order says so, with the way to write to us",
+          got["note"] == "This order was cancelled. Questions? Email us." and got["contact"] == "/contact.html" and not got["pay"] and not got["pieces"], got)
+
+    for label, address, replies, note in (
+            ("an unknown link", "#t=" + TOKEN, {"pay_info": {"refuse": 404}}, "This payment link is not one of ours."),
+            ("no token at all", "", {}, "This payment link is not one of ours."),
+            ("no answer", "#t=" + TOKEN, {"pay_info": "throw"}, "We could not load your order. Check your connection and try again."),
+            ("an unknown payment", "?paid=cs_test_none", {"paid": {"refuse": 404}}, "We could not find that payment."),
+            ("no answer about a payment", "?paid=cs_test_1", {"paid": "throw"}, "We could not check your payment right now. You don't need to pay again.")):
+        pay_page(page, address, replies)
+        time.sleep(1.0)
+        got = page.ev(PAY_PAGE)
+        check("pay page: %s is said plainly, with Try again" % label, got["note"] == note and got["again"] == "Try again" and not got["pay"], got)
+
+    pay_page(page, "?paid=cs_test_1", {"paid": [{"paid": False, "checking": False}, PAID_ANSWER]})
+    time.sleep(0.8)
+    got = page.ev(PAY_PAGE)
+    check("pay page: back from Stripe it looks until paid, then says what was paid and what happens next",
+          got["title"] == "Paid. Thank you." and got["sums"] == ["Order: L-1001", "Amount: $165.00", "Sales tax: $10.73", "Total paid: $175.73"]
+          and got["note"].startswith("We check your design before we cut.") and got["calls"] == ["paid", "paid"] and not got["pay"], got)
+    pay_page(page, "?paid=cs_test_1", {"paid": {"paid": False, "checking": False}})
+    time.sleep(1.5)
+    got = page.ev(PAY_PAGE)
+    check("pay page: not paid after six looks, it says it is still being checked and never asks to pay again",
+          got["note"] == "Your payment is still being checked. You don't need to pay again. We will email you." and got["calls"] == ["paid"] * 6 and not got["pay"], got)
+
+    # the order kept in the browser goes once it is paid
+    page.br.ws.call("Page.navigate", {"url": page.base + "/llms.txt"})
+    page._until("location.pathname === '/llms.txt' && document.readyState === 'complete'", "open a plain file")
+    for number, stays in ((1001, False), (1002, True)):
+        page.br.ws.call("Page.navigate", {"url": page.base + "/llms.txt"})
+        page._until("location.pathname === '/llms.txt' && document.readyState === 'complete'", "open a plain file")
+        page.ev("localStorage.setItem('chemcalc-lettering-order', JSON.stringify({v: 1, at: 0, pieces: [], attempt: {id: 'x', sig: 'y', number: %d}})); 1" % number)
+        pay_page(page, "?paid=cs_test_1", {"paid": PAID_ANSWER})
+        check("pay page: a paid order L-1001 %s the order L-%d kept in the browser" % ("leaves" if stays else "clears", number), (page.ev(STORED) is not None) == stays)
+
+    head = page.ev("[q('meta[name=robots]').content, q('meta[name=referrer]').content, qa('script[src]').map(s => s.getAttribute('src')), !!q('#chemcalc-chatbot'), typeof gtag, typeof fbq]")
+    check("pay page: not indexed, sends no referrer, and loads no analytics, pixel, ads or chat",
+          head == ["noindex, nofollow", "no-referrer", ["/vendor/supabase-js/supabase.js", "/supabase-client.js", "lettering-pay.js"], False, "undefined", "undefined"], head)
+    check("pay page: it is not in the sitemap", "lettering-pay" not in (SITE / "sitemap.xml").read_text(encoding="utf-8"))
+
+    try:
+        # pictures for a report are also taken at 390 px
+        for width, height, phone in [(1280, 900, False), (375, 740, True)] + ([(390, 844, True)] if "--shots" in sys.argv else []):
+            page.size(width, height, phone)
+            for name, address, replies in (("due", "#t=" + TOKEN, {"pay_info": due(number=1001, fulfill="ship", waiting=True, price="$150.00", shipping="$15.00", left="$165.00", due={"part": "full", "now": "$165.00"})}),
+                                           ("half_down", "#t=" + TOKEN, {"pay_info": due()}), ("paid", "?paid=cs_test_1", {"paid": PAID_ANSWER})):
+                pay_page(page, address, replies)
+                got = page.ev("[document.documentElement.scrollWidth, innerWidth, ['#lpPay', '#lpChange'].map(s => q(s)).filter(e => !e.hidden).map(e => Math.round(e.getBoundingClientRect().height))]")
+                found = page.ev(PAGE_CONTRAST)
+                check("pay page: %s at %d px fits the width, its buttons are big enough and its text reads" % (name, width),
+                      got[0] <= got[1] and all(h >= 44 for h in got[2]) and not found["low"], [got, found["low"][:4]])
+                if width != 375:
+                    shot(page, "pay_" + name, width)
+            for label, steps in (("shipped", ship), ("installed", "press('[data-fulfill=install]'); put('#lcZip', '32127'); 1"), ("quoted", "press('[data-type=other]'); 1")):
+                page.open()
+                page.ev(steps)
+                page.ev("press('#lcCta'); 1")
+                time.sleep(0.4)
+                got = page.ev("[document.documentElement.scrollWidth, innerWidth, q('#lcSend').style.display !== 'none']")
+                found = page.ev(CONTRAST)
+                check("pay: the %s order's window at %d px fits and reads" % (label, width), got[0] <= got[1] and got[2] and not found["low"], [got, found["low"][:4]])
+                if label == "shipped":
+                    page.ev("put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); " + TICK + "q('#lcForm button[type=submit]').scrollIntoView({block: 'end'}); document.activeElement.blur(); 1")
+                    time.sleep(0.3)
+                    if width != 375:
+                        shot(page, "send_window", width)
+    finally:
+        page.size(1280, 900)
+    check("pay: no page errors", not page.errors(), page.errors())
+    page.br.ws.call("Page.navigate", {"url": page.base + "/llms.txt"})
+    page._until("location.pathname === '/llms.txt' && document.readyState === 'complete'", "open a plain file")
+    page.ev("sessionStorage.clear(); 1")
 
 
 SKIP = r"""(() => q('#lcSkip').style.display === 'none' ? null : ({title: q('#lcSkipTitle').textContent, list: qa('#lcSkipList li').map(l => l.textContent),
@@ -945,8 +1162,8 @@ def sec_blocked(page):
 
 SEND = "#lcForm button[type=submit]"
 FILLED = ("press('#lcCta'); put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); "
-          "put('#lcSendPhone', '321-555-0100'); put('#lcSendZip', '32780'); 1")
-CLICK = "q('%s').click(); 1" % SEND
+          "put('#lcSendPhone', '321-555-0100'); put('#lcSendZip', '32780'); " + TICK + "1")
+CLICK = TICK + "q('%s').click(); 1" % SEND
 # When the send button is clicked, in milliseconds from the first click.
 CLICKS = ([0], [0, 80], [0, 200], [0, 400], [0, 150, 300])
 
@@ -1327,7 +1544,7 @@ LLMS = ("- [Lettering Creator](https://chemcalc.co/lettering.html): Design boat 
         "lettering online, with true sizes, legal minimum letter heights built in, prices for boat lettering shipped or installed, and "
         "custom quotes for windows and stickers.")
 COOKIE = "<li><strong>Lettering Creator:</strong> your design and your order are saved in your browser so they are there when you come back.</li>"
-LINKS = {"services.html": 2, "sitemap.xml": 1, "llms.txt": 1}   # times each names the page, besides the menu's link
+LINKS = {"services.html": 2, "sitemap.xml": 1, "llms.txt": 1, "lettering-pay.html": 1}   # times each names the page, besides the menu's link
 SEARCH = ("Vinyl lettering for boats and windows: boat names, hailing ports, registration numbers, window lettering and stickers. "
           "Design it online, then have it shipped or installed.")
 
@@ -1348,7 +1565,7 @@ def sec_page(page):
     for steps in ("press('[data-fulfill=ship]')", "put('#lcHeight', '27')", "press('[data-fulfill=install]')", "press('[data-type=other]')"):
         page.ev(steps + "; 1")
         labels.append(page.ev("snap().button"))
-    check("page: the button's four labels", labels == ["Request this order", "Get a shipping quote", "Book install", "Ask for a quote"], labels)
+    check("page: the button's four labels", labels == ["Order and pay", "Get a shipping quote", "Book install", "Ask for a quote"], labels)
     check("page: no Checkout and no Add to cart", not page.ev("/check ?out|add to cart/i.test(document.body.innerText)"))
     check("page: it has the site's header, footer, icons and chatbot",
           page.ev("!!q('nav, header') && !!q('footer') && !!q('svg symbol') && !!q('#chemcalc-chatbot') && !!q('script[src=\"/global-auth.js\"]')"))
@@ -1499,7 +1716,7 @@ def sec_access(page):
 
 SECTIONS = {"sizes": sec_sizes, "spacing": sec_spacing, "sent": sec_sent, "once": sec_once, "blank": sec_blank, "say": sec_say,
             "words": sec_words, "services": sec_services, "links": sec_links, "old": sec_old, "driving": sec_driving,
-            "order": sec_order, "send": sec_send, "skip": sec_skip, "stock": sec_stock,
+            "order": sec_order, "send": sec_send, "pay": sec_pay, "skip": sec_skip, "stock": sec_stock,
             "films": sec_films, "blocked": sec_blocked, "hostile": sec_hostile, "fonts": sec_fonts,
             "question": sec_question, "layout": sec_layout, "page": sec_page, "access": sec_access}
 

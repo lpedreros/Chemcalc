@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pay for your lettering | ChemCalc</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/style.css">
+
+  <script src="/vendor/supabase-js/supabase.js"></script>
+  <script src="/supabase-client.js"></script>
+</head>
+<body class="mp-canvas lo-page">
+  <header class="header site-header-dark">
+    <div class="site-header-inner">
+      <a href="/index.html" class="site-brand">
+        <span class="site-brand-badge" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L4.5 19a1 1 0 0 0 .87 1.5h13.26a1 1 0 0 0 .87-1.5L14 9.5V3"/><path d="M6.5 15h11"/></svg></span>
+        <span class="site-brand-text">
+          <span class="site-brand-name">ChemCalc</span>
+          <span class="site-brand-tagline">A Think &amp; Engage Brand</span>
+        </span>
+      </a>
+    </div>
+  </header>
+
+  <main class="lp-main">
+    <section class="mp-card mp-card--compact lo-stack" aria-labelledby="lpTitle">
+      <h1 class="lo-title lp-title" id="lpTitle">Your lettering order</h1>
+      <p class="lo-problem" id="lpTest" hidden>TEST PAYMENT. No real money moves.</p>
+      <p class="lo-line" id="lpNote" role="status">Loading your order&hellip;</p>
+      <ul class="lo-pieces" id="lpPieces" hidden></ul>
+      <dl class="lp-sums" id="lpSums" hidden></dl>
+      <p class="lo-line lo-small" id="lpRefund" hidden>Full refund until we cut your vinyl. After that, no refunds unless the mistake is ours.</p>
+      <button type="button" class="mp-btn mp-btn--primary lp-btn" id="lpPay" hidden></button>
+      <button type="button" class="mp-btn mp-btn--outline lp-btn" id="lpAgain" hidden>Try again</button>
+      <a class="mp-btn mp-btn--outline lp-btn" id="lpChange" href="lettering.html" hidden>Change my order</a>
+      <p class="lo-line" id="lpContact" hidden><a href="/contact.html">Email us</a></p>
+      <noscript><p class="lo-line">This page needs JavaScript. Reply to our email and we will help.</p></noscript>
+    </section>
+  </main>
+
+  <footer class="footer site-footer-dark">
+    <div class="site-footer-inner">
+      <div class="legal-links mb-2">
+        <a href="/privacy.html">Privacy Policy</a> |
+        <a href="/terms.html">Terms of Use</a> |
+        <a href="/contact.html">Contact</a>
+      </div>
+      <p class="mb-2">Think &amp; Engage, the parent brand of ChemCalc.</p>
+    </div>
+  </footer>
+
+  <script src="lettering-pay.js"></script>
+</body>
+</html>
