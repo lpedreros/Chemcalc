@@ -566,6 +566,25 @@ test('T3 the title and the description in the layout of the shop cards, every kn
   assert.ok(quote.card().desc.includes('Name: ` Sam **Bold** <@everyone> `'), 'a typed name with marks is shown as plain text');
 });
 
+test('T3 addresses, names and boat names stand as typed; what Trello would format or link keeps its ticks', async () => {
+  const w = await world();
+  await w.order(request({ checked: true }));
+  const row = await w.row();
+  const card = (over) => H.cardDescription(R, { ...row, ...over }).split('\n');
+  const typed = ['4440 Buttonbush Dr', '123 1/2 Main St', 'Apt #4B', 'P.O. Box 12', 'Slip 12/B', '2 Fast', 'Reel Affair & Co.', 'O\'Brien\'s Boatyard', 'P.O.Box 12', 'J.R. Smith',
+    '#1 Nauti', '100% Reel!', 'Sam "Sunny" Lee (dock B)'];
+  for (const s of typed) assert.ok(card({ name: s }).includes(`Name: ${s}`), s);
+  const ticked = ['Sam **Bold** <@everyone>', '[x](http://a.b)', 'evil.com/x', 'evil.com', 'www.boat', 't.co/x', '_a_', '*Stella*', '~~old~~', 'Fish &amp; Chips', '@leo', ':smile:'];
+  for (const s of ticked) assert.ok(card({ name: s }).includes(`Name: \` ${s} \``), s);
+  assert.ok(card({ name: 'a ` b' }).includes('Name: `` a ` b ``'));
+  assert.ok(card({ name: 'Ann\n# Lee' }).join('\n').includes('Name: ` Ann\n# Lee `'), 'a line break keeps the ticks');
+  const to = { name: 'Leonardo I Williams', line1: '4440 Buttonbush Dr', line2: '', city: 'Titusville', state: 'FL', postal_code: '32796' };
+  assert.ok(card({ ship_to: to }).includes('Location: Leonardo I Williams, 4440 Buttonbush Dr, Titusville, FL 32796'));
+  const boat = await world();
+  await boat.order(body({ checked: true, pieces: [{ ...NAME, design: design({ x: '2 Fast' }) }] }));
+  assert.match(boat.card().desc, /\n- Boat name: 2 Fast, /);
+});
+
 test('T3 and T7 the longest orders still make one card: its fields and comments travel in the body, not in the address', async () => {
   const w = await world();
   const message = 'Please call first: the name goes on the transom, 2 ft above the water. '.repeat(30).slice(0, 1999) + '!';

@@ -371,8 +371,11 @@ function fence(s: string): string {
   const ticks = '`'.repeat(Math.max(3, ...runs.map((r) => r.length + 1)));
   return `${ticks}\n${s}\n${ticks}`;
 }
+// Characters that format nothing after a label on the same line, and the shapes Trello turns into a link.
+const AS_TYPED = /^[\p{L}\p{M}\p{N} .,'"\u2018\u2019\u201C\u201D\u2013\u2014\/#&!?()+%$-]*$/u;
+const WEB_ADDRESS = /www\.|[\p{L}\p{N}-]{2}\.\p{L}{2}|\.(?:com|net|org)(?!\p{L})|\.\p{L}{2,}\//iu;
 function plain(s: string): string {
-  if (!s || /^\p{L}[\p{L}\p{M}\p{N} .,'\u2019-]*$/u.test(s) || /^\+?[\d() .-]{3,}$/.test(s)) return s;
+  if (!s || (AS_TYPED.test(s) && !WEB_ADDRESS.test(s))) return s;
   const ticks = '`'.repeat(Math.max(0, ...(s.match(/`+/g) ?? []).map((r) => r.length)) + 1);
   return `${ticks} ${s} ${ticks}`;
 }

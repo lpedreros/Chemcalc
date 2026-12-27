@@ -535,7 +535,7 @@ test('D5 the first payment runs the steps: thank-you, files, vinyl, card and the
   assert.ok(shop.text.includes('Ship to:\nMaria Q Lopez\n12 Harbor Way\nEdgewater, FL 32132'), shop.text);
   assert.ok(!shop.subject.includes('TEST'));
   const card = w.card();
-  assert.ok(card.desc.includes('VESSEL / SITE\nLocation: Maria Q Lopez, ` 12 Harbor Way `, Edgewater, FL 32132\n'), card.desc);
+  assert.ok(card.desc.includes('VESSEL / SITE\nLocation: Maria Q Lopez, 12 Harbor Way, Edgewater, FL 32132\n'), card.desc);
   assert.match(card.desc, /Spelling and sizes confirmed by the customer on .+\n- Boat name: Second Wind, /);
   assert.equal(card.files.length, 2);
   const said = card.comments.filter((c) => c.startsWith('Payment '));
@@ -760,7 +760,7 @@ test('A4 a paid price request is accepted: the vinyl comes off and the card goes
   assert.ok(row.accepted_at); assert.ok(row.vinyl_taken_at); assert.equal(w.card().idList, L.approved);
   assert.equal(await db_changes(), 1);
   assert.ok(w.card().desc.includes('Phone: (call first) '), 'the rest of the card is as it was');
-  assert.ok(w.card().desc.includes('\nLocation: Maria Q Lopez, ` 12 Harbor Way `, Edgewater, FL 32132\n'), w.card().desc);
+  assert.ok(w.card().desc.includes('\nLocation: Maria Q Lopez, 12 Harbor Way, Edgewater, FL 32132\n'), w.card().desc);
   assert.ok(w.card().comments.some((c) => c.startsWith('Accepted')) && w.card().comments.some((c) => c.startsWith('Payment ')), w.card().comments.join('\n'));
   const notice = w.shopMail().at(-1);
   assert.ok(notice.subject.startsWith('L-1001 paid: in full, $') && notice.text.includes('Ship to: Maria Q Lopez, 12 Harbor Way, Edgewater, FL 32132'), notice.text);
