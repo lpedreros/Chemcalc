@@ -22,7 +22,9 @@ export function createWorld({ profiles = [profile()], subscriptions = [], users 
     calls: [],
     fail: {},          // 'auth', 'profiles.read', 'profiles.write', 'subscriptions.list', 'subscriptions.read', 'checkout': the status to answer with, or 'network'
     pageSize: 100,
-    checkoutError: { type: 'invalid_request_error', code: 'parameter_invalid', message: 'Refused for buyer@example.test with stripe-key-for-tests' },
+    before: null,      // async (call) => {}: runs before a request is answered
+    after: null,       // async (call) => {}: runs once the answer is made, before the caller has it
+    checkoutError:{ type: 'invalid_request_error', code: 'parameter_invalid', message: 'Refused for buyer@example.test with stripe-key-for-tests' },
   };
   const json = (status, body) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const failed = (name) => {
@@ -36,8 +38,15 @@ export function createWorld({ profiles = [profile()], subscriptions = [], users 
     const method = init.method ?? 'GET';
     const headers = new Headers(init.headers);
     const body = typeof init.body === 'string' ? init.body : undefined;
-    w.calls.push({ method, url: url.href, host: url.host, path: url.pathname, query: url.search, headers, body });
+    const call = { method, url: url.href, host: url.host, path: url.pathname, query: url.search, headers, body };
+    w.calls.push(call);
+    if (w.before) await w.before(call);
+    const response = answer(url, method, headers, body);
+    if (w.after) await w.after(call);
+    return response;
+  };
 
+  function answer(url, method, headers, body) {
     if (url.host === 'api.stripe.com') {
       if (headers.get('authorization') !== `Bearer ${ENV.STRIPE_SECRET_KEY}`) return json(401, { error: { message: 'bad key' } });
       if (url.pathname === '/v1/checkout/sessions' && method === 'POST') {
@@ -86,6 +95,6 @@ export function createWorld({ profiles = [profile()], subscriptions = [], users 
       }
     }
     throw new Error(`unexpected request: ${method} ${url.href}`);
-  };
+  }
   return w;
 }

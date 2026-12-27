@@ -12,6 +12,9 @@
    Pro is taken away only from a profile whose saved subscription id is that subscription. A profile whose saved
    subscription is newer and still on keeps its saved ids when an older one is on too.
 
+   After a write the subscription is read again. When its status is no longer the one written from, the profile is
+   written again from the new state, three writes at most.
+
    Handled events, and where each object holds the subscription id:
      checkout.session.completed                       object.subscription
      customer.subscription.updated, .deleted          object.id
@@ -22,7 +25,8 @@
 
    Answers: 200 handled, ignored, or no such account
             400 bad signature; nothing is read or written
-            500 a read or a write failed; Stripe sends the event again
+            500 a read or a write failed, or the status was still changing after the third write; Stripe sends the
+                event again
 
    No imports: env, fetch and the clock are passed in, and the file also runs under Node in the tests.
    ============================================================ */
@@ -54,6 +58,7 @@ const SUBSCRIPTION_RE = /^sub_[A-Za-z0-9_]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLUMNS = 'id,stripe_subscription_id';
 const ON = ['active', 'trialing'];
+const MAX_WRITES = 3;
 
 interface Subscription {
   id: string;
@@ -155,14 +160,14 @@ async function write(d: Deps, id: string, columns: Record<string, string | null>
 
 /* ---------- the profile from the subscription ---------- */
 
-async function follow(d: Deps, subscriptionId: string): Promise<void> {
-  const sub = (await readSubscription(d, subscriptionId))!;
-  if (sub.status === 'incomplete') return;
+// Writes the profile from the state `sub` is in. False when that state writes nothing.
+async function writeState(d: Deps, sub: Subscription): Promise<boolean> {
+  if (sub.status === 'incomplete') return false;
   const customer = (typeof sub.customer === 'string' ? sub.customer : sub.customer?.id) ?? '';
   const account = await findAccount(d, sub, customer);
   if (!account) {
     console.error('stripe-webhook: no account for subscription', sub.id);
-    return;
+    return false;
   }
   const saved = account.stripe_subscription_id;
 
@@ -175,16 +180,28 @@ async function follow(d: Deps, subscriptionId: string): Promise<void> {
       ...(keepSaved ? {} : { stripe_customer_id: customer, stripe_subscription_id: sub.id }),
     });
   } else if (['past_due', 'unpaid', 'paused'].includes(sub.status)) {
-    if (saved !== sub.id) return;
+    if (saved !== sub.id) return false;
     await write(d, account.id, { tier: 'free', subscription_status: 'past_due' });
   } else if (['canceled', 'incomplete_expired'].includes(sub.status)) {
-    if (saved !== sub.id) return;
+    if (saved !== sub.id) return false;
     await write(d, account.id, { tier: 'free', subscription_status: 'cancelled', stripe_subscription_id: null });
   } else {
     console.error('stripe-webhook: unknown subscription status', sub.status, sub.id);
-    return;
+    return false;
   }
   console.log('stripe-webhook: profile', account.id, 'follows subscription', sub.id, sub.status);
+  return true;
+}
+
+// Writes the profile from the subscription, and again while a read after the write shows another status.
+async function follow(d: Deps, subscriptionId: string): Promise<void> {
+  let sub = (await readSubscription(d, subscriptionId))!;
+  for (let writes = 1; await writeState(d, sub); writes++) {
+    const latest = (await readSubscription(d, subscriptionId))!;
+    if (latest.status === sub.status) return;
+    if (writes === MAX_WRITES) throw new Error('the subscription was still changing after the last write');
+    sub = latest;
+  }
 }
 
 export async function handle(req: Request, d: Deps): Promise<Response> {

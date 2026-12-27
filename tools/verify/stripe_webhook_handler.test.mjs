@@ -170,6 +170,87 @@ test('the same event twice gives the same result', async () => {
   }
 });
 
+// Stops the first request that matches, at that point of the fake. `held` resolves once it is there; release() lets it on.
+function hold(matches, point = 'before') {
+  let reached; let release; let taken = false;
+  const held = new Promise((done) => { reached = done; });
+  const gate = new Promise((done) => { release = done; });
+  w[point] = async (call) => { if (!taken && matches(call)) { taken = true; reached(); await gate; } };
+  return { held, release };
+}
+const aWrite = (c) => c.method === 'PATCH';
+const aLook = (c) => c.method === 'GET' && c.path === '/rest/v1/profiles';
+
+test('two events cross and the older state is written last: the profile ends as Stripe holds it', async () => {
+  world(paying, [subscription('sub_1')]);
+  const write = hold(aWrite);
+  const first = event('customer.subscription.updated');   // reads 'active'
+  await write.held;
+  w.subscriptions[0].status = 'canceled';
+  assert.equal((await event('customer.subscription.deleted')).status, 200);
+  assert.deepEqual(row(), ['free', 'cancelled', 'cus_1', null]);
+  write.release();
+  assert.equal((await first).status, 200);
+  assert.deepEqual(row(), ['free', 'cancelled', 'cus_1', null]);
+});
+
+test('two events cross and the older state is written first, after the newer one has looked at the account: the same', async () => {
+  world({}, [subscription('sub_1')]);
+  const write = hold(aWrite);
+  const first = event('checkout.session.completed');      // reads 'active'
+  await write.held;
+  w.subscriptions[0].status = 'canceled';
+  const look = hold(aLook, 'after');
+  const second = event('customer.subscription.deleted');  // sees an account that does not have the subscription yet
+  await look.held;
+  write.release();
+  assert.equal((await first).status, 200);
+  look.release();
+  assert.equal((await second).status, 200);
+  assert.deepEqual(row(), ['free', 'cancelled', 'cus_1', null]);
+});
+
+test('a past_due written after the payment has gone through leaves Pro on', async () => {
+  world(paying, [subscription('sub_1', { status: 'past_due' })]);
+  const write = hold(aWrite);
+  const first = event('invoice.payment_failed');
+  await write.held;
+  w.subscriptions[0].status = 'active';
+  assert.equal((await event('invoice.paid')).status, 200);
+  write.release();
+  assert.equal((await first).status, 200);
+  assert.deepEqual(row(), ['pro', 'active', 'cus_1', 'sub_1']);
+});
+
+test('a status that changes at every read: three writes, then 500 so Stripe sends the event again', async () => {
+  const reading = (statuses) => {
+    world(paying, [subscription('sub_1')]);
+    const count = { reads: 0 };
+    w.before = (c) => { if (c.path === '/v1/subscriptions/sub_1') w.subscriptions[0].status = statuses[count.reads++ % statuses.length]; };
+    return count;
+  };
+  let count = reading(['active', 'past_due']);
+  assert.equal((await event('invoice.paid')).status, 500);
+  assert.deepEqual([writes().length, count.reads], [3, 4]);
+  count = reading(['active', 'past_due', 'past_due']);    // still after the second write
+  assert.equal((await event('invoice.paid')).status, 200);
+  assert.deepEqual([writes().length, count.reads], [2, 3]);
+  assert.deepEqual(row(), ['free', 'past_due', 'cus_1', 'sub_1']);
+});
+
+test('a second read that fails is 500, and the event sent again ends the work', async () => {
+  for (const how of [500, 404, 'network']) {
+    world({}, [subscription('sub_1')]);
+    let reads = 0;
+    w.before = (c) => { if (c.path === '/v1/subscriptions/sub_1' && ++reads === 2) w.fail['subscriptions.read'] = how; };
+    assert.equal((await event('checkout.session.completed')).status, 500, String(how));
+    w.before = null;
+    w.fail = {};
+    assert.equal((await event('checkout.session.completed')).status, 200);
+    assert.deepEqual(row(), ['pro', 'active', 'cus_1', 'sub_1']);
+  }
+});
+
 test('the signature check accepts any v1 signature in the header', async () => {
   const payload = JSON.stringify({ type: 'invoice.paid', data: { object: EVENTS['invoice.paid']('sub_1') } });
   for (const header of [`t=${NOW},v1=${'0'.repeat(64)},v1=${sign(payload)}`, `t=${NOW},v1=${sign(payload)},v1=${'0'.repeat(64)},v0=abc`]) {

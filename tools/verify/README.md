@@ -102,7 +102,7 @@ Take the file from the npm package, not from the short jsDelivr address: jsDeliv
 ## Payment Edge Functions (supabase/functions/create-checkout, stripe-webhook)
 
 - `node --test tools/verify/create_checkout_handler.test.mjs`: tests of `handler.ts` against a fake Auth + PostgREST + Stripe world (`stripe_fakes.mjs`): who the buyer is, the two prices, the refusals, the Stripe request, CORS, and what is logged.
-- `node --test tools/verify/stripe_webhook_handler.test.mjs`: the same world for the webhook: the profile for each subscription state, the five events, retries, and the signature check.
+- `node --test tools/verify/stripe_webhook_handler.test.mjs`: the same world for the webhook: the profile for each subscription state, the five events, events that cross, retries, and the signature check.
 - Nothing is sent to Stripe or Supabase.
 
 ## Trello Edge Function (supabase/functions/trello)
