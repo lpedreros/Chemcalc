@@ -51,12 +51,14 @@ const FOLDERS = readdirSync(FUNCTIONS).filter((n) => statSync(join(FUNCTIONS, n)
 const read = (n, f) => readFileSync(join(FUNCTIONS, n, f), 'utf8');
 // Every function is split into index.ts and handler.ts.
 const SPLIT = FOLDERS;
-const filesOf = () => ['handler.ts', 'index.ts'];
+// A file a handler.ts imports from its own folder, with the import line. It is held to the handler's own rules.
+const BESIDE = { 'lettering-order': { file: 'payments.ts', line: "import { payments, payComments, paidOf, shipLines, usd } from './payments.ts';" } };
+const filesOf = (n) => ['handler.ts', 'index.ts', ...(BESIDE[n] ? [BESIDE[n].file] : [])];
 const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 const TLS = ['ignoreCertificate', 'rejectUnauthorized', 'NODE_TLS_REJECT_UNAUTHORIZED', 'createHttpClient', 'caCerts', 'unsafely-ignore'];
 
 // What index.ts imports besides ./handler.ts, for the folders whose handler is handed more than one module.
-const ALSO = { 'lettering-file': ["import { readDesign } from './rules.ts';", "import { drawPiece } from './draw.mjs';"], 'lettering-order': ["import * as rules from './rules.ts';"] };
+const ALSO = { 'lettering-file': ["import { readDesign } from './rules.ts';", "import { drawPiece, measurePiece } from './draw.mjs';"], 'lettering-order': ["import * as rules from './rules.ts';"] };
 
 test('every function folder has handler.ts and index.ts, and index.ts imports only ./handler.ts and what is listed above', () => {
   assert.ok(['logo-import', 'estimate-pdf', 'create-checkout', 'stripe-webhook', 'send-results', 'send-feedback'].every((n) => SPLIT.includes(n)), FOLDERS.join());
@@ -65,15 +67,21 @@ test('every function folder has handler.ts and index.ts, and index.ts imports on
     assert.deepEqual(imports.map((l) => l.trim()), ["import { handle } from './handler.ts';", ...(ALSO[n] ?? [])], n);
   }
 });
-test('no function source names a way to ignore certificate errors (handler.ts and index.ts, comments included)', () => {
+test('no function source names a way to ignore certificate errors (handler.ts, index.ts and a file beside them, comments included)', () => {
   for (const n of FOLDERS) for (const f of filesOf(n)) for (const w of TLS) assert.ok(!read(n, f).includes(w), `${n}/${f} contains ${w}`);
 });
-test('no handler.ts has an import, a require, eval, new Function, XMLHttpRequest, a WebSocket, a Deno-only API or a network call that is not the injected fetch', () => {
-  for (const n of SPLIT) {
-    const code = strip(read(n, 'handler.ts'));
-    assert.ok(!/^\s*import[\s{*]/m.test(code), `${n}: no import statement`);
+test('no handler.ts, nor the file beside one, has an import, a require, eval, new Function, XMLHttpRequest, a WebSocket, a Deno-only API or a network call that is not the injected fetch', () => {
+  for (const n of SPLIT) for (const f of ['handler.ts', ...(BESIDE[n] ? [BESIDE[n].file] : [])]) {
+    let code = strip(read(n, f));
+    // the one import each may have: the handler's of the file beside it, and that file's of the handler's types
+    const allowed = BESIDE[n] ? (f === 'handler.ts' ? BESIDE[n].line : "import type { Deps } from './handler.ts';") : null;
+    if (allowed) {
+      assert.equal(code.split(allowed).length, 2, `${n}/${f}: ${allowed}`);
+      code = code.replace(allowed, '');
+    }
+    assert.ok(!/^\s*import[\s{*]/m.test(code), `${n}/${f}: no other import statement`);
     for (const [re, what] of [[/\brequire\s*\(/, 'require('], [/\beval\s*\(/, 'eval('], [/\bnew\s+Function\b/, 'new Function'], [/\bXMLHttpRequest\b/, 'XMLHttpRequest'], [/\bWebSocket\b/, 'WebSocket'], [/\bDeno\b/, 'Deno'], [/\bprocess\.env\b/, 'process.env'], [/\bimport\s*\(/, 'dynamic import'], [/(^|[^.\w$])fetch\s*\(/, 'a bare fetch( call (only the injected d.fetch)']])
-      assert.ok(!re.test(code), `${n}/handler.ts contains ${what}`);
+      assert.ok(!re.test(code), `${n}/${f} contains ${what}`);
   }
 });
 test('logo-import: no bypass or test hook in handler.ts or index.ts (no host rewriting, no environment switch, no insecure option), and the default Deps are the real fetch and DNS only', () => {

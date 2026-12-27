@@ -23,6 +23,8 @@ from supabase_fake import KEY, LIBRARY, USER, Run, captured, check, click, close
 sip.PORT = 9378
 VERSION = os.environ.get("CHEMCALC_LIBRARY_VERSION") or json.loads((REPO / "package.json").read_text(encoding="utf-8"))["dependencies"]["@supabase/supabase-js"]
 PAGES = sorted(p.stem for p in SITE.glob("*.html") if re.search(r'<script src="/vendor/supabase-js[^"]*/supabase\.js">', p.read_text(encoding="utf-8", errors="replace")))
+# Pages that use the library to call a function and have no sign-in or account window.
+NO_ACCOUNT = {"lettering-pay"}
 
 
 # The two windows global-account-modal.js adds: their fields without a name, their labels that do not point at one field
@@ -80,7 +82,7 @@ def scenario_sweep(base):
             if page == "estimate":
                 run.until("document.querySelector('#libTableBody input')")
             seen = run.ev(ACCOUNT_AUDIT)
-            if seen["unnamed"] or seen["fields"] < (28 if page == "estimate" else 9):
+            if seen["unnamed"] or (page not in NO_ACCOUNT and seen["fields"] < (28 if page == "estimate" else 9)):
                 unnamed[page] = {"fields": seen["fields"], "unnamed": seen["unnamed"]}
             if seen["labels"]:
                 labels[page] = seen["labels"]
@@ -95,7 +97,7 @@ def scenario_sweep(base):
             rows = run.net("page " + page)
             versions.update(m for r in rows for m in re.findall(r"\d+\.\d+\.\d+", r["client"] or ""))
             errs = run.errors()
-            if who != USER["email"] or not hit(rows, "GET", "/rest/v1/profiles") or errs:
+            if who != USER["email"] or (page not in NO_ACCOUNT and not hit(rows, "GET", "/rest/v1/profiles")) or errs:
                 bad[page] = {"session": who, "profile reads": len(hit(rows, "GET", "/rest/v1/profiles")), "errors": errs[:2]}
         check("the library that runs is supabase-js %s" % VERSION, versions == {VERSION}, versions)
         check("%d pages: signed-in session found, profile read, no errors" % len(PAGES), PAGES and not bad, bad)
