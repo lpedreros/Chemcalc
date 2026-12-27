@@ -1,6 +1,8 @@
 """MEKP calculator checks: the real testing/mekpcalc.html runs in headless Chrome/Edge and is driven with its visible
 Imperial/Metric and F/C buttons. Covers the resin-volume conversion on a measurement-system switch, the Key facts list,
-and the Celsius temperature hint.
+and the Celsius temperature hint. Also drives the feedback form: its messages on the MEKP page, and on each of the four
+pages that have the form, the body it sends, compared with send_feedback_real_payloads.json. The feedback function is
+answered inside the page; nothing is sent.
 
     python tools/verify/mekp_system_switch_check.py            all cases (exit code 0 only if every case passes)
     python tools/verify/mekp_system_switch_check.py --inputs   prints cc and drops for six fixed inputs entered directly
@@ -11,7 +13,7 @@ overrides it); DevTools port 9372. Analytics calls are counted in the page, neve
 """
 import sys
 sys.dont_write_bytecode = True
-import http.server, json, sys, threading, time
+import http.server, json, pathlib, sys, threading, time
 
 from save_in_place_check import Browser, Site
 
@@ -22,6 +24,17 @@ HOOK = r"""
   window.addEventListener('unhandledrejection', e => window.__errs.push('rejection: ' + (e.reason && e.reason.message || e.reason)));
   const ce = console.error; console.error = function () { window.__errs.push('console.error: ' + Array.from(arguments).join(' ')); return ce.apply(console, arguments); };
   window.__logs = 0;
+  // Answers the feedback function inside the page and keeps each body it was sent. status 0 is a network failure.
+  window.__feedback = { calls: [], status: 200 };
+  const realFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    if (String(input && input.url || input).indexOf('/functions/v1/send-feedback') === -1) return realFetch(input, init);
+    window.__feedback.calls.push(JSON.parse(init.body));
+    const status = window.__feedback.status;
+    if (status === 0) return Promise.reject(new TypeError('Failed to fetch'));
+    const answer = status === 200 ? { success: true, message: 'Feedback sent successfully' } : { error: 'Not sent' };
+    return Promise.resolve(new Response(JSON.stringify(answer), { status: status, headers: { 'Content-Type': 'application/json' } }));
+  };
 })();
 """
 KEY_FACTS = ["Hot weather (85°F and above): Use 1% to extend pot life.",
@@ -32,6 +45,11 @@ KEY_FACTS = ["Hot weather (85°F and above): Use 1% to extend pot life.",
 # The Fahrenheit hint for 72 F, character for character.
 HINT_72F = "65–75°F — the resin behaves exactly as promised, which is rarer than you'd think."
 HINT_22C = "18.3–23.9°C (65–75°F) — the resin behaves exactly as promised, which is rarer than you'd think."
+
+SENT = "Thanks — your feedback has been sent."
+TOO_LONG = "Please keep it under 3,000 characters."
+NOT_SENT = "We couldn't send your feedback. Please try again later, or email info@thinkandengage.com."
+BODIES = pathlib.Path(__file__).with_name("send_feedback_real_payloads.json")
 
 results = []
 def check(label, ok, detail=""):
@@ -126,6 +144,46 @@ def main():
 
         load(); system("metric"); system("imperial"); s = state()
         check("No page error and no NaN/undefined after the switches", not s["errs"] and not s["nan"], s["errs"])
+
+        def wait_for(js, seconds=6.0):
+            end = time.time() + seconds
+            while time.time() < end:
+                if ev(js): return True
+                time.sleep(0.1)
+            return False
+        def fill(kind, text, email):
+            ev("document.getElementById('feedbackBtn').click(); 1")
+            setv("feedbackType", kind, ("change",)); setv("feedbackDescription", text); setv("feedbackReplyEmail", email)
+        def send(status=200):
+            ev("window.__feedback.calls.length = 0; window.__feedback.status = %d; document.getElementById('feedbackMsg').textContent = ''; 1" % status)
+            ev("document.getElementById('feedbackSubmitBtn').click(); 1")
+            wait_for("(() => { const b = document.getElementById('feedbackSubmitBtn'); return !b.disabled && document.getElementById('feedbackMsg').textContent !== ''; })()")
+            return ev("""(() => { const g = id => document.getElementById(id); return { msg: g('feedbackMsg').textContent, calls: window.__feedback.calls.slice(),
+                type: g('feedbackType').value, text: g('feedbackDescription').value, email: g('feedbackReplyEmail').value,
+                button: g('feedbackSubmitBtn').textContent.trim(), enabled: !g('feedbackSubmitBtn').disabled, shown: getComputedStyle(g('feedbackModal')).display !== 'none' }; })()""")
+
+        print("=== Feedback form: messages ===")
+        load(); fill("Feature Request", "x" * 3001, "visitor@example.com"); f = send()
+        check("3,001 characters: the length message, nothing sent, the text stays", f["msg"] == TOO_LONG and f["calls"] == [] and len(f["text"]) == 3001 and f["enabled"], [f["msg"], len(f["calls"]), len(f["text"])])
+        for status, name in ((429, "over a limit (429)"), (502, "the email service failed (502)"), (503, "the function is unavailable (503)"), (400, "the input is refused (400)"), (0, "no network")):
+            load(); fill("Other", "Typed by the visitor\nsecond line", "visitor@example.com"); f = send(status)
+            check("%s: the failure message, and type, text and address stay in the form" % name,
+                  f["msg"] == NOT_SENT and len(f["calls"]) == 1 and (f["type"], f["text"], f["email"]) == ("Other", "Typed by the visitor\nsecond line", "visitor@example.com")
+                  and f["button"] == "Send Feedback" and f["enabled"] and f["shown"], f)
+        load(); fill("Bug Report", "y" * 3000, ""); f = send()
+        check("3,000 characters are sent: the success message and an emptied form", f["msg"] == SENT and len(f["calls"]) == 1 and len(f["calls"][0]["description"]) == 3000 and f["text"] == "", [f["msg"], len(f["calls"]), len(f["text"])])
+        check("the form closes a moment after a successful send", wait_for("getComputedStyle(document.getElementById('feedbackModal')).display === 'none'", 4.0))
+
+        print("=== Feedback form: what each page sends ===")
+        for case in json.loads(BODIES.read_text(encoding="utf-8")):
+            br.ws.call("Page.navigate", {"url": base + "/" + case["page"]}); br.ws.wait_event("Page.loadEventFired"); time.sleep(1.2)
+            want = case["body"]
+            fill(want["feedbackType"], want["description"], want["replyEmail"]); f = send()
+            got = f["calls"][0] if len(f["calls"]) == 1 else {}
+            fixed = ("calculatorName", "feedbackType", "description", "replyEmail")
+            check("%s sends the stored body (name, type, text, address; a browser string and its own page address)" % case["page"],
+                  f["msg"] == SENT and sorted(got) == sorted(want) and all(got[k] == want[k] for k in fixed)
+                  and got["browserInfo"].startswith("Mozilla/") and got["sourceUrl"] == base + "/" + case["page"], got or f["msg"])
     finally:
         br.close(); srv.shutdown()
     print("\n%d of %d checks passed" % (sum(results), len(results)))
