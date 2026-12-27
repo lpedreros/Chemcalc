@@ -52,7 +52,7 @@ const read = (n, f) => readFileSync(join(FUNCTIONS, n, f), 'utf8');
 // Every function is split into index.ts and handler.ts.
 const SPLIT = FOLDERS;
 // A file a handler.ts imports from its own folder, with the import line. It is held to the handler's own rules.
-const BESIDE = { 'lettering-order': { file: 'payments.ts', line: "import { payments, payComments, paidOf, shipLines, usd } from './payments.ts';" } };
+const BESIDE = { 'lettering-order': { file: 'payments.ts', line: "import { payments, payComments, paidOf, shipLines, usd, fileLook, finalPrice } from './payments.ts';" } };
 const filesOf = (n) => ['handler.ts', 'index.ts', ...(BESIDE[n] ? [BESIDE[n].file] : [])];
 const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 const TLS = ['ignoreCertificate', 'rejectUnauthorized', 'NODE_TLS_REJECT_UNAUTHORIZED', 'createHttpClient', 'caCerts', 'unsafely-ignore'];

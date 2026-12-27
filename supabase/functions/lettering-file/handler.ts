@@ -2,7 +2,7 @@
    lettering-file/handler.ts: request handling for the `lettering-file` Edge Function
 
    POST { design } answers with the PDF for one piece: cut vinyl or printed vinyl, as the design says. The design is
-   the packed value of a design link.
+   the packed value of a design link. The header X-Piece-Size says the piece's width and height in inches.
 
    POST { measure: [design, ...] }, one to six designs, answers { sizes: [{ width, height, cap, letters }] } in inches,
    from the font files, and makes no PDF.
@@ -158,7 +158,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (drawn.tooWide || !drawn.pdf) return reply(422, TOO_WIDE, cors);
     return new Response(drawn.pdf as unknown as BodyInit, {
       status: 200,
-      headers: { ...cors, 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store', 'X-Piece-Kind': String(drawn.kind) },
+      headers: { ...cors, 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store', 'X-Piece-Kind': String(drawn.kind), 'X-Piece-Size': `${drawn.width.toFixed(2)} x ${Number(drawn.height).toFixed(2)}` },
     });
   } catch (e) {
     console.error('lettering-file: drawing failed:', (e as Error).name);

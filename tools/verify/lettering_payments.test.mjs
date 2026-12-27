@@ -323,27 +323,141 @@ test('D the session: card only, one line a piece with the same-order saving off,
   assert.ok(!Object.keys(f).some((k) => k.startsWith('customer_update') || k.startsWith('expires')));
 });
 
-test('K1 a changed price, shipping, size or quantity is refused, and nothing is saved or opened', async () => {
-  const w = await world();
-  const change = (p) => body({ pieces: [{ ...NAME, ...p }, REG] });
-  const changed = [
-    change({ price: '$' + (money(NAME.price) / 100 - 5) }), change({ price: '$1' }), change({ price: '$' + (money(NAME.price) / 100 + 40) }),
-    change({ ship: NAME.ship === '$15' ? '$25' : '$15' }), change({ size: '12 x 2 in' }), change({ size: NAME.size.replace(/^(\d+)/, (n) => String(Number(n) - 2)) }),
-    change({ capitals: '3 in' }), change({ design: { ...NAME.design, q: 3 } }), change({ design: { ...NAME.design, cap: 9 } }), change({ design: { ...NAME.design, x: 'Second Wind Forever' } }),
+// the lines under "Needs a look:" in the shop's email
+const lookOf = (w) => (w.shopMail()[0].text.split('\nNeeds a look:\n')[1] ?? '').split('\n\n')[0].split('\n').filter(Boolean);
+const sizeOf = (d) => measurePiece(new Uint8Array(readFileSync(at('testing/vendor/lettering-fonts/' + R.readDesign(d).font.file))), R.readDesign(d));
+const fileLine = (n, p, size) => { const s = sizeOf(p.design); return `Piece ${n}: the file is ${s.width.toFixed(2)} x ${s.height.toFixed(2)} in, the order says ${size}.`; };
+
+// an order with the tick that does not fit: saved as an ordinary order, thanked at once, and the shop alone is told why
+async function ordinary(w, res, label) {
+  assert.deepEqual([res.status, res.body], [200, { number: 1001, kind: 'order' }], label);
+  const row = await w.row();
+  assert.deepEqual([row.waiting, row.pay_token, row.price_cents, row.ship_cents], [false, null, null, null], label);
+  assert.ok(Date.now() - Date.parse(row.checked_at) < 60000, label);
+  assert.equal(w.stripe.length, 0, label); assert.deepEqual(await w.payments(), [], label);
+  assert.equal(w.customerMail().length, 1, label); assert.equal(w.shopMail().length, 1, label); assert.equal(w.cards.size, 1, label);
+  const thanks = w.customerMail()[0].text;
+  assert.ok(thanks.includes('Nothing to pay until then.') && !/Needs a look|price list|font file|the file is/.test(thanks), label + ': ' + thanks);
+}
+
+test('F2 a price, shipping or size that does not fit is never refused: an ordinary order, and the card and the shop say why', async () => {
+  const dollars = money(NAME.price) / 100, other = NAME.ship === '$15' ? '$25' : '$15';
+  const cases = [
+    [{ price: '$' + (dollars + 40) }, [`Piece 1: the page showed $${dollars + 40}, the price list gives ${NAME.price}.`]],
+    [{ price: '$1' }, [`Piece 1: the page showed $1, the price list gives ${NAME.price}.`]],
+    [{ ship: other }, [`Piece 1: the page showed ${other} shipping, the price list gives ${NAME.ship}.`]],
+    [{ size: '12 x 2 in' }, [/^Piece 1: the page showed 12 x 2 in, the font file gives [\d.]+ x [\d.]+ in\.$/]],
+    [{ capitals: '3 in' }, [/^Piece 1: the page showed 3 in capital letters, the font file gives 4 in\.$/]],
+    [{ design: { ...NAME.design, q: 3 } }, [/^Piece 1: the page showed \$\d+, the price list gives \$\d+\.$/]],
   ];
-  for (const b of changed) {
-    const res = await w.send(b, { ip: `198.51.100.${serial}` });
-    assert.equal(res.status, 409, JSON.stringify(b.pieces[0]).slice(0, 200));
-    assert.equal(res.body.error, 'The price changed while this page was open. Please reload the page and check your order again.');
+  for (const [change, want] of cases) {
+    const w = await world(), label = JSON.stringify(change).slice(0, 80);
+    const res = await w.send(body({ pieces: [{ ...NAME, ...change }, REG] }));
+    await ordinary(w, res, label);
+    // a changed size is not the size of the piece's file either, so both lines are expected
+    const lines = want.concat(change.size ? [fileLine(1, NAME, change.size)] : []), got = lookOf(w);
+    assert.equal(got.length, lines.length, label + ' ' + JSON.stringify(got));
+    lines.forEach((line, i) => (line instanceof RegExp ? assert.match(got[i], line, label) : assert.equal(got[i], line, label)));
+    assert.ok(w.card().desc.includes('\nNeeds a look:\n' + got[0] + '\n'), label + ': ' + w.card().desc);
+    assert.ok(w.shopMail()[0].html.includes('Needs a look'), label);
   }
-  assert.equal(await w.count(), 0); assert.equal(w.stripe.length, 0); assert.equal(w.mails.length, 0);
 });
 
-test('B4 when the designs cannot be measured the answer is 503 and nothing is saved', async () => {
-  const w = await world({ measure: true });
-  assert.equal((await w.send(body())).status, 503);
-  assert.equal(await w.count(), 0); assert.equal(w.stripe.length, 0);
+test('F2 designs that cannot be measured make an ordinary order too, and the same order sent again is answered by what is saved', async () => {
+  let w = await world({ measure: true });
+  const order = body();
+  await ordinary(w, await w.send(order), 'not measured');
+  assert.deepEqual(lookOf(w), ['Prices not checked: the designs could not be measured.']);
+  assert.ok(w.card().desc.includes('\nNeeds a look:\nPrices not checked'));
+  w.faults.measure = false;
+  assert.deepEqual((await w.send(order)).body, { number: 1001, kind: 'order' });
+  assert.equal((await w.row()).waiting, false); assert.equal(w.stripe.length, 0); assert.equal(w.customerMail().length, 1);
+
+  // an order that waits keeps waiting when the retry cannot measure it: it gets the payment page, not "nothing to pay"
+  w = await world();
+  const waiting = body();
+  const first = (await w.send(waiting)).body;
+  w.faults.measure = true;
+  assert.deepEqual((await w.send(waiting)).body, first);
+  assert.equal((await w.row()).waiting, true); assert.equal(w.mails.length, 0); assert.equal(await w.count(), 1);
   assert.equal(P.MEASURE_WAIT_MS, 10000);
+  assert.ok(!ANSWERS.some((a) => a.action === 'order' && a.status === 409), 'no order was answered 409');
+});
+
+test('F3 a file that is not the size of the order is still attached, and the card, once, and the shop are told, installed jobs too', async () => {
+  const w = await world();
+  const order = installed();
+  order.pieces[0] = { ...order.pieces[0], size: '28.86 x 13.52 in' };
+  await w.send(order);
+  const line = fileLine(1, order.pieces[0], '28.86 x 13.52 in');
+  assert.deepEqual(lookOf(w), [line]);
+  assert.equal(w.card().files.length, 2);
+  await w.owner({ action: 'move', order: await id(w), list: L.approved });
+  assert.deepEqual(w.card().comments.filter((c) => c.includes('the file is')), [line]);
+
+  const right = await world();
+  await right.send(installed());
+  assert.ok(!right.shopMail()[0].text.includes('Needs a look'));
+  assert.ok(!right.card().comments.some((c) => c.includes('the file is')));
+});
+
+test('F4 a price changed before the payment is the one the thank-you, the shop\'s email and the card say', async () => {
+  let w = await world();
+  await w.send(body());
+  await w.owner({ action: 'price', order: await id(w), price: 150, shipping: 0 });
+  await w.send({ action: 'pay', token: await tokenOf(w) });
+  await w.returns(w.pays());
+  for (const [label, text] of [['thank-you', w.customerMail()[0].text], ['shop', w.shopMail()[0].text], ['card', w.card().desc]]) {
+    assert.ok(text.includes('Final price: $150.00 before tax'), label + ': ' + text);
+    assert.ok(!/(^|\n)Total: |Shipping and handling:|Same order:/.test(text), label + ': ' + text);
+  }
+  assert.ok(w.customerMail()[0].text.includes('Paid: $159.75, tax included.'));
+
+  // a card made before the price has its total line replaced, and only that
+  w = await world();
+  await w.send(request());
+  const before = w.card().desc, order = await id(w);
+  assert.ok(before.includes('\nTotal: '));
+  await w.owner({ action: 'price', order, price: 500, shipping: 0 });
+  await w.owner({ action: 'link', order, part: 'all' });
+  await w.send({ action: 'pay', token: await tokenOf(w) });
+  await w.returns(w.pays());
+  const was = before.split('\n'), now = w.card().desc.split('\n');
+  assert.equal(now.length, was.length);
+  const changed = now.filter((l, i) => l !== was[i]);
+  assert.ok(changed.includes('Final price: $500.00 before tax') && changed.every((l) => l.startsWith('Final price: ') || l.startsWith('Location: ')), JSON.stringify(changed));
+
+  // a price nobody changed reads as it always did
+  w = await paidOrder();
+  for (const text of [w.customerMail()[0].text, w.shopMail()[0].text, w.card().desc]) assert.ok(text.includes(`Total: $${((PRICE + SHIP) / 100).toLocaleString('en-US')} before tax`) && !text.includes('Final price'), text);
+});
+
+test('F5 the tax is what the total holds above the amount and the shipping, whether Stripe\'s tax figure counts the shipping\'s or not', async () => {
+  for (const counted of [true, false]) {
+    const w = await world();
+    await w.send(body());
+    const session = w.pays(), tax = session.total_details.amount_tax, freight = Math.round(session.shipping_cost.amount_subtotal * 0.065);
+    assert.ok(freight > 0);
+    session.shipping_cost.amount_tax = freight;
+    if (!counted) session.total_details = { amount_tax: tax - freight };
+    await w.returns(session);
+    const [p] = await w.payments();
+    assert.deepEqual([p.state, p.problem, p.tax, p.total], ['paid', null, tax, session.amount_total], `counted ${counted}`);
+  }
+  for (const [label, change] of [
+    ['a tax figure that is neither', (s) => { s.total_details.amount_tax += 1; }],
+    ['a total below amount and shipping', (s) => { s.total_details.amount_tax = -100; s.amount_total = s.amount_subtotal + s.shipping_cost.amount_subtotal - 100; }],
+  ]) {
+    const w = await world();
+    await w.send(body());
+    const session = w.pays();
+    session.shipping_cost.amount_tax = 98;
+    change(session);
+    await w.returns(session);
+    const [p] = await w.payments();
+    assert.equal(p.state, 'check', label); assert.match(p.problem, /the total is/, label);
+    assert.ok(p.tax >= 0, label);
+  }
 });
 
 test('K8 without the tick a shipped order goes on as before: thank-you, files, vinyl, card and email at once, no payment', async () => {

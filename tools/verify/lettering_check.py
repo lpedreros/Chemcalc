@@ -765,6 +765,10 @@ def calls(page):
     return page.ev("__calls.filter(c => c[1].action === 'order')")
 
 
+# what the thank-you ends with when the tick was sent and there is nothing to pay
+NOTHING_YET = " Nothing to pay yet. We will confirm the price with you first."
+
+
 def sec_send(page):
     submit = "press('#lcForm button[type=submit]'); 1"
     two_pieces(page, {"number": 1001, "kind": "order"})
@@ -782,7 +786,7 @@ def sec_send(page):
           and all(re.match(r"^[\d.]+ x [\d.]+ in$", p["size"]) and re.match(r"^[\d.]+ in$", p["capitals"]) for p in pieces), got)
     seen = page.ev(WINDOW)
     check("send: the window thanks them with the order number, and the page stays",
-          seen["title"] == "Thanks, Pat." and seen["done"] == "We have your order, number L-1001. A confirmation is on its way to pat@example.test."
+          seen["title"] == "Thanks, Pat." and seen["done"] == "We have your order, number L-1001. A confirmation is on its way to pat@example.test." + NOTHING_YET
           and not seen["form"] and seen["open"] and seen["focus"] == "lcDoneClose" and seen["path"] == "/lettering.html" and seen["sent"] == 0, seen)
     page.ev("press('#lcDoneClose'); 1")
     got = page.ev("[q('#lcSend').style.display, q('#lcYours').hidden, %s, textBox().value]" % STORED)
@@ -796,7 +800,7 @@ def sec_send(page):
     page.ev(submit)
     time.sleep(0.2)
     got = page.ev(WINDOW)["done"]
-    check("send: a price request is called a request", got == "We have your request, number L-1002. A confirmation is on its way to pat@example.test.", got)
+    check("send: a price request is called a request", got == "We have your request, number L-1002. A confirmation is on its way to pat@example.test." + NOTHING_YET, got)
 
     for label, reply, quick in (("fails", "fail", False), ("cannot be reached", "throw", False),
                                 ("answers without a number", {"error": "no"}, False), ("does not answer", "never", True)):
@@ -922,11 +926,19 @@ def sec_pay(page):
     time.sleep(0.3)
     check("pay: without the tick nothing is sent", len(calls(page)) == 0 and page.ev("__sent.length") == 0, calls(page))
 
-    page.ev("__reply.order = {refuse: 409, error: 'x'}; " + TICK + submit)
-    time.sleep(0.4)
-    got = page.ev("[q('#lcSending').textContent, __sent.length, q('#lcForm button[type=submit]').getAttribute('aria-disabled'), q('#lcSend').style.display !== 'none']")
-    check("pay: a changed price is said on the page, and nothing goes by the form",
-          got == ["The price changed while this page was open. Please reload the page and check your order again.", 0, "false", True], got)
+    for label, answer, more in (("an order that cannot be paid online yet", {"number": 1004, "kind": "order"}, NOTHING_YET),
+                                ("an order that is paid already", {"number": 1004, "kind": "order", "paid": True}, "")):
+        page.open()
+        page.ev(ship)
+        page.ev("__reply.order = %s; %s" % (json.dumps(answer), FORM))
+        page.ev(submit)
+        time.sleep(0.4)
+        got = [page.ev(WINDOW)["done"], page.ev("[location.pathname, __sent.length]")]
+        check("pay: %s is thanked in the window%s" % (label, ", with nothing to pay yet" if more else ""),
+              got == ["We have your order, number L-1004. A confirmation is on its way to pat@example.test." + more, ["/lettering.html", 0]], got)
+    page.open()
+    page.ev(ship)
+    page.ev(FORM)
 
     page.ev("__reply.order = {number: 1005, kind: 'order', pay: %s}; %s" % (json.dumps(PAY_URL), TICK + submit))
     check("pay: the answer's payment page is opened", gone_to(page, PAY_URL), PAY_URL)

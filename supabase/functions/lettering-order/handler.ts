@@ -5,8 +5,9 @@
      { action: 'order', id, name, email, phone, zip, message, fulfill, skipMeasure, confirmed, checked, pieces }
        checks every field, saves the order (lettering_save_order), answers { number, kind }, then in the background:
        the thank-you to the customer, one PDF per piece from lettering-file, the vinyl, the Trello card, the shop's email.
-       A shipped order with every price and `checked` true is priced again from its measured designs, saved as waiting
-       for payment, and answered with the Stripe payment page as `pay`; those steps run when it is paid.
+       A shipped order with every price and `checked` true is priced again from its measured designs. When they give the
+       page's figures it is saved as waiting for payment and answered with the Stripe payment page as `pay`, and those
+       steps run when it is paid. Otherwise it is an ordinary order, and the card and the shop's email say what differed.
      { action: 'stock' }  which film and color combinations have at least their reorder point left
      { action: 'pay_info' | 'pay' | 'paid' }  the pay page's three questions (payments.ts)
    The owner only (app_metadata.role "owner"):
@@ -26,7 +27,7 @@
    background runner and the page's rules are passed in).
    ============================================================ */
 
-import { payments, payComments, paidOf, shipLines, usd } from './payments.ts';
+import { payments, payComments, paidOf, shipLines, usd, fileLook, finalPrice } from './payments.ts';
 
 export interface Env {
   SUPABASE_URL: string;
@@ -316,8 +317,8 @@ export function thanksEmail(R: Any, order: Any): { subject: string; html: string
     const d = read(R, p), words = shownLettering(d.type.id, d.text);
     return `${d.type.label}${words ? ': ' + words : ''}, ${p.size}${d.type.id === 'reg' ? ', both sides' : ''}${d.qty > 1 ? `, ${d.qty} sets` : ''}, ${p.price}`;
   });
-  const money_ = moneyLines(order, true);
-  if (!request) money_.push(`Total: ${order.totals.total}`);
+  const final = finalPrice(order);
+  const money_ = final ? [final] : [...moneyLines(order, true), ...(request ? [] : [`Total: ${order.totals.total}`])];
   const paid = order.checked_at ? paidOf(order) : null;
   if (paid) money_.push(paid.tax ? `Paid: ${usd(paid.total)}, tax included.` : `Paid: ${usd(paid.total)}.`);
   const deposit = `Jobs over $${R.PRICE.halfDownOver} need half down to book. The rest is due when it's installed.`;
@@ -435,7 +436,9 @@ export function cardDescription(R: Any, order: Any): string {
     out.push(`Spelling and sizes confirmed by the customer on ${floridaTime(order.checked_at)}`,
       ...order.pieces.map((p: Piece) => { const d = read(R, p); return `- ${d.type.label}: ${plain(oneLine(d.text))}, ${p.size}`; }), '');
   }
-  out.push('ORDER', ...moneyLines(order, false), `Total: ${t.total}`);
+  const final = finalPrice(order);
+  out.push('ORDER', ...(final ? [final] : [...moneyLines(order, false), `Total: ${t.total}`]));
+  if ((order.totals.look ?? []).length) out.push('Needs a look:', ...order.totals.look);
   const vinyl = vinylWords(order);
   if (vinyl.length) out.push('Vinyl:', ...vinyl);
   out.push('Message from the customer:', order.message ? fence(order.message) : '');
@@ -449,6 +452,7 @@ export function commentsFor(order: Any): Array<{ key: string; text: string }> {
   const sent = order.thanks?.state === 'sent' ? ' and thank-you sent' : '';
   out.push({ key: `${what} received`, text: `${what} received${sent}, ${floridaTime(order.created_at)}.${sent ? '' : ' The thank-you email has not gone out.'}` });
   for (const f of order.files ?? []) if (f.error) out.push({ key: `Piece ${f.piece} file not made`, text: `Piece ${f.piece} file not made: ${f.error}.` });
+  for (const f of order.files ?? []) if (f.look) out.push({ key: `Piece ${f.piece}: the file is`, text: f.look });
   if (order.vinyl_taken_at && order.vinyl?.length) {
     out.push({ key: 'Vinyl taken off', text: `Vinyl taken off, ${floridaTime(order.vinyl_taken_at)}: ${order.vinyl.map((v: Any) => `${v.color} (${v.film}) ${tenths(v.feet)} ft`).join(', ')}.` });
   }
@@ -474,7 +478,9 @@ export function shopEmail(R: Any, order: Any, problems: string[], specs: boolean
     const d = read(R, p);
     return `${d.type.label}: ${oneLine(d.text)}, ${p.size}${d.type.id === 'reg' ? ', both sides' : ''}${d.qty > 1 ? `, ${d.qty} sets` : ''}, ${p.price}`;
   });
-  const sums = [...moneyLines(order, false), `Total: ${order.totals.total}`, ...(paid ? [`Paid ${usd(paid.total)} (tax ${usd(paid.tax)})`] : [])];
+  const final = finalPrice(order);
+  const sums = [...(final ? [final] : [...moneyLines(order, false), `Total: ${order.totals.total}`]), ...(paid ? [`Paid ${usd(paid.total)} (tax ${usd(paid.tax)})`] : [])];
+  const look: string[] = [...(order.totals.look ?? []), ...(order.files ?? []).flatMap((f: Any) => (f.look ? [f.look] : []))];
   const skipped = order.skip_measure ? 'Measuring skipped. Customer confirmed the sizes' : '';
   const vinyl = vinylWords(order);
   const card = order.card_url ? `Trello card with the files: ${order.card_url}` : '';
@@ -482,6 +488,7 @@ export function shopEmail(R: Any, order: Any, problems: string[], specs: boolean
   const description = specs ? cardDescription(R, order) : '';
   const text = [
     `${order.kind === 'request' ? 'Price request' : 'Order'} ${n}`, '', ...who, '', ...items.map((t: string, i: number) => `${i + 1}. ${t}`), '', ...sums,
+    ...(look.length ? ['', 'Needs a look:', ...look] : []),
     ...(to.length ? ['', 'Ship to:', ...to] : []), ...(skipped ? ['', skipped] : []), ...(vinyl.length ? ['', 'Vinyl:', ...vinyl] : []),
     ...(problems.length ? ['', 'Did not work:', ...problems] : []), ...(card ? ['', card] : []), ...(why ? ['', why, '', description] : []),
     '', `Web id: ${order.id.slice(0, 8)}`,
@@ -492,6 +499,7 @@ export function shopEmail(R: Any, order: Any, problems: string[], specs: boolean
 ${block('Customer', who)}
 <ol style="margin:0 0 14px 0;padding-left:22px;">${items.map((t: string) => `<li style="margin-bottom:6px;">${esc(t)}</li>`).join('')}</ol>
 ${block('Price', sums)}
+${look.length ? `<div style="border-left:4px solid #c0392b;padding:0 0 0 12px;">${block('Needs a look', look)}</div>` : ''}
 ${to.length ? block('Ship to', to) : ''}
 ${skipped ? `<p style="margin:0 0 14px 0;"><strong>${esc(skipped)}</strong></p>` : ''}
 ${vinyl.length ? block('Vinyl', vinyl) : ''}
@@ -621,7 +629,7 @@ async function trello(d: Deps): Promise<Any> {
 
 const listFor = (s: Any, order: Any) => (order.cancelled_at ? s.list_cancelled : order.kind === 'request' && !order.accepted_at ? s.list_request : s.list_order);
 
-interface PieceFile { piece: number; name: string; bytes?: Uint8Array; error?: string }
+interface PieceFile { piece: number; name: string; bytes?: Uint8Array; error?: string; look?: string }
 
 // Makes the card when the order has none (taking over a card of the same order first), then adds what it lacks: each
 // PDF and each comment.
@@ -681,7 +689,8 @@ async function pieceFile(d: Deps, order: Any, p: Piece, i: number): Promise<Piec
     }
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.length < 5 || String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') return { ...out, error: 'the file service did not send a PDF' };
-    return { ...out, bytes };
+    const look = fileLook(d.rules, p.size, i + 1, res.headers.get('X-Piece-Size'));
+    return { ...out, bytes, ...(look ? { look } : {}) };
   } catch (e) {
     const name = (e as Error).name;
     return { ...out, error: name === 'TimeoutError' || name === 'AbortError' ? 'no file within 60 seconds' : 'the file service did not answer' };
@@ -734,7 +743,7 @@ export async function processOrder(d: Deps, id: string, fresh = false): Promise<
     let files: PieceFile[] | null = null;
     if (wantCard || wantShop) {
       files = await Promise.all(order.pieces.map((p: Piece, i: number) => pieceFile(d, order, p, i)));
-      await save(d, order, { files: (files as PieceFile[]).map((f) => ({ piece: f.piece, name: f.name, error: f.error ?? null })) });
+      await save(d, order, { files: (files as PieceFile[]).map((f) => ({ piece: f.piece, name: f.name, error: f.error ?? null, ...(f.look ? { look: f.look } : {}) })) });
     }
     await vinylStep(d, order);
     if (wantCard) {
@@ -968,14 +977,15 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (order.skip_measure) order.confirmed_at = iso(d);
     const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
     order.ip_hash = ip ? await hmacHex(d.env.SUPABASE_SERVICE_ROLE_KEY, ip) : null;
-    const pays = order.checked && order.kind === 'order' && order.fulfill === 'ship';
-    if (pays) await PAY.price(d, order);
+    const ticked = order.checked && order.kind === 'order' && order.fulfill === 'ship';
+    if (ticked) await PAY.price(d, order);
     const saved = await rpc(d, 'lettering_save_order', { p_order: order });
     if (saved?.result === 'limit') throw new HttpError(429, 'Too many requests');
     if (saved?.result !== 'new' && saved?.result !== 'same') throw unavailable();
-    if (saved.result === 'new' && !pays) d.background(quietly(processOrder(d, order.id, true).then(() => resume(d, order.id))));
+    if (saved.result === 'new' && !order.waiting) d.background(quietly(processOrder(d, order.id, true).then(() => resume(d, order.id))));
     else d.background(quietly(resume(d)));
-    return reply(200, pays ? await PAY.answer(d, saved, order.id) : { number: saved.number, kind: saved.kind }, cors);
+    // the same order sent again is answered by what is saved of it, whatever this time's measuring said
+    return reply(200, ticked ? await PAY.answer(d, saved, order.id) : { number: saved.number, kind: saved.kind }, cors);
   } catch (e) {
     if (e instanceof HttpError) return reply(e.status, { error: e.message }, cors);
     console.error('lettering-order: request failed:', (e as Error).name);

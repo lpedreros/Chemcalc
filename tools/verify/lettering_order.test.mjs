@@ -145,7 +145,10 @@ async function world({ settings = true, ...faults } = {}) {
       const fault = w.faults.file?.(design);
       if (fault === 'late') { const e = new Error('timed out'); e.name = 'TimeoutError'; throw e; }
       if (fault) return Response.json({ error: fault }, { status: 500 });
-      return FileH.handle(new Request(url, init), fileDeps);
+      // the sample pieces state sizes their designs do not have, so no file says its size here
+      const made = await FileH.handle(new Request(url, init), fileDeps);
+      made.headers.delete('X-Piece-Size');
+      return made;
     }
     if (url === 'https://api.resend.com/emails') return resend(init);
     if (url.startsWith('https://api.trello.com/1/')) return trello(url, init);

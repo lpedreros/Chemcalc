@@ -232,7 +232,7 @@ test('only the service key and the owner get a file; anyone else gets 401', asyn
   for (const token of ['service-key', 'owner-token']) {
     const res = await call(world().deps, { token });
     assert.equal(res.status, 200, token);
-    assert.equal(res.headers.get('Content-Type'), 'application/pdf'); assert.equal(res.headers.get('X-Piece-Kind'), 'cut');
+    assert.equal(res.headers.get('Content-Type'), 'application/pdf'); assert.equal(res.headers.get('X-Piece-Kind'), 'cut'); assert.match(res.headers.get('X-Piece-Size'), /^\d+\.\d\d x \d+\.\d\d$/);
     readPdf(new Uint8Array(await res.arrayBuffer()));
   }
   for (const token of ['', 'other-token', 'anon-key', 'service-ke', 'service-keyx']) {

@@ -46,7 +46,6 @@ export interface Kit {
 
 export const STRIPE_VERSION = '2026-06-24.dahlia';
 export const REFUND_LINE = 'Full refund until we cut your vinyl. After that, no refunds unless the mistake is ours.';
-export const PRICE_CHANGED = 'The price changed while this page was open. Please reload the page and check your order again.';
 export const MEASURE_WAIT_MS = 10000;
 export const CHECKED_AT_ONCE = 20;
 const STRIPE_API = 'https://api.stripe.com/v1';
@@ -81,6 +80,46 @@ export function dueOf(order: Any, payments: Any[]): Due | null {
   if (part === 'deposit') return paid ? null : { part, amount: Math.ceil(total / 2), shipping: 0 };
   if (paid) return { part: 'balance', amount: left, shipping: 0 };
   return { part: 'full', amount: Number(order.price_cents), shipping: Number(order.ship_cents ?? 0) };
+}
+
+/* ---------- the page's figures against the measured designs ---------- */
+
+// A size shown against the same size measured: half a percent plus 0.01 in apart is the same.
+const near = (R: Any, shown: number, measured: number) => Math.abs(shown - measured) <= measured * R.SIZE_PLAY + 0.01;
+const sides = (size: unknown) => String(size).replace(' in', '').split(' x ').map(Number);
+const hundredths = (n: number) => String(Math.round(n * 100) / 100);
+
+// What the measured designs do not give of the prices, shipping and sizes the page showed: one line for each such piece.
+export function lookAt(R: Any, pieces: Any[], sizes: Any[]): string[] {
+  const lines: string[] = [];
+  pieces.forEach((p: Any, i: number) => {
+    const design = R.readDesign(p.design), size = sizes[i], said: string[] = [];
+    if (!R.pricedAs(design, size, { price: p.price, ship: p.ship })) {
+      const give = R.priceOf(design, size);
+      if (give.ship !== p.ship) said.push(`the page showed ${p.ship} shipping, the price list gives ${give.ship}`);
+      if (give.price !== p.price || !said.length) said.unshift(`the page showed ${p.price}, the price list gives ${give.price}`);
+    }
+    const [w, h] = sides(p.size);
+    if (!near(R, w, size.width) || !near(R, h, size.height)) said.push(`the page showed ${p.size}, the font file gives ${hundredths(size.width)} x ${hundredths(size.height)} in`);
+    if (!near(R, parseFloat(p.capitals), size.cap)) said.push(`the page showed ${p.capitals} capital letters, the font file gives ${hundredths(size.cap)} in`);
+    if (said.length) lines.push(`Piece ${i + 1}: ${said.join('; ')}.`);
+  });
+  return lines;
+}
+
+// A line for a piece whose file, at the size lettering-file says it is ("26.62 x 13.55"), is not the size of the order.
+export function fileLook(R: Any, size: string, piece: number, said: string | null): string | null {
+  const made = /^(\d+(?:\.\d+)?) x (\d+(?:\.\d+)?)$/.exec(said ?? '');
+  if (!made) return null;
+  const [w, h] = sides(size);
+  return near(R, w, Number(made[1])) && near(R, h, Number(made[2])) ? null : `Piece ${piece}: the file is ${made[1]} x ${made[2]} in, the order says ${size}.`;
+}
+
+// The line that takes the place of an order's totals once the price to pay is not the total it was made with.
+export function finalPrice(order: Any): string | null {
+  if (order.price_cents === null || order.price_cents === undefined) return null;
+  const own = /^\$(\d{1,3}(?:,\d{3})*) before tax$/.exec(String(order.totals?.total ?? ''));
+  return own && Number(own[1].replace(/,/g, '')) * 100 === totalOf(order) ? null : `Final price: ${usd(totalOf(order))} before tax`;
 }
 
 /* ---------- words for the emails and the card ---------- */
@@ -240,11 +279,13 @@ export function payments(k: Kit) {
     const shipping = session.shipping_cost?.amount_subtotal ?? 0;
     if (shipping !== Number(row.shipping)) differs.push(`the shipping is ${usd(shipping)} and not ${usd(row.shipping)}`);
     if (session.livemode !== undefined && session.livemode !== (row.mode === 'live')) differs.push('test and live are mixed');
-    const tax = Number(session.total_details?.amount_tax ?? 0), total = Number(session.amount_total ?? 0);
-    if (total !== Number(row.amount) + Number(row.shipping) + tax) differs.push(`the total is ${usd(total)}`);
+    // the tax is what the total holds above the amount and the shipping; Stripe's tax figure may or may not count the shipping's
+    const total = Number(session.amount_total ?? 0), tax = total - Number(row.amount) - Number(row.shipping);
+    const goods = Number(session.total_details?.amount_tax ?? 0), freight = Number(session.shipping_cost?.amount_tax ?? 0);
+    if (tax < 0 || (tax !== goods && tax !== goods + freight)) differs.push(`the total is ${usd(total)}`);
     const to = session.collected_information?.shipping_details ?? session.shipping_details;
     const facts = {
-      problem: differs.length ? differs.join(', ') : null, tax, total, payment_intent: idOf(session.payment_intent),
+      problem: differs.length ? differs.join(', ') : null, tax: Math.max(0, tax), total, payment_intent: idOf(session.payment_intent),
       ship_to: to?.address ? { name: to.name ?? '', line1: to.address.line1 ?? '', line2: to.address.line2 ?? '', city: to.address.city ?? '', state: to.address.state ?? '', postal_code: to.address.postal_code ?? '' } : null,
     };
     const marked = await k.rpc(d, 'lettering_mark_paid', { p_payment: row.id, p_facts: facts });
@@ -274,7 +315,7 @@ export function payments(k: Kit) {
         if (t) await quietly(move(d, t, order, t.settings.list_order));
       }
       if (t && order.card_id && order.card_state !== 'missing' && order.card_state !== 'closed') {
-        await quietly(cardShipTo(t, order));
+        await quietly(cardLines(t, order));
         await quietly(k.comments(d, t, order));
       }
     }
@@ -291,13 +332,20 @@ export function payments(k: Kit) {
     await k.save(d, order, { card_list: list });
   }
 
-  // A card made before the ship-to address was known gets it on its Location line, and nothing else of it changes.
-  async function cardShipTo(t: Any, order: Any): Promise<void> {
-    if (order.checked_at || order.fulfill !== 'ship' || !order.ship_to) return;
+  // A card made before they were known gets the ship-to address on its Location line and the final price on its total
+  // line, and nothing else of it changes.
+  async function cardLines(t: Any, order: Any): Promise<void> {
+    const where = order.fulfill === 'ship' && order.ship_to ? shipLines(order.ship_to).map(k.plain).join(', ') : '';
+    const final = finalPrice(order);
+    if (!where && !final) return;
     const card = await t.call('GET', `/cards/${order.card_id}`, { fields: 'desc' });
     const desc = String(card?.desc ?? '');
-    const where = shipLines(order.ship_to).map(k.plain).join(', ');
-    const next = desc.replace(/^Location:[ \t]*(?:ZIP \d{5})?[ \t]*$/m, () => `Location: ${where}`);
+    let next = where ? desc.replace(/^Location:[ \t]*(?:ZIP \d{5})?[ \t]*$/m, () => `Location: ${where}`) : desc;
+    if (final) {
+      const lines = next.split('\n');
+      const at = lines.findIndex((l) => l === `Total: ${order.totals?.total}` || /^Final price: \$[\d,.]+ before tax$/.test(l));
+      if (at >= 0) { lines[at] = final; next = lines.join('\n'); }
+    }
     if (next !== desc) await t.call('PUT', `/cards/${order.card_id}`, {}, new URLSearchParams({ desc: next }));
   }
 
@@ -414,10 +462,12 @@ export function payments(k: Kit) {
 
   /* ----- a new shipped order ----- */
 
-  // Measures the designs of a shipped order and takes the page's price only when the price rules give it. Sets what the
-  // saved order holds until it is paid.
+  // Measures the designs of a shipped order whose tick was sent. When the price rules give the page's prices, shipping and
+  // sizes, sets what the saved order holds until it is paid. Otherwise, or when nothing can be measured, the order stays
+  // an ordinary one and its totals say why, for the shop.
   async function price(d: Deps, order: Any): Promise<void> {
-    let sizes: Any[];
+    order.checked_at = new Date(k.nowMs(d)).toISOString();
+    let look: string[];
     try {
       const key = d.env.SUPABASE_SERVICE_ROLE_KEY;
       const res = await d.fetch(`${d.env.SUPABASE_URL}/functions/v1/lettering-file`, {
@@ -426,29 +476,28 @@ export function payments(k: Kit) {
         body: JSON.stringify({ measure: order.pieces.map((p: Any) => p.design) }),
         signal: AbortSignal.timeout(MEASURE_WAIT_MS),
       });
-      sizes = res.ok ? ((await res.json()) as Any).sizes : null as Any;
+      const sizes = res.ok ? ((await res.json()) as Any).sizes : null;
       if (!Array.isArray(sizes) || sizes.length !== order.pieces.length) throw new Error(`status ${res.status}`);
+      look = lookAt(d.rules, order.pieces, sizes);
     } catch (e) {
       console.error('lettering-order: the designs were not measured:', (e as Error).name);
-      throw k.fail(503, 'Service unavailable');
+      look = ['Prices not checked: the designs could not be measured.'];
     }
-    const R = d.rules, near = (shown: number, measured: number) => Math.abs(shown - measured) <= measured * R.SIZE_PLAY + 0.01;
-    order.pieces.forEach((p: Any, i: number) => {
-      const size = sizes[i], [w, h] = String(p.size).replace(' in', '').split(' x ').map(Number);
-      if (!R.pricedAs(R.readDesign(p.design), size, { price: p.price, ship: p.ship })
-        || !near(w, size.width) || !near(h, size.height) || !near(parseFloat(p.capitals), size.cap)) throw k.fail(409, PRICE_CHANGED);
-    });
+    if (look.length) {
+      order.totals = { ...order.totals, look };
+      return;
+    }
     const each = sum(order.pieces, (p) => Math.round(Number(String(p.price).replace(/[$,]/g, '')) * 100));
     const bytes = crypto.getRandomValues(new Uint8Array(32));
     Object.assign(order, {
-      waiting: true, pay_token: token(bytes), checked_at: new Date(k.nowMs(d)).toISOString(),
+      waiting: true, pay_token: token(bytes),
       price_cents: each - order.totals.saving * 100, ship_cents: order.totals.shipping * 100,
     });
   }
 
   const token = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-  // The answer to the order request of a shipped order that is paid right away.
+  // The answer to the order request of a shipped order whose tick was sent, by what is saved of it.
   async function answer(d: Deps, saved: Any, id: string): Promise<Record<string, unknown>> {
     const base = { number: saved.number, kind: saved.kind };
     const order = await k.loadOrder(d, id);
