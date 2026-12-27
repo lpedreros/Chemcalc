@@ -64,6 +64,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
+            if (description.length > 3000) {
+                msg.textContent = "Please keep it under 3,000 characters.";
+                msg.style.color = "#e74c3c";
+                msg.style.display = "block";
+                return;
+            }
+
             const calculatorName = getCalculatorName();
             const feedbackType = document.getElementById("feedbackType").value;
             const replyEmail = document.getElementById("feedbackReplyEmail").value.trim();
@@ -106,7 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             } catch (err) {
                 console.error("Error sending feedback:", err);
-                msg.textContent = (err && err.message) ? err.message : "Failed to send. Please try again.";
+                msg.textContent = "We couldn't send your feedback. Please try again later, or email info@thinkandengage.com.";
                 msg.style.color = "#e74c3c";
                 msg.style.display = "block";
             } finally {

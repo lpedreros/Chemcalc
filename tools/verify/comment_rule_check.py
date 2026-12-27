@@ -6,7 +6,7 @@ reason, or that looks like commented-out code. SAMPLES are checked on every run.
 
 Scanned: the files git tracks, and new files it does not yet track and does not ignore.
 Not counted: the comments that are working parts (library and compare-page markers, licence notices, tool directives).
-Not scanned: testing/vendor, the held files (testing/products.html, testing/email-results.js).
+Not scanned: testing/vendor, the held file (testing/products.html).
 supabase/functions is scanned and reported as known leftovers; it never fails the check.
 
     python tools/verify/comment_rule_check.py            exit code 0 only if no scanned file has a comment that breaks the rule
@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(os.environ.get("CHEMCALC_ROOT") or Path(__file__).resolve().parents[2])
 
 SCOPE = re.compile(r"^(testing/[^/]+\.(html|js|css)|testing/Library/[^/]+\.lbi|testing/sync_library\.py|tools/.*\.(py|mjs|js|html|css))$")
-SKIP = re.compile(r"^testing/(products\.html|email-results\.js)$")
+SKIP = re.compile(r"^testing/products\.html$")
 LEFTOVERS = re.compile(r"^supabase/functions/.*\.(ts|js|mjs)$")
 
 KEPT = re.compile(

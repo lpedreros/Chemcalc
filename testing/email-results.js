@@ -1,9 +1,9 @@
 // email-results.js
 // Handles the "Email me these results" functionality across all calculators.
 //
-// Account-only: the send-results function emails the SIGNED-IN visitor's own confirmed address and nothing else, so there is no
-// address box. Signed out, the box offers a Log In / Sign Up button; signed in, it shows the account address and the Email Me button.
-// The request carries no address (the function ignores one anyway); supabase-js sends the visitor's access token with it.
+// The send-results function emails the SIGNED-IN visitor's own confirmed address only, and the box has no address field.
+// Signed out, the box offers a Log In / Sign Up button; signed in, it shows the account address and the Email Me button.
+// The request carries no address; supabase-js sends the visitor's access token with it.
 
 async function sendResultsEmail(calculatorName, resultElementIds, recapBuilderName) {
     const btn = document.getElementById('btnEmailResults');
@@ -11,21 +11,17 @@ async function sendResultsEmail(calculatorName, resultElementIds, recapBuilderNa
 
     if (!btn || !msg) return;
 
-    // Not signed in (the box normally shows the login button instead, so this is only a backstop): ask them to log in.
+    // Not signed in: ask the visitor to log in.
     const auth = (typeof window.getAuthState === 'function') ? window.getAuthState() : null;
     if (!auth || !auth.user) {
         if (typeof window.openModal === 'function') window.openModal('loginModal');
         return;
     }
 
-    // Optional batch-input recap, prepended ahead of the computed results
-    // below. recapBuilderName is a global function name (not a function
-    // reference -- this call is assembled into an inline onclick string
-    // by injectEmailCaptureUI, so it has to stay JSON-serializable) that
-    // the calling page supplies. It's looked up and called HERE, at send
-    // time, so it reads whatever the real inputs say right now -- not
-    // whatever they said back when injectEmailCaptureUI ran at page load.
-    // Pages that don't pass a third argument keep the exact old behavior.
+    // Optional recap of the inputs, prepended ahead of the computed results.
+    // recapBuilderName is the name of a global function that the calling page
+    // supplies. It is looked up and called here, at send time, and reads the
+    // inputs as they are at that moment. Without it there is no recap.
     let recapHtml = '';
     if (recapBuilderName && typeof window[recapBuilderName] === 'function') {
         try {
@@ -75,13 +71,10 @@ async function sendResultsEmail(calculatorName, resultElementIds, recapBuilderNa
                 calculatorName: calculatorName,
                 resultsHtml: recapHtml + resultsHtml,
                 sourceUrl: window.location.href,
-                // Canonical tracker identifier ("awlgrip"/"alexseal"/"clothcalc"/
-                // "epifanes"/"mekp" -- same one calc-tracker.js's logCalculation()
-                // takes as its first argument), NOT calculatorName above --
-                // that's just the human-readable display string used for the
-                // email subject and can be reworded without meaning to change
-                // tip selection. Guarded so a missing window._ccLastCalc sends
-                // null instead of throwing.
+                // The tracker's identifier ("awlgrip"/"alexseal"/"clothcalc"/
+                // "epifanes"/"mekp", the first argument of logCalculation() in
+                // calc-tracker.js). calculatorName above is the display name.
+                // null when window._ccLastCalc is missing.
                 calculatorId: window._ccLastCalc && window._ccLastCalc.calculator ? window._ccLastCalc.calculator : null,
                 marketingOptIn: marketingOptIn
             }
@@ -93,25 +86,18 @@ async function sendResultsEmail(calculatorName, resultElementIds, recapBuilderNa
         msg.style.color = "#2ecc71";
         msg.style.display = "block";
 
-        // Log this settled answer immediately (skips the debounce), and
-        // AWAIT it -- mark_email_captured() flips the most recent row for
-        // this session, so the row this send corresponds to has to exist
-        // before the mark runs. Previously the mark fired first and
-        // unawaited, so it either found no row at all (the immediate path
-        // cancels the pending debounced write) or flipped an older,
-        // unrelated row.
+        // Logs this settled answer at once (skipping the debounce) and waits
+        // for it: mark_email_captured() flips the most recent row for this
+        // session, and that is then the row of this send.
         //
-        // NOTE: window._ccLastCalc.calculator is the tracker's own
-        // identifier (e.g. 'mekp') set by the calculator script alongside
-        // its logCalculation() call -- NOT this function's own
-        // calculatorName parameter above, which is just the display
-        // string used for the email subject (e.g. "MEKP Catalyst").
+        // The tracker's identifier is in window._ccLastCalc.calculator (e.g.
+        // 'mekp'), set by the calculator script beside its logCalculation()
+        // call. calculatorName is the display name (e.g. "MEKP Catalyst").
         if (window._ccLastCalc && typeof logCalculation === 'function') {
           await logCalculation(window._ccLastCalc.calculator, window._ccLastCalc.inputs, window._ccLastCalc.results, true);
 
-          // Only mark once that row is actually in. With no _ccLastCalc
-          // there is no row for this send, and marking would flip whatever
-          // unrelated row happened to be most recent -- the exact bug above.
+          // Marks only after that row is written. Without _ccLastCalc there is
+          // no row for this send, and nothing is marked.
           if (typeof markEmailCaptured === 'function') {
             await markEmailCaptured();
           }
@@ -120,7 +106,7 @@ async function sendResultsEmail(calculatorName, resultElementIds, recapBuilderNa
     } catch (err) {
         console.error("Error sending email:", err);
         if (err && err.context && err.context.status === 401) {
-            // The session ran out (or never was one): the function only emails a signed-in visitor.
+            // No valid session: the function only emails a signed-in visitor.
             msg.textContent = "Please log in to email your results.";
             if (typeof window.openModal === 'function') window.openModal('loginModal');
         } else {
@@ -137,11 +123,11 @@ async function sendResultsEmail(calculatorName, resultElementIds, recapBuilderNa
 // Helper to inject the UI into a container. recapBuilderName is optional:
 // the name of a global function (defined on the calling page) that
 // returns an array of {label, value} pairs assembled from that page's
-// own real inputs -- see sendResultsEmail() above for how/when it's
-// called. Omit it and behavior is unchanged from before this existed.
+// own inputs -- see sendResultsEmail() above for how and when it is
+// called.
 //
-// The box is drawn from the visitor's sign-in state (window.getAuthState()) and drawn again on every 'chemcalc:authchange',
-// so logging in or out on the page switches it without a reload.
+// The box is drawn from the visitor's sign-in state (window.getAuthState()) and drawn again on every 'chemcalc:authchange';
+// logging in or out on the page switches it without a reload.
 function escapeEmailBoxHtml(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
