@@ -83,6 +83,9 @@ async function world({ settings = true, ...faults } = {}) {
     const u = new URL(url), path = u.pathname.replace('/1', ''), method = init.method, q = Object.fromEntries(u.searchParams);
     assert.equal(q.key, TKEY); assert.equal(q.token, TTOKEN);
     w.events.push(`trello ${method} ${path}`);
+    // Trello refuses a long address before it reads it
+    if (url.length > 8000) return new Response('URI Too Long', { status: 414 });
+    const sent = init.body instanceof URLSearchParams ? Object.fromEntries(init.body) : {};
     if (w.faults.trello === 'silent') throw new TypeError('fetch failed: ' + url);
     if (w.faults.trello) return new Response('unauthorized token', { status: w.faults.trello });
     let m;
@@ -90,7 +93,7 @@ async function world({ settings = true, ...faults } = {}) {
     if ((m = /^\/boards\/[^/]+\/cards\/(open|all)$/.exec(path))) return Response.json([...w.cards.values()].filter((c) => !c.deleted && (m[1] === 'all' || !c.closed)));
     if (path === '/cards' && method === 'POST') {
       w.posts++;
-      const card = { id: 'card0000000' + w.nextCard++, name: q.name, desc: q.desc, idList: q.idList, idLabels: q.idLabels, closed: false, files: [], comments: [], shortUrl: 'https://trello.com/c/abc' + w.nextCard };
+      const card = { id: 'card0000000' + w.nextCard++, name: sent.name, desc: sent.desc, idList: sent.idList, idLabels: sent.idLabels, pos: sent.pos, length: String(init.body).length, closed: false, files: [], comments: [], shortUrl: 'https://trello.com/c/abc' + w.nextCard };
       w.cards.set(card.id, card);
       return Response.json(card);
     }
@@ -103,7 +106,7 @@ async function world({ settings = true, ...faults } = {}) {
       return Response.json({ id: 'att' });
     }
     if (path.endsWith('/actions')) return Response.json(card.comments.map((text) => ({ data: { text } })));
-    if (path.endsWith('/actions/comments')) { card.comments.push(q.text); return Response.json({ id: 'action' }); }
+    if (path.endsWith('/actions/comments')) { card.comments.push(sent.text); return Response.json({ id: 'action' }); }
     if (method === 'PUT') { card.idList = q.idList; return Response.json(card); }
     throw new Error('unexpected Trello call ' + method + ' ' + path);
   };
@@ -557,6 +560,24 @@ test('T3 the title and the description in the layout of the shop cards, every kn
   await quote.order(request({ name: 'Sam **Bold** <@everyone>' }));
   assert.ok(quote.card().name.endsWith(' - Lettering price request - L-1001'));
   assert.ok(quote.card().desc.includes('Name: ` Sam **Bold** <@everyone> `'), 'a typed name with marks is shown as plain text');
+});
+
+test('T3 and T7 the longest orders still make one card: its fields and comments travel in the body, not in the address', async () => {
+  const w = await world();
+  const message = 'Please call first: the name goes on the transom, 2 ft above the water. '.repeat(30).slice(0, 1999) + '!';
+  const full = { o: [['medium', '#FFFFFF'], ['thin', '#C9A227']], sh: [1, 'hard', 'br', 'mid', 'medium', '#141414'] };
+  const texts = ['Second Wind', 'Sea Biscuit', 'Blue Heron', 'Carpe Diem', 'Salty Paws', 'Island Time'];
+  await w.order(body({ message, pieces: texts.map((x) => ({ ...NAME, design: design({ ...full, x }) })) }));
+  assert.equal(w.posts, 1);
+  assert.equal(w.cards.size, 1);
+  const card = w.card();
+  assert.ok(card.length > 8000, 'the fields are longer than an address may be: ' + card.length);
+  texts.forEach((x, i) => { assert.ok(card.desc.includes(`JOB ${i + 1} of 6`), x); assert.ok(card.desc.includes(x), x); });
+  assert.equal(card.desc.match(/^Colors: .*; outline 2 .*; shadow /gm).length, 6);
+  assert.ok(card.desc.includes(message), 'the whole message');
+  assert.equal(card.pos, 'top');
+  assert.ok(card.comments.length >= 2, 'the dated comments');
+  assert.equal((await w.row()).card_done, true);
 });
 
 test('T4 one PDF a piece under its name, and the dated events as comments, never in the description', async () => {

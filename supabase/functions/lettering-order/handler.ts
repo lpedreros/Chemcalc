@@ -576,14 +576,15 @@ async function trello(d: Deps): Promise<Any> {
   const out = await rpc(d, 'trello_read_credentials', { p_user_id: s.trello_user });
   const c = Array.isArray(out) ? out[0] : out;
   if (!c?.api_key || !c?.token) throw new TrelloError('the saved Trello connection was not found');
-  const call = async (method: string, path: string, query: Record<string, string> = {}, form?: FormData): Promise<Any> => {
+  // Text fields go in a form body (application/x-www-form-urlencoded), a file as multipart; the key and token in the address.
+  const call = async (method: string, path: string, query: Record<string, string> = {}, form?: FormData | URLSearchParams): Promise<Any> => {
     const url = new URL(TRELLO_API + path);
     for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
     url.searchParams.set('key', c.api_key);
     url.searchParams.set('token', c.token);
     let res: Response;
     try {
-      res = await d.fetch(url.toString(), { method, body: form, signal: AbortSignal.timeout(form ? 30000 : 10000) });
+      res = await d.fetch(url.toString(), { method, body: form, signal: AbortSignal.timeout(form instanceof FormData ? 30000 : 10000) });
     } catch (e) {
       console.error('lettering-order: trello request failed:', (e as Error).name);
       throw new TrelloError('Trello did not answer');
@@ -610,9 +611,9 @@ async function ensureCard(d: Deps, t: Any, order: Any, files: PieceFile[] | null
     const suffix = ` - L-${order.number}`;
     let card = (Array.isArray(open) ? open : []).find((c: Any) => typeof c.name === 'string' && c.name.endsWith(suffix) && c.name.includes(' - Lettering'));
     if (!card) {
-      const query: Record<string, string> = { idList: listFor(s, order), name: cardTitle(R, order), desc: cardDescription(R, order), pos: 'top' };
-      if (s.label_id) query.idLabels = s.label_id;
-      card = await call('POST', '/cards', query);
+      const fields = new URLSearchParams({ idList: listFor(s, order), name: cardTitle(R, order), desc: cardDescription(R, order), pos: 'top' });
+      if (s.label_id) fields.set('idLabels', s.label_id);
+      card = await call('POST', '/cards', {}, fields);
     }
     if (!card?.id) throw new TrelloError('Trello did not return the card');
     await save(d, order, { card_id: card.id, card_url: card.shortUrl ?? card.url ?? '', card_list: card.idList ?? listFor(s, order), card_state: 'ok' });
@@ -637,7 +638,7 @@ async function ensureComments(_d: Deps, t: Any, order: Any): Promise<void> {
   const texts: string[] = (Array.isArray(actions) ? actions : []).map((a: Any) => String(a?.data?.text ?? ''));
   for (const c of commentsFor(order)) {
     if (texts.some((x) => x.startsWith(c.key))) continue;
-    await t.call('POST', `/cards/${order.card_id}/actions/comments`, { text: c.text });
+    await t.call('POST', `/cards/${order.card_id}/actions/comments`, {}, new URLSearchParams({ text: c.text }));
   }
 }
 

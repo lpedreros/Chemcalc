@@ -9,6 +9,8 @@
 // Files to deploy together: index.ts, handler.ts, rules.ts, draw.mjs, lib/clipper2.mjs, lib/harfbuzz.mjs,
 //   lib/harfbuzz-glue.mjs, lib/harfbuzz-wasm.mjs, lib/LICENSES.txt
 // Needs the 16 .ttf files on the site in /vendor/lettering-fonts/.
+// Through the Supabase connector, which takes files as text, lib/clipper2.mjs and lib/harfbuzz.mjs are each sent as one
+// line, `export * from` their address on raw.githubusercontent.com at a fixed commit. The PDF is the same, byte for byte.
 
 import { handle } from './handler.ts';
 import { readDesign } from './rules.ts';
