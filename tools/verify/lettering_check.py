@@ -254,8 +254,11 @@ class Page:
     def open(self, fragment="", keep=False, fonts=16, page="lettering.html"):
         """Loads the page afresh. keep=True leaves the saved design in place."""
         self.leave()                  # the page saves its design as it is left, so the store is cleared after that
-        if not keep:
-            self.br.ws.call("Storage.clearDataForOrigin", {"origin": self.base, "storageTypes": "local_storage"})
+        if not keep:                  # cleared from a plain file of the site, so the next page cannot read what was there
+            self.br.ws.call("Page.navigate", {"url": self.base + "/llms.txt"})
+            self._until("location.pathname === '/llms.txt' && document.readyState === 'complete'", "open a plain file")
+            self.br.ev("localStorage.clear(); 1")
+            self.leave()
         self.br.ws.call("Page.navigate", {"url": "%s/%s%s" % (self.base, page, fragment)})
         self._until("document.readyState === 'complete' && !!window.lcForm && "
                     "[...document.fonts].filter(f => f.family.includes('LC ') && f.status === 'loaded').length === %d" % fonts, "become ready")
@@ -1323,7 +1326,7 @@ def sec_layout(page):
 LLMS = ("- [Lettering Creator](https://chemcalc.co/lettering.html): Design boat names, hailing ports, registration numbers and other vinyl "
         "lettering online, with true sizes, legal minimum letter heights built in, prices for boat lettering shipped or installed, and "
         "custom quotes for windows and stickers.")
-COOKIE = "<li><strong>Lettering Creator:</strong> your design is saved in your browser so it is there when you come back.</li>"
+COOKIE = "<li><strong>Lettering Creator:</strong> your design and your order are saved in your browser so they are there when you come back.</li>"
 LINKS = {"services.html": 2, "sitemap.xml": 1, "llms.txt": 1}   # times each names the page, besides the menu's link
 SEARCH = ("Vinyl lettering for boats and windows: boat names, hailing ports, registration numbers, window lettering and stickers. "
           "Design it online, then have it shipped or installed.")
@@ -1376,7 +1379,7 @@ def sec_page(page):
     check("page: llms.txt lists it right after the Training line", len(after) == 1 and lines[after[0] + 1] == LLMS, lines[after[0] + 1] if after else after)
     cookie = (SITE / "cookie.html").read_text(encoding="utf-8")
     check("page: the cookie policy's last item for any visitor is the saved design, with its new date",
-          COOKIE + "\n        </ul>\n        <h3>Set only if you create an account</h3>" in cookie and "Effective date: December 25, 2026" in cookie)
+          COOKIE + "\n        </ul>\n        <h3>Set only if you create an account</h3>" in cookie and "Effective date: December 27, 2026" in cookie)
     check("page: the height and width boxes use the monospaced font",
           page.ev("['#lcHeight', '#lcWidth'].every(s => /mono/i.test(getComputedStyle(q(s)).fontFamily))"))
     also = [p.name for p in sorted(SITE.glob("*.html")) + sorted(SITE.glob("*.js")) + sorted(SITE.glob("*.css"))

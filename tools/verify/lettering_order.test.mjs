@@ -270,6 +270,18 @@ test('C2 the network address is kept only as a hash', async () => {
   assert.match(row.ip_hash, /^[0-9a-f]{64}$/); assert.ok(!JSON.stringify(row).includes('203.0.113.99'));
 });
 
+test('C2 network address codes older than 30 days are cleared when the page asks for stock', async () => {
+  const w = await world();
+  await w.order(body());
+  await w.call({ action: 'stock' });
+  await w.settle();
+  assert.ok((await w.row()).ip_hash, 'a new one stays');
+  await db.query("update public.lettering_orders set created_at = now() - interval '31 days'");
+  await w.call({ action: 'stock' });
+  await w.settle();
+  assert.equal((await w.row()).ip_hash, null);
+});
+
 test('C2 a table that cannot be written or read gives 503, and nothing is sent', async () => {
   const w = await world({ db: (path) => path.startsWith('rpc/lettering_save_order') });
   assert.equal((await w.order(body())).status, 503);

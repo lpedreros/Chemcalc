@@ -911,6 +911,9 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid();
 
     if (body.action === 'stock') {
+      // network address codes are kept for 30 days; older ones are cleared whenever the page asks for stock
+      const old = encodeURIComponent(new Date(nowMs(d) - 30 * 86400000).toISOString());
+      d.background(quietly(rest(d, `lettering_orders?ip_hash=not.is.null&created_at=lt.${old}`, { method: 'PATCH', body: JSON.stringify({ ip_hash: null }) })));
       const colors = await rest(d, 'lettering_colors?select=film,color,feet_left,reorder_point') ?? [];
       const rolls = await rest(d, 'lettering_stock_changes?select=id&kind=eq.roll&limit=1') ?? [];
       const inStock = colors.filter((c: Any) => Number(c.feet_left) > 0 && Number(c.feet_left) >= Number(c.reorder_point)).map((c: Any) => ({ film: Number(c.film), color: c.color }));
