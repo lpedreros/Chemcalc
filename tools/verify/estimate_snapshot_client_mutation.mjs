@@ -9,6 +9,15 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// full_run.py picks this suite when this script or one of these files changes: the code it breaks and the tests it relies on.
+export const PICKED_BY = [
+  'testing/trello.js',
+  'tools/verify/checks_dir.mjs',
+  'tools/verify/estimate_snapshot_browser_check.py',
+  'tools/verify/retry_once.py',
+  'tools/verify/save_in_place_check.py',
+];
+
 const SRC = readFileSync(new URL('../../testing/trello.js', import.meta.url), 'utf8').split(String.fromCharCode(13)).join('');
 const CHECK = fileURLToPath(new URL('./estimate_snapshot_browser_check.py', import.meta.url));
 const once = (text, from, to) => { if (text.split(from).length !== 2) throw new Error('mutation anchor not found exactly once: ' + from); return text.replace(from, () => to); };

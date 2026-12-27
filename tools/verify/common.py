@@ -37,7 +37,7 @@ def _devtools_ports():
 
 DEVTOOLS_PORTS = _devtools_ports()   # the ports the browser checks use; CHEMCALC_DEVTOOLS_PORTS=LOW-HIGH picks another range
 PER_RUN = ("profiles", "work", "tmp")       # folders whose entries each belong to one run
-KEPT = ("snaps", "frozen")                  # folders filled by serve.py and freeze.py on request
+KEPT = ("snaps",)                           # folders filled by serve.py on request
 
 
 def _user_value():
@@ -65,8 +65,7 @@ def _resolve():
 
 CHECKS = _resolve()
 http.server.ThreadingHTTPServer.request_queue_size = 128   # the servers the checks start queue up to 128 waiting connections
-SNAPS = CHECKS / "snaps"                    # harness snapshots written by serve.py
-FROZEN = CHECKS / "frozen"                  # trees written by freeze.py
+SNAPS = CHECKS / "snaps"                    # files posted to serve.py
 
 _owned = []                                 # folders this process made and has not removed
 _closers = []                               # run when the process ends

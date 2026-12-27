@@ -1,9 +1,7 @@
-"""Static server for the site plus a sink for harness snapshots.
+"""Static server for the site, and a place for a page to post a file to.
 
     python serve.py PORT [--root DIR]
 
-  GET  /__harness.html          computed-style snapshot page (harness.html here)
-  GET  /__func.html             calculator behavior page (func.html here)
   POST /__snap/<label>/<name>   saved to <checks folder>/snaps/<label>/<name>.json
   anything else                 served from --root (default: the site folder),
                                 with Cache-Control: no-store
@@ -15,9 +13,8 @@ import http.server
 import re
 import sys
 
-from common import HERE, SITE, SNAPS
+from common import SITE, SNAPS
 
-PAGES = {"/__harness.html": "harness.html", "/__func.html": "func.html"}
 ROOT = SITE
 
 
@@ -31,18 +28,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def log_message(self, *a):
         pass
-
-    def do_GET(self):
-        route = self.path.split("?")[0]
-        if route in PAGES:
-            body = (HERE / PAGES[route]).read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
-        super().do_GET()
 
     def do_POST(self):
         m = re.fullmatch(r"/__snap/([\w-]+)/([\w-]+)", self.path)
@@ -71,7 +56,7 @@ def main():
     ROOT = Path(args.root).resolve()
     if not ROOT.is_dir():
         sys.exit("not a folder: %s" % ROOT)
-    print("serving %s on http://127.0.0.1:%d  (harness: /__harness.html, func: /__func.html)" % (ROOT, args.port))
+    print("serving %s on http://127.0.0.1:%d" % (ROOT, args.port))
     http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
 
 

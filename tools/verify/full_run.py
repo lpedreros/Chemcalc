@@ -23,8 +23,8 @@ record already there. CHEMCALC_SITE points the checks that support it at another
 
 check_inputs.json lists, for each check, the repository files it reads: a path, `dir/**` for everything below a folder, `**` for any
 file, `re:EXPRESSION` for the paths it matches, and `+dir/*`, `+**` or `+re:EXPRESSION` for a file added to or removed from that place. --changed runs a check when a changed file matches one of
-its entries, or its own entry in check_inputs.json changed. A mutation suite is picked by its line in SUBJECTS instead of its entry, and
-a change to one of RUNNER_FILES runs every other check. Every run records what each check read and fails with an `inputs_map` line when
+its entries, or its own entry in check_inputs.json changed. A mutation suite is picked by its own script and the files the PICKED_BY list
+in that script names, instead of its entry, and a change to one of RUNNER_FILES runs every other check. Every run records what each check read and fails with an `inputs_map` line when
 a check read a file its entry does not list or wrote to the repository. With GITHUB_STEP_SUMMARY set, the results are also written there
 as a table.
 """
@@ -43,7 +43,7 @@ PYTHON_CHECKS = """vendor_check help_parity s1_text_check batch_1212_check awlgr
 contact_form_check contrast_check batch_1213_check batch_1214_check trello_card_amounts_check supabase_library_check upgrade_check amounts_check
 outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check checks_dir_check plan_decision_check annotations_check lettering_check""".split()
 MUTATIONS = "saved_clients_mutation estimate_pdf_mutation logo_import_mutation estimate_logo_mutation estimate_snapshot_client_mutation".split()
-LIMIT = 1e9     # bytes the checks folder may hold when the run ends, snaps/ and frozen/ aside
+LIMIT = 1e9     # bytes the checks folder may hold when the run ends, snaps/ aside
 # What a check reads that its own process does not open: the files it asks git about, and the folders it lists through git.
 EXTRA_INPUTS = {
     "comment_rule_check": ["+re:^(testing/[^/]+\\.(html|js|css)|testing/Library/[^/]+\\.lbi|testing/sync_library\\.py|tools/.*\\.(py|mjs|js|html|css)|supabase/functions/.*\\.(ts|js|mjs))$"],
@@ -77,30 +77,6 @@ LOCAL_ONLY = {}
 # A change to one of these runs every check but the mutation suites.
 RUNNER_FILES = (".github/workflows/checks.yml", "tools/verify/full_run.py", "tools/verify/read_trace.mjs", "tools/verify/trace/sitecustomize.py", "tools/verify/common.py")
 INPUTS_PATH = "tools/verify/check_inputs.json"
-# What picks each mutation suite: the code it breaks on purpose, its own script and the tests it relies on.
-_SNAPSHOT_TEST = ["tools/verify/estimate_snapshot_browser_check.py", "tools/verify/save_in_place_check.py", "tools/verify/retry_once.py"]
-SUBJECTS = {
-    "saved_clients_mutation": [
-        "supabase/migrations/proposed/saved_clients/**", "supabase/migrations/proposed/trello_vault/**",
-        "testing/clients.js", "testing/estimate.js", "testing/materials_library.js",
-        "tools/verify/saved_clients_mutation.mjs", "tools/verify/saved_clients_check.py", "tools/verify/batch_1212_check.py",
-        "tools/verify/save_in_place_check.py", "tools/verify/retry_once.py", "tools/verify/checks_dir.mjs"],
-    "estimate_pdf_mutation": [
-        "supabase/functions/estimate-pdf/handler.ts", "tools/verify/estimate_pdf_mutation.mjs", "tools/verify/estimate_pdf_handler.test.mjs",
-        "tools/verify/estimate_pdf_regression.test.mjs", "tools/verify/estimate_pdf_fakes.mjs", "tools/verify/checks_dir.mjs"],
-    "logo_import_mutation": [
-        "supabase/functions/logo-import/handler.ts", "tools/verify/logo_import_mutation.mjs", "tools/verify/logo_import_handler.test.mjs",
-        "tools/verify/logo_import_address.test.mjs", "tools/verify/logo_import_real_fetch.test.mjs", "tools/verify/logo_import_extra.test.mjs",
-        "tools/verify/logo_import_fakes.mjs", "tools/verify/checks_dir.mjs"],
-    "estimate_logo_mutation": [
-        "testing/estimate.js", "testing/trello.js", "testing/auth.js", "tools/verify/estimate_logo_mutation.mjs",
-        "tools/verify/estimate_logo_client.test.mjs", "tools/verify/estimate_snapshot_server_accept.test.mjs",
-        "tools/verify/estimate_pdf_fakes.mjs", "supabase/functions/estimate-pdf/handler.ts", "tools/verify/checks_dir.mjs", *_SNAPSHOT_TEST],
-    "estimate_snapshot_client_mutation": [
-        "testing/trello.js", "tools/verify/estimate_snapshot_client_mutation.mjs", "tools/verify/checks_dir.mjs", *_SNAPSHOT_TEST],
-}
-
-
 def commands():
     """[(name, command, folder, extra environment)] in the order they run."""
     py = lambda script, *args: [sys.executable, str(VERIFY / (script + ".py")), *args]
@@ -326,17 +302,28 @@ def inputs_at(base):
         return None
 
 
+def subjects(name):
+    """The files that pick a mutation suite: its own script and the files its PICKED_BY list names; every file when it has no list."""
+    script = "tools/verify/%s.mjs" % name
+    try:
+        listed = re.search(r"^export const PICKED_BY = \[(.*?)\];", (REPO / script).read_text(encoding="utf-8"), re.S | re.M)
+    except OSError:
+        listed = None
+    return [script, *re.findall(r"'([^']+)'", listed.group(1))] if listed else ["**"]
+
+
 def select(names, changed, inputs, before=None):
     """(checks to run, {check: first changed file that selects it}, changed files no check reads). changed is {path: A, D or M}; before
     holds check_inputs.json's entries at the commit the changes are counted from, and without it a change to that file picks every check."""
     runner = next((f for f in changed if f in RUNNER_FILES), None)
     own = {n for n in names if before is None or before.get(n) != inputs.get(n)} if INPUTS_PATH in changed else set()
+    listed = {n: subjects(n) for n in names if n in MUTATIONS}
     why = {}
     for n in names:
-        found = next((f for f, st in changed.items() if covered(f, SUBJECTS.get(n, inputs.get(n, ["**"])), st)), None)
+        found = next((f for f, st in changed.items() if covered(f, listed.get(n, inputs.get(n, ["**"])), st)), None)
         if not found and n in own:
             found = INPUTS_PATH
-        if not found and n not in SUBJECTS:
+        if not found and n not in listed:
             found = runner
         if found:
             why[n] = found
@@ -498,14 +485,14 @@ def main():
             "- Network: on (pages load their libraries from the outside code hosts)",
             "- Duration: %d minutes, %d check(s) at a time" % (round((time.time() - began) / 60), jobs),
             "- Checks folder: `%s`; free space %.2f GB before, %.2f GB after" % (common.CHECKS, free_before / 1e9, state[0] / 1e9),
-            "- Left behind: %d folder(s), %.1f MB; the folder holds %.1f MB besides %.1f MB of kept snapshots and frozen trees; check browsers running at the end: %d"
+            "- Left behind: %d folder(s), %.1f MB; the folder holds %.1f MB besides %.1f MB of kept snapshots; check browsers running at the end: %d"
             % (len(state[1]), sum(n for _, n in state[1]) / 1e6, state[2] / 1e6, state[3] / 1e6, len(state[4])), "",
             "## Results", "", "| Check | Result | Exit | Seconds |", "| --- | --- | --- | --- |"]
     text += ["| %s | %s | %d | %d |" % (n, r.replace("|", "\\|"), c, s) for n, r, c, s in rows]
     text += ["", "## Failing lines", ""]
     text += [part for name, lines in failures for part in ("### " + name, "", "```", *lines, "```", "")] or ["None.", ""]
     text += ["## Not run", ""] + (["- " + s for s in skipped] or ["None."])
-    text += ["", "The other files in tools/verify are shared modules, fakes, servers and tools that compare two captures; they check nothing on their own.",
+    text += ["", "The other files in tools/verify are shared modules, fakes and servers; they check nothing on their own.",
              "", "## Known failures", "", known_failures(), ""]
     RECORD.write_bytes("\n".join(text).encode("utf-8"))
     print("DONE: %d checks, %d with a non-zero exit, record written to %s" % (len(rows), sum(1 for r in rows if r[2]), RECORD.name))

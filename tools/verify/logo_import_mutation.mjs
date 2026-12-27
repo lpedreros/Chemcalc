@@ -15,6 +15,17 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// full_run.py picks this suite when this script or one of these files changes: the code it breaks and the tests it relies on.
+export const PICKED_BY = [
+  'supabase/functions/logo-import/handler.ts',
+  'tools/verify/checks_dir.mjs',
+  'tools/verify/logo_import_address.test.mjs',
+  'tools/verify/logo_import_extra.test.mjs',
+  'tools/verify/logo_import_fakes.mjs',
+  'tools/verify/logo_import_handler.test.mjs',
+  'tools/verify/logo_import_real_fetch.test.mjs',
+];
+
 const HANDLER = new URL('../../supabase/functions/logo-import/handler.ts', import.meta.url);
 const TESTS = ['./logo_import_handler.test.mjs', './logo_import_address.test.mjs', './logo_import_real_fetch.test.mjs', './logo_import_extra.test.mjs'].map((f) => fileURLToPath(new URL(f, import.meta.url)));
 const src = readFileSync(HANDLER, 'utf8').split(String.fromCharCode(13)).join('');

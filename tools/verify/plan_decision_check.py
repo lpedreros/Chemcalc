@@ -1,6 +1,6 @@
 """Checks which checks a push runs on GitHub, without GitHub. full_run.py --matrix --runs is given a throwaway git repository, holding
 a copy of check_inputs.json and commits that change files by name, and lists of earlier runs made up here; each case prints the checks
-and jobs it picks. Also checks the rules of .github/workflows/checks.yml, the lines of SUBJECTS, and that full_run.py --only exits
+and jobs it picks. Also checks the rules of .github/workflows/checks.yml, the lists in the mutation scripts, and that full_run.py --only exits
 with a message and runs nothing when a name is not a check or no name is given.
 
     python tools/verify/plan_decision_check.py
@@ -73,7 +73,7 @@ def start():
     repo.mkdir()
     git("init", "-q")
     for path in FILES:
-        put(path, (common.REPO / MAP).read_text(encoding="utf-8") if path == MAP else "first\n")
+        put(path, (common.REPO / path).read_text(encoding="utf-8") if path == MAP or path.endswith("_mutation.mjs") else "first\n")
     return committed()
 
 
@@ -213,10 +213,12 @@ picked, jobs = plan()
 show("a full run (--matrix alone)", picked, jobs)
 check("a full run: every check in every job", picked == set(NAMES) and jobs == full_run.github_jobs(), sorted(set(NAMES) - picked))
 
-# ---- SUBJECTS ------------------------------------------------------------------------------------------------------------
-check("SUBJECTS has a line for every mutation suite and for nothing else", set(full_run.SUBJECTS) == MUTATIONS, sorted(set(full_run.SUBJECTS) ^ MUTATIONS))
-gone = sorted({p for paths in full_run.SUBJECTS.values() for p in paths if not ((common.REPO / p[:-3]).is_dir() if p.endswith("/**") else (common.REPO / p).is_file())})
-check("every file and folder named in SUBJECTS exists", not gone, gone)
+# ---- the lists in the mutation scripts -----------------------------------------------------------------------------------
+listed = {name: full_run.subjects(name) for name in full_run.MUTATIONS}
+check("every mutation script names the files that pick it", all(len(v) > 1 for v in listed.values()), listed)
+check("a mutation script without a list is picked by every change", full_run.subjects("no_such_mutation") == ["**"], full_run.subjects("no_such_mutation"))
+gone = sorted({p for paths in listed.values() for p in paths if not ((common.REPO / p[:-3]).is_dir() if p.endswith("/**") else (common.REPO / p).is_file())})
+check("every file and folder a mutation script names exists", not gone, gone)
 
 # ---- --only --------------------------------------------------------------------------------------------------------------
 for label, args, said in (("a name it does not know", ["nosuchcheck"], "no check is named nosuchcheck"),

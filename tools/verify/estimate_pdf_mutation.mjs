@@ -12,6 +12,15 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// full_run.py picks this suite when this script or one of these files changes: the code it breaks and the tests it relies on.
+export const PICKED_BY = [
+  'supabase/functions/estimate-pdf/handler.ts',
+  'tools/verify/checks_dir.mjs',
+  'tools/verify/estimate_pdf_fakes.mjs',
+  'tools/verify/estimate_pdf_handler.test.mjs',
+  'tools/verify/estimate_pdf_regression.test.mjs',
+];
+
 const HANDLER = new URL('../../supabase/functions/estimate-pdf/handler.ts', import.meta.url);
 const TESTS = ['./estimate_pdf_handler.test.mjs', './estimate_pdf_regression.test.mjs'].map((f) => fileURLToPath(new URL(f, import.meta.url)));
 const src = readFileSync(HANDLER, 'utf8').split(String.fromCharCode(13)).join('');

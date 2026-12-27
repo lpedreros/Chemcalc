@@ -13,6 +13,20 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// full_run.py picks this suite when this script or one of these files changes: the code it breaks and the tests it relies on.
+export const PICKED_BY = [
+  'supabase/migrations/proposed/saved_clients/**',
+  'supabase/migrations/proposed/trello_vault/**',
+  'testing/clients.js',
+  'testing/estimate.js',
+  'testing/materials_library.js',
+  'tools/verify/batch_1212_check.py',
+  'tools/verify/checks_dir.mjs',
+  'tools/verify/retry_once.py',
+  'tools/verify/save_in_place_check.py',
+  'tools/verify/saved_clients_check.py',
+];
+
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
 const jobs = process.argv.includes('--jobs') ? Number(process.argv[process.argv.indexOf('--jobs') + 1]) : Math.min(8, availableParallelism());

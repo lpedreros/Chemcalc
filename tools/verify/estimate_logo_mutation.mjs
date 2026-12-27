@@ -11,6 +11,21 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// full_run.py picks this suite when this script or one of these files changes: the code it breaks and the tests it relies on.
+export const PICKED_BY = [
+  'supabase/functions/estimate-pdf/handler.ts',
+  'testing/auth.js',
+  'testing/estimate.js',
+  'testing/trello.js',
+  'tools/verify/checks_dir.mjs',
+  'tools/verify/estimate_logo_client.test.mjs',
+  'tools/verify/estimate_pdf_fakes.mjs',
+  'tools/verify/estimate_snapshot_server_accept.test.mjs',
+  'tools/verify/estimate_snapshot_browser_check.py',
+  'tools/verify/retry_once.py',
+  'tools/verify/save_in_place_check.py',
+];
+
 const T = (f) => fileURLToPath(new URL('../../testing/' + f, import.meta.url));
 const V = (f) => fileURLToPath(new URL('./' + f, import.meta.url));
 const read = (f) => readFileSync(T(f), 'utf8').split(String.fromCharCode(13)).join('');
