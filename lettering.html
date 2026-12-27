@@ -463,7 +463,7 @@
           <button type="button" class="lc-choice" data-fulfill="install" aria-pressed="true">
             <span class="lc-choice-title">We install it</span>
             <span class="lc-choice-sub" id="lcInstallSub">We measure, make and install it on site. Cape Canaveral to Ormond Beach.</span>
-            <span class="lc-choice-tag">BOOK WITH <span data-lc="depositPercent">50%</span> DEPOSIT ON LABOR</span>
+            <span class="lc-choice-tag">HALF DOWN ON JOBS OVER <span data-lc="halfDownOver">$500</span></span>
           </button>
           <button type="button" class="lc-choice" data-fulfill="ship" aria-pressed="false">
             <span class="lc-choice-title">Ship it to me</span>
@@ -509,7 +509,7 @@
           <button type="button" class="mp-btn lc-cta" id="lcCta" disabled>Book install</button>
           <button type="button" class="mp-btn lc-add-piece" id="lcAdd" disabled>Add another piece</button>
         </div>
-        <p class="lc-cta-note">No payment now. We confirm the design and the price with you first.</p>
+        <p class="lc-cta-note" id="lcCtaNote">No payment now. We confirm the design and the price with you first.</p>
         <p class="lc-cta-note">Need registration numbers or a hailing port too? Add another piece.</p>
         <p class="lc-cta-why" id="lcCtaWhy" role="status" hidden></p>
       </div>
@@ -676,6 +676,10 @@
           <textarea class="mp-select lc-textarea" id="lcSendMessage" name="message" rows="3" maxlength="2000" aria-describedby="lcSendHint"></textarea>
         </div>
         <input type="hidden" name="designLink">
+        <div id="lcPaying" hidden>
+          <label class="lc-check"><input type="checkbox" id="lcCheckOk"> <span>I checked the spelling and the sizes. This is made just for me.</span></label>
+          <p class="lc-small">Full refund until we cut your vinyl. After that, no refunds unless the mistake is ours.</p>
+        </div>
         <p class="lc-small" id="lcSending" role="status"></p>
         <button type="submit" class="mp-btn lc-cta">Send my design</button>
       </form>

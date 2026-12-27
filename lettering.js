@@ -26,7 +26,7 @@
     portInstalledLow: 50,                                   // installed hailing port, per layer per set
     portInstalledHigh: 75,
     laborPerHour: 100,
-    depositPercent: 50,
+    halfDownOver: 500,                                      // installed jobs over this need half down to book
     measureVisit: 75,                                       // measuring on site, driving included
     driveNear: 25,                                          // driving to install, near ZIP codes
     driveFar: 75,                                           // driving to install, far ZIP codes
@@ -67,11 +67,11 @@
 
   /* ------------------------------------------------------------
      The ZIP codes of the install area: near is Titusville to Daytona Beach; far is Ormond Beach,
-     Port St. John, Cocoa, Cocoa Beach, Merritt Island and Cape Canaveral
+     Port St. John, Cocoa, Rockledge, Cocoa Beach, Merritt Island and Cape Canaveral
      ------------------------------------------------------------ */
   var DRIVE = {
     near: '32780 32781 32782 32783 32796 32754 32775 32759 32141 32132 32168 32170 32169 32127 32128 32129 32123 32119 32114 32115 32116 32120 32121 32122 32125 32126 32198 32117 32124 32118',
-    far: '32174 32173 32175 32176 32927 32959 32926 32922 32923 32953 32954 32952 32920 32931 32932'
+    far: '32174 32173 32175 32176 32927 32959 32926 32922 32923 32953 32954 32952 32920 32931 32932 32955 32956'
   };
 
   var LIFE_YEARS = { standard: 4, metallic: 5, whiteBlack: 8, color: 6 };
@@ -604,7 +604,7 @@
       m.priceLine2 = (pkg || rangeInstall || quoteInstall
         ? 'Removal of old lettering, repairs and prep, if needed, at ' + labor + ' per hour. '
         : 'Install, removal and prep at ' + labor + ' per hour' + (V.skip ? '. ' : ', estimated at the measuring visit. '))
-        + 'A ' + PRICE.depositPercent + '% deposit on labor books the job.' + insideNote;
+        + 'Jobs over ' + money(PRICE.halfDownOver) + ' need half down to book. The rest is due when it\'s installed.' + insideNote;
     } else {
       m.priceLine2 = (isPrint ? 'Printed cast vinyl, one laminated piece' : (isStandard ? 'ORACAL 651' : 'Cast vinyl') + ', cut, weeded and masked, ready to apply') + '.' + insideNote;
     }
@@ -673,7 +673,8 @@
     t.line = line.filter(Boolean).join(' ');
 
     var allOther = items.every(function (x) { return x.m.isOther; });
-    t.cta = allOther ? 'Ask for a quote' : install ? 'Book install' : t.custom ? 'Ask for a quote' : t.shipQuote ? 'Get a shipping quote' : 'Request this order';
+    t.pays = !allOther && !install && !t.custom && !t.shipQuote;   // shipped, every piece and the shipping priced: paid right away
+    t.cta = allOther ? 'Ask for a quote' : install ? 'Book install' : t.custom ? 'Ask for a quote' : t.shipQuote ? 'Get a shipping quote' : 'Order and pay';
     t.request = allOther ? 'Custom quote' : install ? 'Install booking' : t.custom ? 'Custom quote' : t.shipQuote ? 'Shipping quote' : 'Order request';
     return t;
   }
@@ -1180,6 +1181,8 @@
       write(button, ctaLabel);
       button.disabled = !!why;
     });
+    write(el.ctaNote, sums.pays ? 'You pay on Stripe\'s secure page. We check your design before we cut.'
+      : 'No payment now. We confirm the design and the price with you first.');
     [el.ctaWhy, el.miniWhy].forEach(function (node) {
       node.hidden = !why;
       write(node, why);
@@ -1355,7 +1358,7 @@
     var visit = V.skip ? '' : 'Measuring visit: ' + money(PRICE.measureVisit) + ', driving included.';
     if (!zip) {
       return (visit ? visit + ' ' : '') + 'Driving to install: ' + money(PRICE.driveNear) + ' from Titusville to Daytona Beach, ' + money(PRICE.driveFar)
-        + ' for Ormond Beach, Port St. John, Cocoa, Cocoa Beach, Merritt Island and Cape Canaveral.';
+        + ' for Ormond Beach, Port St. John, Cocoa, Rockledge, Cocoa Beach, Merritt Island and Cape Canaveral.';
     }
     if (rate === null) return 'This is outside our usual area, so we will quote the travel. We can also ship it to you.';
     return (visit ? visit + '\n' : '') + 'Driving to install: ' + money(rate) + '.';
@@ -1626,9 +1629,13 @@
   }
 
   /* ---------- the send window ---------- */
-  // The window shows the form until an order has been sent.
+  // The window shows the form until an order has been sent. An order that is paid right away asks for one tick more.
+  var paying = false;
   function showForm() {
-    write(el.sendTitle, 'Send your design');
+    write(el.sendTitle, paying ? 'Order and pay' : 'Send your design');
+    el.paying.hidden = !paying;
+    el.checkOk.required = paying;
+    el.checkOk.checked = false;
     el.form.hidden = false;
     el.sendSummary.hidden = false;
     el.done.hidden = true;
@@ -1638,29 +1645,33 @@
   function openSend() {
     if (!M || el.cta.disabled) return;
     if (S.fulfill === 'install' && V.skip && V.confirmed !== signature()) { openSkip(); return; }
+    var items = measured(), sums = orderTotals(items);
+    paying = sums.pays;
     releaseSend();
     showForm();
     setRequired();
     el.sendZip.value = V.zip;
     fillHiddenFields();
-    var items = measured(), sums = orderTotals(items);
     write(el.sendSummary, items.length > 1
       ? items.length + ' pieces: ' + sums.big + (sums.total ? ', total ' + sums.total : '')
       : items[0].m.type.label + ', ' + f2(items[0].m.W) + ' \u00D7 ' + f2(items[0].m.H) + ' in' + (items[0].d.qty > 1 ? ', ' + items[0].d.qty + ' sets' : '') + ': ' + items[0].m.priceBig);
     openDialog(el.send, el.sendName, null);
   }
 
-  var SEND_WAIT_MS = 20000;
+  var SEND_WAIT_MS = 20000, PAY_WAIT_MS = 30000;   // an order that is paid is measured and gets a payment page first
+  var PRICE_CHANGED = 'The price changed while this page was open. Please reload the page and check your order again.';
+  var NOT_PAID = 'Not paid. ';
   var BLANK_LEFT_OUT = ['phone', 'zip', 'shipping', 'driving', 'measuring', 'message', 'orderId', 'order'].concat(PIECE_FIELDS);
   var sending = 0;   // after the form is posted, the timer that ends the wait
   function setBusy(busy) {
     V.sending = busy;
     [el.sendName, el.sendEmail, el.sendPhone, el.sendZip, el.sendMessage].forEach(function (box) { box.readOnly = busy; });
     el.sendClose.disabled = busy;
+    el.checkOk.disabled = busy;
     var button = el.form.querySelector('button[type="submit"]');
     button.setAttribute('aria-disabled', busy ? 'true' : 'false');
-    write(button, busy ? 'Sending\u2026' : 'Send my design');
-    write(el.sending, busy ? 'Sending your order\u2026' : '');
+    write(button, paying ? 'Continue to payment' : busy ? 'Sending\u2026' : 'Send my design');
+    write(el.sending, !busy ? '' : paying ? 'Opening the payment page\u2026' : 'Sending your order\u2026');
   }
   function releaseSend() {
     clearTimeout(sending);
@@ -1701,6 +1712,7 @@
           size: sizeText(x.m), capitals: f2(x.m.cap) + ' in' };
       }) };
     if (body.skipMeasure) body.confirmed = body.pieces.map(function (p) { return p.size; });
+    if (paying) body.checked = el.checkOk.checked;
     var sig = markOf(JSON.stringify(body));
     if (!V.attempt || V.attempt.sig !== sig) V.attempt = { id: newId(), sig: sig };
     body.id = V.attempt.id;
@@ -1708,19 +1720,24 @@
   }
 
   // The answer of the shop's function: the order's number, or a failure when it says anything else or nothing in time.
+  // A refusal for a changed price is marked on the failure, and that order does not go by the form.
   function postOrder(body) {
     var sb = supabaseClient();
     if (!sb) return Promise.reject(new Error('no client'));
     var stop = window.AbortController ? new AbortController() : null, timer = 0;
     var late = new Promise(function (resolve, reject) {
-      timer = setTimeout(function () { if (stop) stop.abort(); reject(new Error('no answer')); }, SEND_WAIT_MS);
+      timer = setTimeout(function () { if (stop) stop.abort(); reject(new Error('no answer')); }, body.checked ? PAY_WAIT_MS : SEND_WAIT_MS);
     });
     var call = Promise.resolve().then(function () {
       return sb.functions.invoke('lettering-order', stop ? { body: body, signal: stop.signal } : { body: body });
     });
     return Promise.race([call, late]).then(function (res) {
       clearTimeout(timer);
-      if (!res || res.error || !res.data || typeof res.data.number !== 'number') throw new Error('refused');
+      if (!res || res.error || !res.data || typeof res.data.number !== 'number') {
+        var refused = new Error('refused');
+        refused.priceChanged = !!(body.checked && res && res.error && res.error.context && res.error.context.status === 409);
+        throw refused;
+      }
       return res.data;
     }, function (e) { clearTimeout(timer); throw e; });
   }
@@ -1752,10 +1769,30 @@
     el.doneClose.focus();
   }
 
+  // Goes on to the payment page. The order stays in the browser until the pay page has seen it paid.
+  function toPayment(data) {
+    var at = typeof data.pay === 'string' && /^https:\/\//.test(data.pay) ? data.pay
+      : typeof data.token === 'string' && /^[A-Za-z0-9_-]+$/.test(data.token) ? 'lettering-pay.html#t=' + data.token : '';
+    if (!at) return false;
+    V.attempt.number = data.number;
+    saveDesign();
+    sending = setTimeout(releaseSend, 8000);   // one press while the next page loads
+    location.assign(at);
+    return true;
+  }
+
+  function answered(data, body) {
+    if (body.checked && toPayment(data)) return;
+    sent(data, body);
+  }
+
   // Posts the form as it stands to the form provider, which shows its own page.
-  function sendByForm() {
+  function sendByForm(e) {
     setBusy(false);
+    if (e && e.priceChanged) { write(el.sending, PRICE_CHANGED); return; }
     fillHiddenFields();
+    var note = el.form.elements.namedItem('note');
+    note.value = (paying ? NOT_PAID : '') + note.value.replace(NOT_PAID, '');
     BLANK_LEFT_OUT.forEach(function (n) { el.form.elements.namedItem(n).disabled = el.form.elements.namedItem(n).value === ''; });
     // one post: further clicks do nothing until the page or the window is shown again, or 8 seconds pass
     sending = setTimeout(releaseSend, 8000);
@@ -1774,7 +1811,7 @@
     var body = orderBody(items);
     saveDesign();
     setBusy(true);
-    postOrder(body).then(function (data) { sent(data, body); }, sendByForm);
+    postOrder(body).then(function (data) { answered(data, body); }, sendByForm);
   }
 
   /* ------------------------------------------------------------
@@ -1881,6 +1918,7 @@
       'confirm', 'confirmTitle', 'confirmBody', 'confirmWarn', 'confirmCancel', 'confirmOk',
       'send', 'sendClose', 'sendSummary', 'form', 'sendName', 'sendPhone', 'sendZip', 'phoneNeed', 'zipNeed',
       'sendTitle', 'sendEmail', 'sendMessage', 'sending', 'done', 'doneText', 'doneClose', 'add', 'miniAdd', 'yours', 'loose', 'back', 'items', 'sums',
+      'ctaNote', 'paying', 'checkOk',
       'measureVisit', 'measureSkip', 'visitText', 'shipText', 'installSub', 'skip', 'skipList', 'skipOk', 'skipBack', 'skipGo'].forEach(function (name) {
       el[name] = $('lc' + name.charAt(0).toUpperCase() + name.slice(1));
     });
@@ -1888,7 +1926,7 @@
     // the numbers the page text states come from the price and size blocks
     var stated = {
       capName: inch(LIMIT.capName), capDocumented: inch(LIMIT.capDocumented), capReg: inch(LIMIT.capReg),
-      laborPerHour: money(PRICE.laborPerHour), depositPercent: PRICE.depositPercent + '%', measureVisit: money(PRICE.measureVisit)
+      laborPerHour: money(PRICE.laborPerHour), halfDownOver: money(PRICE.halfDownOver), measureVisit: money(PRICE.measureVisit)
     };
     all('[data-lc]').forEach(function (n) { write(n, stated[n.getAttribute('data-lc')]); });
 

@@ -214,11 +214,19 @@
         <summary>How this works</summary>
         <h3 class="lo-form-title">What happens to an order</h3>
         <ol>
-          <li>The customer gets a thank-you email at once.</li>
+          <li>A shipped order with a full price is paid first. Until then it waits under &quot;Not paid yet&quot;: no email, no file, no vinyl, no card.</li>
+          <li>Then, and at once for every other order, the customer gets a thank-you email.</li>
           <li>A file is made for each piece, and the vinyl of a placed order comes off the list.</li>
           <li>A card with the files is made on your Trello board, and you get an email with a link to it.</li>
         </ol>
         <p>A price request is an order with something to quote. Its vinyl stays on the list until you accept it.</p>
+        <h3 class="lo-form-title">Getting paid</h3>
+        <ul>
+          <li>Type the final price before tax and press the button with the amount. The customer gets a payment link by email. Stripe adds the sales tax.</li>
+          <li>A large installed job also offers &quot;Half down&quot;. When the job is done, send the rest the same way.</li>
+          <li>Paid in cash, by check or through an app: use &quot;Paid another way&quot;.</li>
+          <li>To refund, press &quot;Open payment&quot;, refund it in Stripe, then press &quot;Refresh&quot;. Cancelling a job does not refund it.</li>
+        </ul>
         <h3 class="lo-form-title">What each list means for the vinyl</h3>
         <ul>
           <li>Need To Estimate: a price request waits here. Nothing is taken off.</li>
