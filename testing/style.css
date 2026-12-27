@@ -6611,3 +6611,43 @@ h2.trello-setup-title{
 @media screen and (min-width:760.02px) and (max-width:999.98px) and (max-height:479.98px){
   .lc-mini-why:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;}
 }
+
+/* ============================================================
+   JOBS AND VINYL (lettering-orders.html): the shop owner's page.
+   ============================================================ */
+.lo-main{max-width:54rem;margin:0 auto;padding:1.25rem 1rem 6rem;color:var(--chrome-ink-800);}
+.lo-stack{display:flex;flex-direction:column;gap:1rem;}
+.lo-page [hidden]{display:none !important;}
+.lo-gate{margin:2rem 0;text-align:center;font-weight:600;color:var(--chrome-ink-900);}
+.lo-title{margin:.75rem 0 0;font-size:1.3rem;font-weight:800;color:var(--chrome-ink-900);}
+.lo-group-title,.lo-form-title,.lo-group-title h3{margin:0;font-size:1rem;font-weight:700;color:var(--chrome-ink-900);}
+.lo-group-title h3{display:inline;}
+.lo-group-jobs{display:flex;flex-direction:column;gap:.75rem;margin-top:.5rem;}
+.lo-job{display:flex;flex-direction:column;gap:.5rem;overflow-wrap:anywhere;}
+.lo-job-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;}
+.lo-job-title{margin:0;font-size:1.05rem;font-weight:700;color:var(--chrome-ink-900);}
+.lo-flags{display:flex;flex-wrap:wrap;gap:.375rem;margin:0;}
+.lo-flag{padding:.15rem .5rem;border-radius:999px;background:#E8F3F3;color:var(--chrome-ink-700);font-size:.75rem;font-weight:700;}
+.lo-flag--off{background:var(--chrome-paper-line);color:#7A3E00;}
+.lo-line{margin:0;line-height:1.5;color:var(--chrome-ink-800);}
+.lo-small{font-size:.85rem;color:var(--chrome-ink-600);}
+.lo-contact{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;}
+.lo-contact a{display:inline-flex;align-items:center;min-height:2.75rem;}
+.lo-text,.lo-message{white-space:pre-line;}
+.lo-pieces{display:flex;flex-direction:column;gap:.75rem;margin:0;padding-left:1.25rem;}
+.lo-piece{padding-top:.25rem;}
+.lo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;}
+.lo-actions .mp-btn,.lo-problem .mp-btn,.lo-move .mp-btn,.lo-form .mp-btn{min-height:2.75rem;}
+.lo-problem{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .75rem;padding:.625rem .75rem;border:1px solid #E5A34C;border-radius:10px;background:#FFF5E6;color:#5C3200;font-weight:600;}
+.lo-move{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;}
+.lo-move .est-label{margin:0;}
+.lo-move .est-input{width:auto;min-width:12rem;min-height:2.75rem;}
+.lo-colors,.lo-changes{list-style:none;margin:0;display:flex;flex-direction:column;gap:.375rem;}
+.lo-changes{padding:0;}
+.lo-color{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;}
+.lo-color-name{flex:1 1 12rem;}
+.lo-form{display:flex;flex-direction:column;gap:.375rem;}
+.lo-form .est-input{max-width:22rem;min-height:2.75rem;}
+.lo-form .mp-btn{align-self:flex-start;margin-top:.5rem;}
+.lo-how summary{cursor:pointer;font-weight:700;color:var(--chrome-ink-900);min-height:2rem;}
+.lo-how h3{margin-top:1rem;}

@@ -112,7 +112,7 @@ async function hmacHex(key: string, text: string): Promise<string> {
 
 /* ---------- the order as posted ---------- */
 
-export interface Piece { design: Any; price: string; ship: string; size: string; capitals: string }
+export interface Piece { design: Any; price: string; ship: string; size: string; capitals: string; words?: Record<string, string> }
 export interface Totals { saving: number; shipping: number | null; shipQuote: boolean; measuring: number | null; driving: number | null; travelQuote: boolean; custom: boolean; total: string }
 
 function textField(v: unknown, min: number, max: number): string {
@@ -184,7 +184,7 @@ export function validate(R: Any, body: Any): Any {
     const rates = [money(R.PRICE.shippingSmall), money(R.PRICE.shippingLarge), 'Quote'];
     if (fulfill === 'ship' ? !rates.includes(p.ship) : (p.ship ?? '') !== '') throw invalid();
     return { design: design.packed, price: p.price, ship: p.ship ?? '', size: p.size, capitals: p.capitals };
-  });
+  }).map((piece: Piece) => ({ ...piece, words: wordsOf(R, piece) }));
   const skip = body.skipMeasure === true;
   if (body.skipMeasure !== undefined && typeof body.skipMeasure !== 'boolean') throw invalid();
   let confirmed: string[] | null = null;
@@ -368,15 +368,29 @@ export function cardTitle(R: Any, order: Any): string {
   return `${oneLine(order.name)} - ${clip(pieceName(R, main), 80)} - ${order.kind === 'request' ? 'Lettering price request' : 'Lettering'} - L-${order.number}`;
 }
 
-function describePiece(R: Any, order: Any, p: Piece): string[] {
-  const d = read(R, p), { w, h } = sizeOf(p), cap = Number(p.capitals.replace(' in', ''));
-  const lines = d.text.split('\n').length, layers = layersOf(R, d), isPrint = d.material === 'print';
+// The colors and the material of a piece, in words.
+function looksOf(R: Any, p: Piece): { colors: string; material: string } {
+  const d = read(R, p), cap = Number(p.capitals.replace(' in', ''));
+  const layers = layersOf(R, d), isPrint = d.material === 'print';
   const hexName = (hex: string) => R.colorName(d.material, hex);
   const colors = [d.gradient && isPrint ? `letters gradient, ${hexName(d.fill)} at the top to ${hexName(d.fill2)} at the bottom` : `letters ${hexName(d.fill)}`]
     .concat(d.outlines.map((o: Any, i: number) => `outline ${i + 1} ${hexName(o.color)}, ${o.size}, ${Math.round(R.SIZES[o.size] * cap * 100) / 100} in wide`));
   if (d.shadow) colors.push(`shadow ${hexName(d.shadow.color)}, ${d.shadow.style === 'soft' ? 'smooth' : 'hard edge'}, ${R.DIRS[d.shadow.dir].toLowerCase()}, ${d.shadow.dist} distance`
     + (isPrint ? `, ${d.shadow.strength} strength` : ''));
   const material = R.MATERIALS[d.material] + (layers.length ? ': ' + layers.map((l) => `${l.part.toLowerCase()} ${l.color} on ${l.film} film${l.code.includes('-') ? ` (${l.code})` : ''}`).join(', ') : '');
+  return { colors: colors.join('; '), material };
+}
+
+// What the owner's page shows of a piece, saved with it: the text, the colors in words and the file's name.
+export function wordsOf(R: Any, p: Piece): Record<string, string> {
+  const d = read(R, p);
+  return { type: d.type.label, text: d.text, ...looksOf(R, p), font: d.font.name,
+    file: fileName(R, p, 0, 0).replace(/^L-0 1 /, ''), note: [d.mirror ? 'inside of a window (mirrored)' : '', d.documented ? 'documented vessel' : ''].filter(Boolean).join(', ') };
+}
+
+function describePiece(R: Any, order: Any, p: Piece): string[] {
+  const d = read(R, p), { w, h } = sizeOf(p);
+  const lines = d.text.split('\n').length, { colors, material } = looksOf(R, p);
   const measuring = order.fulfill !== 'install' ? '' : order.skip_measure
     ? `SKIPPED. Customer confirmed ${w} in wide x ${h} in tall on ${floridaTime(order.confirmed_at)}` : 'Visit first';
   return [
@@ -384,7 +398,7 @@ function describePiece(R: Any, order: Any, p: Piece): string[] {
     'Text:', fence(d.text),
     `Size: ${w} in wide x ${h} in tall, capital letters ${p.capitals}`,
     `Quantity: ${d.qty} set${d.qty > 1 ? 's' : ''}${d.type.id === 'reg' ? `, ${2 * d.qty} pieces` : ''}`,
-    `Colors: ${colors.join('; ')}`,
+    `Colors: ${colors}`,
     `Font: ${d.font.name}${d.spacing ? `, letter spacing ${d.spacing > 0 ? '+' : ''}${Math.round(d.spacing * 100)}` : ''}${d.sx !== 1 ? `, stretched to ${Math.round(d.sx * 100)}% wide` : ''}`,
     `Material and finish: ${material}`,
     `Placement: ${R.FULFILL[order.fulfill]}${d.mirror ? ', inside of a window (mirrored)' : ''}${d.documented ? ', documented vessel' : ''}`,

@@ -235,6 +235,15 @@ test('C2 the order is saved first and answered with its number; the same id give
   assert.deepEqual(w.mails.map((m) => m.who), ['thanks', 'shop']); assert.equal(w.posts, 1);
 });
 
+test('D each piece is saved with its words and file name, which the owner page shows', async () => {
+  const w = await world();
+  await w.order(body());
+  const { words } = (await w.row()).pieces[0];
+  assert.equal(words.text, 'Second Wind');
+  assert.equal(words.file, 'Second Wind cut.pdf');
+  for (const key of ['type', 'colors', 'material', 'font']) assert.ok(words[key], key);
+});
+
 test('C2 the limits of any 24 hours: 10 orders, 3 for one email address, 4 for one network address: 429 and nothing saved', async () => {
   let w = await world();
   for (let i = 0; i < 3; i++) assert.equal((await w.order(body())).status, 200);
