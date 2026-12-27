@@ -56,7 +56,7 @@ const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l
 const TLS = ['ignoreCertificate', 'rejectUnauthorized', 'NODE_TLS_REJECT_UNAUTHORIZED', 'createHttpClient', 'caCerts', 'unsafely-ignore'];
 
 // What index.ts imports besides ./handler.ts, for the folders whose handler is handed more than one module.
-const ALSO = { 'lettering-file': ["import { readDesign } from './rules.ts';", "import { drawPiece } from './draw.mjs';"] };
+const ALSO = { 'lettering-file': ["import { readDesign } from './rules.ts';", "import { drawPiece } from './draw.mjs';"], 'lettering-order': ["import * as rules from './rules.ts';"] };
 
 test('every function folder has handler.ts and index.ts, and index.ts imports only ./handler.ts and what is listed above', () => {
   assert.ok(['logo-import', 'estimate-pdf', 'create-checkout', 'stripe-webhook', 'send-results', 'send-feedback'].every((n) => SPLIT.includes(n)), FOLDERS.join());

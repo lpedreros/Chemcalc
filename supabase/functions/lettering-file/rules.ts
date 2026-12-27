@@ -6,7 +6,7 @@
    holds both to the values in testing/lettering.js. No imports.
    ============================================================ */
 
-export const PRICE = { setSaving: 20, measureVisit: 75, driveNear: 25, driveFar: 75 };
+export const PRICE = { setSaving: 20, shippingSmall: 15, shippingLarge: 25, depositPercent: 50, measureVisit: 75, driveNear: 25, driveFar: 75 };
 
 export const LIMIT = {
   capName: 3, capPort: 3, capReg: 3, capOther: 0.5, capDocumented: 4, capGreatVibes: 10, fineBelow: 1,
@@ -183,9 +183,11 @@ export function readDesign(value: unknown): Design | null {
   if (d.al !== 'left' && d.al !== 'center' && d.al !== 'right') return null;
   if (!own(MATERIALS, d.m)) return null;
   const material = d.m;
-  if (!colorAllowed(material, d.c) || !colorAllowed(material, d.c2)) return null;
   if (d.fm !== 'solid' && d.fm !== 'gradient') return null;
   if (d.fm === 'gradient' && material !== 'print') return null;
+  // the second color and the shadow color count only when the design uses them
+  const colorText = (h: unknown): h is string => typeof h === 'string' && /^#[0-9A-F]{6}$/.test(h);
+  if (!colorAllowed(material, d.c) || !(d.fm === 'gradient' ? colorAllowed(material, d.c2) : colorText(d.c2))) return null;
   if (!Array.isArray(d.o) || d.o.length > LIMIT.outlines) return null;
   const outlines: Array<{ size: string; color: string }> = [];
   for (const o of d.o) {
@@ -193,7 +195,7 @@ export function readDesign(value: unknown): Design | null {
     outlines.push({ size: o[0], color: o[1] as string });
   }
   const sh = d.sh;
-  if (!Array.isArray(sh) || !isBit(sh[0]) || (sh[1] !== 'hard' && sh[1] !== 'soft') || !own(DIRS, sh[2]) || !own(DISTS, sh[3]) || !own(STRENGTHS, sh[4]) || !colorAllowed(material, sh[5])) return null;
+  if (!Array.isArray(sh) || !isBit(sh[0]) || (sh[1] !== 'hard' && sh[1] !== 'soft') || !own(DIRS, sh[2]) || !own(DISTS, sh[3]) || !own(STRENGTHS, sh[4]) || !(sh[0] === 1 ? colorAllowed(material, sh[5]) : colorText(sh[5]))) return null;
   if (sh[0] === 1 && sh[1] === 'soft' && material !== 'print') return null;
   if (typeof d.hu !== 'string' || !HULLS.includes(d.hu)) return null;
   const capIn = d.cap;
