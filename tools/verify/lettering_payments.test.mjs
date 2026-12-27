@@ -312,7 +312,7 @@ test('D the session: card only, one line a piece with the same-order saving off,
   }
   assert.equal(f['automatic_tax[enabled]'], 'true');
   assert.equal(Number(f['shipping_options[0][shipping_rate_data][fixed_amount][amount]']), SHIP);
-  assert.equal(f['shipping_options[0][shipping_rate_data][tax_code]'], 'txcd_92010001'); assert.equal(f['shipping_options[0][shipping_rate_data][tax_behavior]'], 'exclusive');
+  assert.equal(f['shipping_options[0][shipping_rate_data][tax_code]'], 'txcd_99999999'); assert.equal(f['shipping_options[0][shipping_rate_data][tax_behavior]'], 'exclusive');
   assert.equal(f['shipping_address_collection[allowed_countries][0]'], 'US'); assert.equal(f.customer_email, 'maria@example.com'); assert.ok(!('customer' in f));
   assert.deepEqual([f['metadata[kind]'], f['metadata[order_id]'], f['metadata[payment_id]']], ['lettering', row.id, p.id]);
   assert.deepEqual([f['payment_intent_data[metadata][kind]'], f['payment_intent_data[metadata][order_id]'], f['payment_intent_data[metadata][payment_id]']], ['lettering', row.id, p.id]);
@@ -432,26 +432,23 @@ test('F4 a price changed before the payment is the one the thank-you, the shop\'
   for (const text of [w.customerMail()[0].text, w.shopMail()[0].text, w.card().desc]) assert.ok(text.includes(`Total: $${((PRICE + SHIP) / 100).toLocaleString('en-US')} before tax`) && !text.includes('Final price'), text);
 });
 
-test('F5 the tax is what the total holds above the amount and the shipping, whether Stripe\'s tax figure counts the shipping\'s or not', async () => {
-  for (const counted of [true, false]) {
-    const w = await world();
-    await w.send(body());
-    const session = w.pays(), tax = session.total_details.amount_tax, freight = Math.round(session.shipping_cost.amount_subtotal * 0.065);
-    assert.ok(freight > 0);
-    session.shipping_cost.amount_tax = freight;
-    if (!counted) session.total_details = { amount_tax: tax - freight };
-    await w.returns(session);
-    const [p] = await w.payments();
-    assert.deepEqual([p.state, p.problem, p.tax, p.total], ['paid', null, tax, session.amount_total], `counted ${counted}`);
-  }
+test('F5 the tax is what the total holds above the amount and the shipping, and it is Stripe\'s tax figure, the shipping\'s tax included', async () => {
+  const w = await world();
+  await w.send(body());
+  const session = w.pays();
+  session.shipping_cost.amount_tax = Math.round(session.shipping_cost.amount_subtotal * 0.065);
+  assert.ok(session.shipping_cost.amount_tax > 0);
+  await w.returns(session);
+  const [p] = await w.payments();
+  assert.deepEqual([p.state, p.problem, p.tax, p.total], ['paid', null, session.total_details.amount_tax, session.amount_total]);
+
   for (const [label, change] of [
-    ['a tax figure that is neither', (s) => { s.total_details.amount_tax += 1; }],
+    ['a tax figure that is not what the total holds', (s) => { s.total_details.amount_tax += 1; }],
     ['a total below amount and shipping', (s) => { s.total_details.amount_tax = -100; s.amount_total = s.amount_subtotal + s.shipping_cost.amount_subtotal - 100; }],
   ]) {
     const w = await world();
     await w.send(body());
     const session = w.pays();
-    session.shipping_cost.amount_tax = 98;
     change(session);
     await w.returns(session);
     const [p] = await w.payments();

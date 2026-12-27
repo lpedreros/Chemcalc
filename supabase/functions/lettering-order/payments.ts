@@ -49,7 +49,9 @@ export const REFUND_LINE = 'Full refund until we cut your vinyl. After that, no 
 export const MEASURE_WAIT_MS = 10000;
 export const CHECKED_AT_ONCE = 20;
 const STRIPE_API = 'https://api.stripe.com/v1';
-const TAX_GOODS = 'txcd_99999999', TAX_SHIPPING = 'txcd_92010001';
+// Stripe's tax code for goods. Shipping and handling takes it too: every shipped order carries that charge, which makes it
+// taxable along with the goods.
+const TAX_GOODS = 'txcd_99999999';
 const TEST_ORIGIN = 'https://testing.chemcalc.co';
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 const SESSION_RE = /^cs_[A-Za-z0-9_]{8,250}$/;
@@ -236,7 +238,7 @@ function sessionForm(R: Any, order: Any, row: Any, customer: string | null): URL
       set(`${at}[fixed_amount][amount]`, row.shipping);
       set(`${at}[fixed_amount][currency]`, 'usd');
       set(`${at}[tax_behavior]`, 'exclusive');
-      set(`${at}[tax_code]`, TAX_SHIPPING);
+      set(`${at}[tax_code]`, TAX_GOODS);
     }
   }
   for (const [key, value] of Object.entries(about)) {
@@ -279,10 +281,9 @@ export function payments(k: Kit) {
     const shipping = session.shipping_cost?.amount_subtotal ?? 0;
     if (shipping !== Number(row.shipping)) differs.push(`the shipping is ${usd(shipping)} and not ${usd(row.shipping)}`);
     if (session.livemode !== undefined && session.livemode !== (row.mode === 'live')) differs.push('test and live are mixed');
-    // the tax is what the total holds above the amount and the shipping; Stripe's tax figure may or may not count the shipping's
+    // the tax is what the total holds above the amount and the shipping; Stripe's figure for it counts the tax on shipping
     const total = Number(session.amount_total ?? 0), tax = total - Number(row.amount) - Number(row.shipping);
-    const goods = Number(session.total_details?.amount_tax ?? 0), freight = Number(session.shipping_cost?.amount_tax ?? 0);
-    if (tax < 0 || (tax !== goods && tax !== goods + freight)) differs.push(`the total is ${usd(total)}`);
+    if (tax < 0 || tax !== Number(session.total_details?.amount_tax ?? 0)) differs.push(`the total is ${usd(total)}`);
     const to = session.collected_information?.shipping_details ?? session.shipping_details;
     const facts = {
       problem: differs.length ? differs.join(', ') : null, tax: Math.max(0, tax), total, payment_intent: idOf(session.payment_intent),
