@@ -1,11 +1,16 @@
-"""Checks the 403 rules in .htaccess and testing/.htaccess against file paths, without a server.
+"""Checks the 403 rules and the www redirect in .htaccess and testing/.htaccess, without a server.
 
     python tools/verify/htaccess_check.py [repo root]
 
 Each RewriteRule that ends in F is applied to a path as the server applies it: relative to the folder that
 holds the .htaccess file, ignoring case when the rule has NC. Each FilesMatch block that sets Cache-Control is applied
 to file names the same way: manifest.json gets "no-cache, must-revalidate" from one rule that matches no other public
-file, and the rules for pages, scripts, styles and images keep their values. Exit code 0 only if every check passes.
+file, and the rules for pages, scripts, styles and images keep their values.
+
+The redirect is checked by applying the lines of the mod_rewrite block, in order, to a host, a path and a query string:
+www.chemcalc.co gets a 301 to the same address on https://chemcalc.co except under /.well-known/, and every other host
+gets the 403 answers and nothing else. A line the check does not understand fails it. Exit code 0 only if every check
+passes.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -55,6 +60,59 @@ def blocked(rules, path):
     return any(r.search(path) for r in rules)
 
 
+def rewrite_directives(text):
+    """[(name, arguments, flags)] for the lines of the mod_rewrite block, in order."""
+    directives, inside = [], False
+    for line in (ln.strip() for ln in text.split("\n")):
+        if line.startswith("<IfModule mod_rewrite"):
+            inside = True
+        elif line == "</IfModule>":
+            inside = False
+        elif line.startswith(("Rewrite", "Redirect")) and not inside:
+            raise ValueError("outside the mod_rewrite block: " + line)
+        elif inside and line and not line.startswith("#"):
+            name, _, rest = line.partition(" ")
+            args = [quoted or bare for quoted, bare in re.findall(r'"([^"]*)"|(\S+)', rest)]
+            flags = args.pop()[1:-1].split(",") if args and re.match(r"\[.*\]$", args[-1]) else []
+            directives.append((name, args, flags))
+    return directives
+
+
+def answer(text, host, path, query="", folder="/"):
+    """What the rewrite lines of the .htaccess file in `folder` do with a request:
+    (301, address), (403, None) or (200, None)."""
+    values = {"HTTP_HOST": host, "REQUEST_URI": path}
+
+    def expand(value):
+        return re.sub(r"%\{([A-Z_]+)\}", lambda m: values[m.group(1)], value)
+
+    def holds(test, pattern, flags):
+        negated = pattern.startswith("!")
+        found = re.search(pattern[1:] if negated else pattern, expand(test), re.I if "NC" in flags else 0)
+        return bool(found) != negated
+
+    conditions = []
+    for name, args, flags in rewrite_directives(text):
+        if name == "RewriteEngine" and args == ["On"]:
+            continue
+        if name == "RewriteCond" and len(args) == 2 and set(flags) <= {"NC"}:
+            conditions.append((args[0], args[1], flags))
+            continue
+        if name != "RewriteRule" or len(args) != 2 or not set(flags) <= {"NC", "F", "L", "R=301"}:
+            raise ValueError("not understood: %s %s %s" % (name, args, flags))
+        applies = bool(re.search(args[0], path[len(folder):], re.I if "NC" in flags else 0))
+        applies = applies and all(holds(*condition) for condition in conditions)
+        conditions = []
+        if not applies:
+            continue
+        if "F" in flags:
+            return 403, None
+        if "R=301" in flags:
+            return 301, expand(args[1]) + ("?" + query if query else "")
+        raise ValueError("a rule with no answer: %s %s" % (args, flags))
+    return 200, None
+
+
 def cache_rules(text):
     """[(compiled file-name pattern, Cache-Control value)] for every FilesMatch block that sets Cache-Control."""
     rules = []
@@ -101,6 +159,38 @@ check("testing/.htaccess is .htaccess followed by the staging noindex block only
       staging_lines[:len(root_lines)] == root_lines
       and [ln.strip().split()[0] for ln in extra if ln.strip() and not ln.startswith("#")]
       == ["<IfModule", "SetEnvIfNoCase", "SetEnvIf", "Header", "</IfModule>"], extra)
+
+TO = "https://chemcalc.co"
+OTHER_HOSTS = ["chemcalc.co", "chemcalc.co:443", "testing.chemcalc.co", "www.testing.chemcalc.co",
+               "www.chemcalc.co.uk", "wwwxchemcalc.co", "localhost"]
+WWW_SPELLINGS = ["WWW.CHEMCALC.CO", "Www.ChemCalc.co", "www.chemcalc.co:443", "www.chemcalc.co."]
+
+# testing/.htaccess is read for testing.chemcalc.co, where its folder is "/", and for the /testing/ path of the main site
+for name, folder in ((".htaccess", "/"), ("testing/.htaccess", "/"), ("testing/.htaccess", "/testing/")):
+    text = read(name)
+    label = "%s in %s" % (name, folder)
+
+    def ask(host, rest, query=""):
+        return answer(text, host, folder + rest, query, folder)
+
+    wrong = [(rest, query, got) for rest, query in (("", ""), ("estimate.html", ""), ("vendor/lettering-fonts/", ""),
+                                                    ("estimate.html", "upgrade=success&a=1%262"), ("", "ref=a+b"))
+             for got in [ask("www.chemcalc.co", rest, query)]
+             if got != (301, TO + folder + rest + ("?" + query if query else ""))]
+    check("%s: www gets a 301 to the same page, folder and query string on https://chemcalc.co" % label, not wrong, wrong)
+    wrong = [p for p in BLOCKED if ask("www.chemcalc.co", p) != (301, TO + folder + p)]
+    check("%s: www gets the 301 for a blocked file name too" % label, not wrong, wrong)
+    wrong = [h for h in WWW_SPELLINGS if ask(h, "estimate.html") != (301, TO + folder + "estimate.html")]
+    check("%s: the www host name counts in any letter case, with a port and with a final dot" % label, not wrong, wrong)
+    if folder == "/":
+        kept = [".well-known/x", ".well-known/acme-challenge/token", ".well-known/pki-validation/file.txt"]
+        wrong = [p for p in kept if ask("www.chemcalc.co", p) != (200, None)]
+        near = ask("www.chemcalc.co", ".well-known-x/y")
+        check("%s: www is not redirected under /.well-known/, and only there" % label,
+              not wrong and near == (301, TO + "/.well-known-x/y"), (wrong, near))
+    wrong = [(h, p, got) for h in OTHER_HOSTS for paths, code in ((PUBLIC, 200), (BLOCKED, 403)) for p in paths
+             for got in [ask(h, p, "a=1")] if got != (code, None)]
+    check("%s: every other host gets no redirect and the same 403 answers" % label, not wrong, wrong[:5])
 
 print("%d of %d checks passed" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)

@@ -26,6 +26,11 @@
 # build file extensions, and the listed files in the folder that holds this file
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # A request for www.chemcalc.co gets a 301 to the same path and query string on
+  # https://chemcalc.co, except under /.well-known/
+  RewriteCond %{HTTP_HOST} ^www\.chemcalc\.co\.?(:[0-9]+)?$ [NC]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^ https://chemcalc.co%{REQUEST_URI} [R=301,L]
   RewriteRule "(^|/)_notes(/|$)" - [F,L]
   RewriteRule "(^|/)\.ftp-deploy-sync-state\.json$" - [F,L]
   RewriteRule "\.(ai|bak|csv|deprecated|dwt|lbi|log|md|ps1|psd|py|sh|sql|ts|yaml|yml)$" - [NC,F,L]
