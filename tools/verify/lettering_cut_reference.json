@@ -1,0 +1,1147 @@
+{
+ "about": "Made with the method whose files Leo approved in VinylMaster (Dec 24, 2026). Inches. Capitals 6 in, two medium outlines, kerning on, spacing in em.",
+ "cut": [
+  {
+   "font": "alfa-slab-one-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 55.6722,
+   "tall": 7.8959,
+   "layers": {
+    "Letters": {
+     "area": 197.882,
+     "wide": 53.9923,
+     "tall": 6.2159,
+     "pieces": 11,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 294.727,
+     "wide": 54.8323,
+     "tall": 7.0559,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 358.203,
+     "wide": 55.6722,
+     "tall": 7.8959,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "alfa-slab-one-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 73.1556,
+   "tall": 7.8959,
+   "layers": {
+    "Letters": {
+     "area": 230.527,
+     "wide": 71.4756,
+     "tall": 6.2159,
+     "pieces": 15,
+     "holes": 7
+    },
+    "Outline 1": {
+     "area": 356.311,
+     "wide": 72.3156,
+     "tall": 7.0559,
+     "pieces": 4,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 444.251,
+     "wide": 73.1556,
+     "tall": 7.8959,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 37.0595,
+   "tall": 8.1777,
+   "layers": {
+    "Letters": {
+     "area": 131.55,
+     "wide": 35.3795,
+     "tall": 6.4977,
+     "pieces": 11,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 213.531,
+     "wide": 36.2195,
+     "tall": 7.3377,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 257.778,
+     "wide": 37.0595,
+     "tall": 8.1777,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 49.2802,
+   "tall": 8.1947,
+   "layers": {
+    "Letters": {
+     "area": 143.405,
+     "wide": 47.6002,
+     "tall": 6.5148,
+     "pieces": 15,
+     "holes": 8
+    },
+    "Outline 1": {
+     "area": 250.27,
+     "wide": 48.4402,
+     "tall": 7.3548,
+     "pieces": 4,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 315.148,
+     "wide": 49.2802,
+     "tall": 8.1947,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "archivo-black-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 62.6043,
+   "tall": 8.1073,
+   "layers": {
+    "Letters": {
+     "area": 197.492,
+     "wide": 60.9244,
+     "tall": 6.4273,
+     "pieces": 11,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 317.203,
+     "wide": 61.7644,
+     "tall": 7.2673,
+     "pieces": 4,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 397.549,
+     "wide": 62.6043,
+     "tall": 8.1073,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "archivo-black-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 85.3137,
+   "tall": 8.212,
+   "layers": {
+    "Letters": {
+     "area": 230.928,
+     "wide": 83.6337,
+     "tall": 6.532,
+     "pieces": 15,
+     "holes": 6
+    },
+    "Outline 1": {
+     "area": 374.769,
+     "wide": 84.4737,
+     "tall": 7.372,
+     "pieces": 12,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 492.201,
+     "wide": 85.3137,
+     "tall": 8.212,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "bebas-neue-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 36.3086,
+   "tall": 7.8513,
+   "layers": {
+    "Letters": {
+     "area": 116.522,
+     "wide": 34.6286,
+     "tall": 6.1714,
+     "pieces": 10,
+     "holes": 3
+    },
+    "Outline 1": {
+     "area": 224.759,
+     "wide": 35.4686,
+     "tall": 7.0114,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 267.461,
+     "wide": 36.3086,
+     "tall": 7.8513,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "bebas-neue-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 52.6629,
+   "tall": 7.8513,
+   "layers": {
+    "Letters": {
+     "area": 129.077,
+     "wide": 50.9829,
+     "tall": 6.1714,
+     "pieces": 14,
+     "holes": 6
+    },
+    "Outline 1": {
+     "area": 257.73,
+     "wide": 51.8229,
+     "tall": 7.0114,
+     "pieces": 11,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 349.278,
+     "wide": 52.6629,
+     "tall": 7.8513,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "cinzel-900.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 63.654,
+   "tall": 8.0057,
+   "layers": {
+    "Letters": {
+     "area": 155.852,
+     "wide": 61.974,
+     "tall": 6.3257,
+     "pieces": 10,
+     "holes": 3
+    },
+    "Outline 1": {
+     "area": 309.821,
+     "wide": 62.814,
+     "tall": 7.1657,
+     "pieces": 3,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 404.823,
+     "wide": 63.654,
+     "tall": 8.0057,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "cinzel-900.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 86.9999,
+   "tall": 8.0057,
+   "layers": {
+    "Letters": {
+     "area": 189.179,
+     "wide": 85.32,
+     "tall": 6.3257,
+     "pieces": 13,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 374.518,
+     "wide": 86.16,
+     "tall": 7.1657,
+     "pieces": 9,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 511.384,
+     "wide": 86.9999,
+     "tall": 8.0057,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "great-vibes-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 39.3472,
+   "tall": 8.6911,
+   "layers": {
+    "Letters": {
+     "area": 39.917,
+     "wide": 37.6674,
+     "tall": 7.0112,
+     "pieces": 5,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 142.619,
+     "wide": 38.5073,
+     "tall": 7.8511,
+     "pieces": 1,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 204.684,
+     "wide": 39.3472,
+     "tall": 8.6911,
+     "pieces": 1,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "great-vibes-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 51.9846,
+   "tall": 10.2819,
+   "layers": {
+    "Letters": {
+     "area": 56.391,
+     "wide": 50.3048,
+     "tall": 8.6022,
+     "pieces": 14,
+     "holes": 12
+    },
+    "Outline 1": {
+     "area": 214.651,
+     "wide": 51.1447,
+     "tall": 9.4421,
+     "pieces": 5,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 309.661,
+     "wide": 51.9846,
+     "tall": 10.2819,
+     "pieces": 1,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "kaushan-script-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 44.3511,
+   "tall": 9.0139,
+   "layers": {
+    "Letters": {
+     "area": 88.77,
+     "wide": 42.6712,
+     "tall": 7.3342,
+     "pieces": 11,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 196.063,
+     "wide": 43.5111,
+     "tall": 8.1741,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 265.861,
+     "wide": 44.3511,
+     "tall": 9.0139,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "kaushan-script-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 60.1674,
+   "tall": 10.7282,
+   "layers": {
+    "Letters": {
+     "area": 102.298,
+     "wide": 58.4879,
+     "tall": 9.0485,
+     "pieces": 15,
+     "holes": 5
+    },
+    "Outline 1": {
+     "area": 238.973,
+     "wide": 59.3276,
+     "tall": 9.8884,
+     "pieces": 10,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 347.677,
+     "wide": 60.1674,
+     "tall": 10.7282,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "lobster-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 43.2559,
+   "tall": 7.864,
+   "layers": {
+    "Letters": {
+     "area": 103.587,
+     "wide": 41.576,
+     "tall": 6.184,
+     "pieces": 5,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 202.647,
+     "wide": 42.416,
+     "tall": 7.024,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 259.574,
+     "wide": 43.2559,
+     "tall": 7.864,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "lobster-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 58.4799,
+   "tall": 9.6959,
+   "layers": {
+    "Letters": {
+     "area": 127.279,
+     "wide": 56.8,
+     "tall": 8.016,
+     "pieces": 12,
+     "holes": 7
+    },
+    "Outline 1": {
+     "area": 258.099,
+     "wide": 57.6399,
+     "tall": 8.8559,
+     "pieces": 6,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 344.62,
+     "wide": 58.4799,
+     "tall": 9.6959,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "oleo-script-700.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 47.5755,
+   "tall": 7.9842,
+   "layers": {
+    "Letters": {
+     "area": 132.349,
+     "wide": 45.8958,
+     "tall": 6.3042,
+     "pieces": 10,
+     "holes": 5
+    },
+    "Outline 1": {
+     "area": 225.227,
+     "wide": 46.7356,
+     "tall": 7.1442,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 284.437,
+     "wide": 47.5755,
+     "tall": 7.9842,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "oleo-script-700.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 65.4488,
+   "tall": 9.1924,
+   "layers": {
+    "Letters": {
+     "area": 163.29,
+     "wide": 63.769,
+     "tall": 7.5127,
+     "pieces": 15,
+     "holes": 10
+    },
+    "Outline 1": {
+     "area": 284.468,
+     "wide": 64.6089,
+     "tall": 8.3525,
+     "pieces": 5,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 382.817,
+     "wide": 65.4488,
+     "tall": 9.1924,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "oswald-700.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 39.3167,
+   "tall": 7.8503,
+   "layers": {
+    "Letters": {
+     "area": 114.954,
+     "wide": 37.637,
+     "tall": 6.1704,
+     "pieces": 11,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 201.657,
+     "wide": 38.4769,
+     "tall": 7.0103,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 250.908,
+     "wide": 39.3167,
+     "tall": 7.8503,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "oswald-700.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 54.9911,
+   "tall": 7.88,
+   "layers": {
+    "Letters": {
+     "area": 134.354,
+     "wide": 53.3111,
+     "tall": 6.2,
+     "pieces": 15,
+     "holes": 8
+    },
+    "Outline 1": {
+     "area": 244.599,
+     "wide": 54.1511,
+     "tall": 7.04,
+     "pieces": 12,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 323.97,
+     "wide": 54.9911,
+     "tall": 7.88,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "pacifico-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 40.6286,
+   "tall": 8.1861,
+   "layers": {
+    "Letters": {
+     "area": 89.959,
+     "wide": 38.9487,
+     "tall": 6.5063,
+     "pieces": 4,
+     "holes": 7
+    },
+    "Outline 1": {
+     "area": 172.968,
+     "wide": 39.7887,
+     "tall": 7.3462,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 232.113,
+     "wide": 40.6286,
+     "tall": 8.1861,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "pacifico-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 58.4097,
+   "tall": 10.2726,
+   "layers": {
+    "Letters": {
+     "area": 126.669,
+     "wide": 56.7298,
+     "tall": 8.5929,
+     "pieces": 6,
+     "holes": 10
+    },
+    "Outline 1": {
+     "area": 249.77,
+     "wide": 57.5697,
+     "tall": 9.4328,
+     "pieces": 4,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 335.169,
+     "wide": 58.4097,
+     "tall": 10.2726,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "pirata-one-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 36.0535,
+   "tall": 7.9048,
+   "layers": {
+    "Letters": {
+     "area": 88.87,
+     "wide": 34.3735,
+     "tall": 6.2257,
+     "pieces": 11,
+     "holes": 5
+    },
+    "Outline 1": {
+     "area": 176.803,
+     "wide": 35.2135,
+     "tall": 7.0653,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 226.578,
+     "wide": 36.0535,
+     "tall": 7.9048,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "pirata-one-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 49.6099,
+   "tall": 8.076,
+   "layers": {
+    "Letters": {
+     "area": 100.957,
+     "wide": 47.93,
+     "tall": 6.3969,
+     "pieces": 15,
+     "holes": 7
+    },
+    "Outline 1": {
+     "area": 212.091,
+     "wide": 48.7699,
+     "tall": 7.2365,
+     "pieces": 8,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 290.75,
+     "wide": 49.6099,
+     "tall": 8.076,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "playfair-display-800.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 52.6884,
+   "tall": 8.4258,
+   "layers": {
+    "Letters": {
+     "area": 129.065,
+     "wide": 51.0085,
+     "tall": 6.7458,
+     "pieces": 11,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 260.508,
+     "wide": 51.8484,
+     "tall": 7.5858,
+     "pieces": 5,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 338.926,
+     "wide": 52.6884,
+     "tall": 8.4258,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "playfair-display-800.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 72.9681,
+   "tall": 8.4258,
+   "layers": {
+    "Letters": {
+     "area": 152.143,
+     "wide": 71.2881,
+     "tall": 6.7458,
+     "pieces": 15,
+     "holes": 6
+    },
+    "Outline 1": {
+     "area": 314.513,
+     "wide": 72.1281,
+     "tall": 7.5858,
+     "pieces": 10,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 437.711,
+     "wide": 72.9681,
+     "tall": 8.4258,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "racing-sans-one-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 58.3916,
+   "tall": 8.1052,
+   "layers": {
+    "Letters": {
+     "area": 180.377,
+     "wide": 56.7118,
+     "tall": 6.4252,
+     "pieces": 11,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 292.173,
+     "wide": 57.5517,
+     "tall": 7.2652,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 362.441,
+     "wide": 58.3916,
+     "tall": 8.1052,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "racing-sans-one-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 77.535,
+   "tall": 8.2658,
+   "layers": {
+    "Letters": {
+     "area": 209.288,
+     "wide": 75.8551,
+     "tall": 6.5858,
+     "pieces": 15,
+     "holes": 8
+    },
+    "Outline 1": {
+     "area": 348.526,
+     "wide": 76.6951,
+     "tall": 7.4258,
+     "pieces": 11,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 457.399,
+     "wide": 77.535,
+     "tall": 8.2658,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "russo-one-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 57.3086,
+   "tall": 7.8514,
+   "layers": {
+    "Letters": {
+     "area": 174.465,
+     "wide": 55.6286,
+     "tall": 6.1714,
+     "pieces": 11,
+     "holes": 4
+    },
+    "Outline 1": {
+     "area": 294.056,
+     "wide": 56.4686,
+     "tall": 7.0114,
+     "pieces": 3,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 369.7,
+     "wide": 57.3086,
+     "tall": 7.8514,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "russo-one-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 77.7514,
+   "tall": 7.8514,
+   "layers": {
+    "Letters": {
+     "area": 206.328,
+     "wide": 76.0714,
+     "tall": 6.1714,
+     "pieces": 15,
+     "holes": 7
+    },
+    "Outline 1": {
+     "area": 346.683,
+     "wide": 76.9114,
+     "tall": 7.0114,
+     "pieces": 12,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 459.21,
+     "wide": 77.7514,
+     "tall": 7.8514,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "yellowtail-400.ttf",
+   "text": "Second Wind",
+   "spacing": 0,
+   "wide": 41.7286,
+   "tall": 7.94,
+   "layers": {
+    "Letters": {
+     "area": 80.371,
+     "wide": 40.0488,
+     "tall": 6.2602,
+     "pieces": 6,
+     "holes": 3
+    },
+    "Outline 1": {
+     "area": 172.389,
+     "wide": 40.8887,
+     "tall": 7.1001,
+     "pieces": 2,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 231.903,
+     "wide": 41.7286,
+     "tall": 7.94,
+     "pieces": 2,
+     "holes": 0
+    }
+   }
+  },
+  {
+   "font": "yellowtail-400.ttf",
+   "text": "Reel Affair & Co.",
+   "spacing": 0.04,
+   "wide": 56.2721,
+   "tall": 10.2774,
+   "layers": {
+    "Letters": {
+     "area": 103.497,
+     "wide": 54.5924,
+     "tall": 8.5976,
+     "pieces": 13,
+     "holes": 8
+    },
+    "Outline 1": {
+     "area": 229.696,
+     "wide": 55.4322,
+     "tall": 9.4375,
+     "pieces": 5,
+     "holes": 0
+    },
+    "Outline 2": {
+     "area": 319.663,
+     "wide": 56.2721,
+     "tall": 10.2774,
+     "pieces": 4,
+     "holes": 0
+    }
+   }
+  }
+ ],
+ "print": [
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "br",
+   "distance": "mid",
+   "strength": "dark",
+   "capitals": 3.7674,
+   "cut_tall": 5.8649,
+   "cut_area": 123.951,
+   "page": [
+    24.124,
+    5.9889
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "br",
+   "distance": "near",
+   "strength": "medium",
+   "capitals": 3.7968,
+   "cut_tall": 5.7235,
+   "cut_area": 120.439,
+   "page": [
+    24.124,
+    5.8475
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "br",
+   "distance": "far",
+   "strength": "light",
+   "capitals": 3.7539,
+   "cut_tall": 5.93,
+   "cut_area": 124.903,
+   "page": [
+    24.124,
+    6.054
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "bl",
+   "distance": "mid",
+   "strength": "dark",
+   "capitals": 3.7674,
+   "cut_tall": 5.8649,
+   "cut_area": 123.809,
+   "page": [
+    24.124,
+    5.9889
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "bl",
+   "distance": "near",
+   "strength": "medium",
+   "capitals": 3.7968,
+   "cut_tall": 5.7235,
+   "cut_area": 120.26,
+   "page": [
+    24.124,
+    5.8475
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "bl",
+   "distance": "far",
+   "strength": "light",
+   "capitals": 3.7539,
+   "cut_tall": 5.93,
+   "cut_area": 124.877,
+   "page": [
+    24.124,
+    6.054
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "tr",
+   "distance": "mid",
+   "strength": "dark",
+   "capitals": 3.7674,
+   "cut_tall": 5.8649,
+   "cut_area": 123.619,
+   "page": [
+    24.124,
+    5.9889
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "tr",
+   "distance": "near",
+   "strength": "medium",
+   "capitals": 3.7968,
+   "cut_tall": 5.7235,
+   "cut_area": 120.045,
+   "page": [
+    24.124,
+    5.8475
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "tr",
+   "distance": "far",
+   "strength": "light",
+   "capitals": 3.7539,
+   "cut_tall": 5.9299,
+   "cut_area": 124.513,
+   "page": [
+    24.124,
+    6.054
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "tl",
+   "distance": "mid",
+   "strength": "dark",
+   "capitals": 3.7674,
+   "cut_tall": 5.8649,
+   "cut_area": 123.467,
+   "page": [
+    24.124,
+    5.9889
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "tl",
+   "distance": "near",
+   "strength": "medium",
+   "capitals": 3.7968,
+   "cut_tall": 5.7235,
+   "cut_area": 119.764,
+   "page": [
+    24.124,
+    5.8475
+   ]
+  },
+  {
+   "font": "anton-400.ttf",
+   "text": "Second Wind",
+   "cut_wide": 24,
+   "direction": "tl",
+   "distance": "far",
+   "strength": "light",
+   "capitals": 3.7539,
+   "cut_tall": 5.93,
+   "cut_area": 124.47,
+   "page": [
+    24.124,
+    6.054
+   ]
+  }
+ ]
+}

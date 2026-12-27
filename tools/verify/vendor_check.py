@@ -66,12 +66,33 @@ LETTERING_FONTS = (
     ("yellowtail-400.woff2", "78f5413a0d04f3331122d49f10507a6c290afe4d441fc49a968c7779331aedb4",
      "890f8cfa1a7a00c10e651dbf73ac843e2c33d5a30bea7cb9a4c745f44bbff204"),
 )
+# The same 16 fonts as TrueType files, which the lettering-file Edge Function reads.
+LETTERING_TTF = {
+    "alfa-slab-one-400.ttf": "63fa9d93f6606ac492b6de9482e472d27a10ea2605e21e933c2520f91abcc394",
+    "anton-400.ttf": "56ff0da14df67cbdd38d47bd657c7bb65c3defe2af792472c895c21cb1c4e341",
+    "archivo-black-400.ttf": "9c72fc8fe10a927b82635ed7c1dc47c82c4ac4ee2a8a5e8a021d157f110aac4c",
+    "bebas-neue-400.ttf": "1551a5e5f8c3288fcb62dd7438525748e3e541d58683911392da95883bcbfa4e",
+    "cinzel-900.ttf": "d00b3cc0cfa915ee6aecaf43f5acf8101bbd7efc0067da651d06e2f24cca3100",
+    "great-vibes-400.ttf": "e1a777ab06203038c6eeb1aa5ec9b7ef9205482c6f42718ef9ba80e3679160dd",
+    "kaushan-script-400.ttf": "46f75197f045872c088a465721ceb9e687ef165f8e2009860926f3c2a24e9353",
+    "lobster-400.ttf": "04588a8ae4f462d861a9f697ff1aa732d7d10799b8db0369f22666f7a6b5fc74",
+    "oleo-script-700.ttf": "58d78b11b95bccefe5226d370f70418986ea50cd3bdf2ef52eb75977f4b4d7f9",
+    "oswald-700.ttf": "cdb27368c62c5197d87b5ca6f06900aada0c6a9905f7df25d0dd995e09e47589",
+    "pacifico-400.ttf": "6ea2de9d0eda8e4543405cb3e1b44b6a6d9b81fdf39ac5b6331c2c36f1bad269",
+    "pirata-one-400.ttf": "008c5734b9775f330681427bee458c1447c57412fcb3e2ee9c5f3210ce7f10d5",
+    "playfair-display-800.ttf": "c54402db0ce21a158d90bbe18afabf630d609e5597c6c2285268e4305b31ee4b",
+    "racing-sans-one-400.ttf": "34eb4ab4b1230fc8ae2a0c9d08d0f21f3854e4e48ed580f4055bbeb9d4e0007e",
+    "russo-one-400.ttf": "599b20d95ebff4e39cc125cdac17bebc345053bc417d5202dcfc8000f617dac1",
+    "yellowtail-400.ttf": "9c34bc6a0b5072a79f62561c8b0e9fb8879209be29765070586b9faca940fd5d",
+}
 LETTERING = {}
 for file, font, licence in LETTERING_FONTS:
     LETTERING["lettering-fonts/" + file] = font
     LETTERING["lettering-fonts/LICENSE-%s.txt" % file.rsplit("-", 1)[0]] = licence
+for file, font in LETTERING_TTF.items():
+    LETTERING["lettering-fonts/" + file] = font
 # The note saying where the lettering fonts came from.
-LETTERING["lettering-fonts/SOURCE.txt"] = "1c02bef0ec87566a44f3ea5594c8bd18470cd38e1eadfda6fcd334c788f266bf"
+LETTERING["lettering-fonts/SOURCE.txt"] = "0ecbf2fe238671c13680ec748ffd5a6e22e8fedfff34ed350bfab807a9e935e7"
 
 passed = failed = 0
 
