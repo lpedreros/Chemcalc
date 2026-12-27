@@ -49,16 +49,14 @@ test('the checker itself: a third raw non-breaking space, a zero-width space, a 
 /* ---- every function folder: handler.ts runs under Node and Deno unchanged, never switches certificate checking off, never reaches the network by itself ---- */
 const FOLDERS = readdirSync(FUNCTIONS).filter((n) => statSync(join(FUNCTIONS, n)).isDirectory());
 const read = (n, f) => readFileSync(join(FUNCTIONS, n, f), 'utf8');
-// A function in ONE_FILE is its index.ts alone; every other one is split into index.ts and handler.ts.
-const ONE_FILE = ['send-feedback'];
-const SPLIT = FOLDERS.filter((n) => !ONE_FILE.includes(n));
-const filesOf = (n) => (ONE_FILE.includes(n) ? ['index.ts'] : ['handler.ts', 'index.ts']);
+// Every function is split into index.ts and handler.ts.
+const SPLIT = FOLDERS;
+const filesOf = () => ['handler.ts', 'index.ts'];
 const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 const TLS = ['ignoreCertificate', 'rejectUnauthorized', 'NODE_TLS_REJECT_UNAUTHORIZED', 'createHttpClient', 'caCerts', 'unsafely-ignore'];
 
-test('every function folder but the one-file ones (logo-import included) has handler.ts and index.ts, and index.ts imports only ./handler.ts', () => {
-  assert.ok(['logo-import', 'estimate-pdf', 'create-checkout', 'stripe-webhook'].every((n) => SPLIT.includes(n)), FOLDERS.join());
-  for (const n of ONE_FILE) assert.deepEqual(readdirSync(join(FUNCTIONS, n)), ['index.ts'], n);
+test('every function folder has handler.ts and index.ts, and index.ts imports only ./handler.ts', () => {
+  assert.ok(['logo-import', 'estimate-pdf', 'create-checkout', 'stripe-webhook', 'send-results', 'send-feedback'].every((n) => SPLIT.includes(n)), FOLDERS.join());
   for (const n of SPLIT) {
     const imports = read(n, 'index.ts').split('\n').filter((l) => /^\s*import\s/.test(l));
     assert.deepEqual(imports.map((l) => l.trim()), ["import { handle } from './handler.ts';"], n);

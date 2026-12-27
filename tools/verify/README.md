@@ -105,6 +105,12 @@ Take the file from the npm package, not from the short jsDelivr address: jsDeliv
 - `node --test tools/verify/stripe_webhook_handler.test.mjs`: the same world for the webhook: the profile for each subscription state, the five events, events that cross, retries, and the signature check.
 - Nothing is sent to Stripe or Supabase.
 
+## Feedback Edge Function (supabase/functions/send-feedback)
+
+- `node --test tools/verify/send_feedback_handler.test.mjs`: tests of `handler.ts` against a fake Auth + PostgREST + Resend world (`send_feedback_fakes.mjs`): the daily limits (parallel requests included), who counts as signed in, the checked input, the unchanged email, the failure answers, and the bodies the calculator pages send.
+- `node supabase/migrations/proposed/feedback_send_log/rehearse_grants.mjs`: the table's migration and rollback on a local PGlite.
+- Nothing is sent to Resend or Supabase.
+
 ## Trello Edge Function (supabase/functions/trello)
 
 - `node --test tools/verify/trello_handler.test.mjs`: 31 unit tests of `handler.ts` against a fake Auth + PostgREST + Trello world (`trello_fakes.mjs`). Node 22.18+/24 runs the .ts directly; no Deno needed. Covers identity (anon key, garbage, spoofed body ids), CORS, validation, secret-free responses and logs, connect/disconnect.

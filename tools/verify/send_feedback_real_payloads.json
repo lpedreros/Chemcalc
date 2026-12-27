@@ -1,0 +1,46 @@
+[
+ {
+  "page": "mekpcalc.html",
+  "body": {
+   "calculatorName": "MEKP Calculator",
+   "feedbackType": "Bug Report",
+   "description": "The drops look wrong for 1 quart.\nI typed \"1\" & picked quart.",
+   "browserInfo": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+   "replyEmail": "visitor@example.com",
+   "sourceUrl": "https://chemcalc.co/mekpcalc.html"
+  }
+ },
+ {
+  "page": "awlgrip.html",
+  "body": {
+   "calculatorName": "Awlgrip Coatings Calculator",
+   "feedbackType": "Feature Request",
+   "description": "Please add a metric preset for spray application.",
+   "browserInfo": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1",
+   "replyEmail": "",
+   "sourceUrl": "https://chemcalc.co/awlgrip.html"
+  }
+ },
+ {
+  "page": "alexseal.html",
+  "body": {
+   "calculatorName": "Alexseal Yacht Coatings Calculator",
+   "feedbackType": "Other",
+   "description": "Reducer slider — is 37.5% the default on purpose?",
+   "browserInfo": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15",
+   "replyEmail": "o'brien+boat@example.co.uk",
+   "sourceUrl": "https://chemcalc.co/alexseal.html"
+  }
+ },
+ {
+  "page": "epifanespoly.html",
+  "body": {
+   "calculatorName": "Epifanes Polyurethane Paint & Varnish Calculator",
+   "feedbackType": "Bug Report",
+   "description": "Weight <-> volume looks off at 5°C.",
+   "browserInfo": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+   "replyEmail": "first.last@sub.example.org",
+   "sourceUrl": "https://chemcalc.co/epifanespoly.html"
+  }
+ }
+]
