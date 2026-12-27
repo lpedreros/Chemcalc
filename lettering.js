@@ -1659,7 +1659,6 @@
   }
 
   var SEND_WAIT_MS = 20000, PAY_WAIT_MS = 30000;   // an order that is paid is measured and gets a payment page first
-  var PRICE_CHANGED = 'The price changed while this page was open. Please reload the page and check your order again.';
   var NOT_PAID = 'Not paid. ';
   var BLANK_LEFT_OUT = ['phone', 'zip', 'shipping', 'driving', 'measuring', 'message', 'orderId', 'order'].concat(PIECE_FIELDS);
   var sending = 0;   // after the form is posted, the timer that ends the wait
@@ -1720,7 +1719,6 @@
   }
 
   // The answer of the shop's function: the order's number, or a failure when it says anything else or nothing in time.
-  // A refusal for a changed price is marked on the failure, and that order does not go by the form.
   function postOrder(body) {
     var sb = supabaseClient();
     if (!sb) return Promise.reject(new Error('no client'));
@@ -1733,11 +1731,7 @@
     });
     return Promise.race([call, late]).then(function (res) {
       clearTimeout(timer);
-      if (!res || res.error || !res.data || typeof res.data.number !== 'number') {
-        var refused = new Error('refused');
-        refused.priceChanged = !!(body.checked && res && res.error && res.error.context && res.error.context.status === 409);
-        throw refused;
-      }
+      if (!res || res.error || !res.data || typeof res.data.number !== 'number') throw new Error('refused');
       return res.data;
     }, function (e) { clearTimeout(timer); throw e; });
   }
@@ -1760,7 +1754,9 @@
     setBusy(false);
     write(el.sendTitle, 'Thanks, ' + body.name.split(/\s+/)[0] + '.');
     write(el.doneText, 'We have your ' + (data.kind === 'request' ? 'request' : 'order') + ', number L-' + data.number
-      + '. A confirmation is on its way to ' + body.email + '.');
+      + '. A confirmation is on its way to ' + body.email + '.'
+      // the tick was sent and there is nothing to pay: the shop looks at the price first
+      + (body.checked && !data.paid ? ' Nothing to pay yet. We will confirm the price with you first.' : ''));
     el.form.hidden = true;
     el.sendSummary.hidden = true;
     el.done.hidden = false;
@@ -1787,9 +1783,8 @@
   }
 
   // Posts the form as it stands to the form provider, which shows its own page.
-  function sendByForm(e) {
+  function sendByForm() {
     setBusy(false);
-    if (e && e.priceChanged) { write(el.sending, PRICE_CHANGED); return; }
     fillHiddenFields();
     var note = el.form.elements.namedItem('note');
     note.value = (paying ? NOT_PAID : '') + note.value.replace(NOT_PAID, '');
