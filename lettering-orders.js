@@ -10,6 +10,7 @@
   'use strict';
 
   var KINDS = { roll: 'Roll added', order: 'Order', cancel: 'Order cancelled', other: 'Used on another job', measured: 'Measured' };
+  var ENTERED = ['roll', 'other', 'measured'];   // the kinds of change the owner types in
   var CHANGES_SHOWN = 20;
   var ORDERS_READ = 300;
   var PAYMENTS_READ = 1000;
@@ -29,6 +30,7 @@
   var halfDownOver = 0;       // from the function: installed jobs over this many dollars can pay half down
   var drafts = {};            // what is typed for one order's money
   var opened = {};            // orders whose payment was opened in Stripe
+  var askedOnOpen = false;    // whether this opening of the page has had its question to Stripe
 
   function make(tag, cls, text) {
     var node = document.createElement(tag);
@@ -96,7 +98,7 @@
       var list = checked(all[3]);
       payments = {};
       for (var i = list.length - 1; i >= 0; i--) (payments[list[i].order_id] = payments[list[i].order_id] || []).push(list[i]);
-    });
+    }).then(readEntered);
   }
 
   // Reads the board first, which brings the orders up to date with it, then the tables.
@@ -115,6 +117,7 @@
       showTrouble(board.ok ? '' : board.error);
       render();
       el.status.textContent = 'Read ' + when(new Date().toISOString()) + '.';
+      askOnOpen();
     }).catch(function (e) {
       showTrouble('The page could not be read: ' + e.message + '.');
       el.status.textContent = '';
@@ -122,21 +125,49 @@
     return loading;
   }
 
+  // Adds every order with a card payment that stands or needs a look, the newest first, up to CHECKED_ON_REFRESH.
+  function cardOrders(ids) {
+    orders.forEach(function (o) {
+      var card = paymentsOf(o).some(function (p) { return p.how === 'stripe' && (stands(p) || p.state === 'check'); });
+      if (card && ids.length < CHECKED_ON_REFRESH && ids.indexOf(o.id) < 0) ids.push(o.id);
+    });
+    return ids;
+  }
+
+  // Has each order's payments read from Stripe again. An answer is null where none came.
+  function askStripe(ids) {
+    return Promise.all(ids.map(function (id) { return orderAction({ action: 'check', order: id }).catch(function () { return null; }); }));
+  }
+
   // Has Stripe asked about the payments that may have been refunded there, then reads the page. All: every order with a
-  // card payment that stands, the newest first; otherwise those whose payment was opened from here.
+  // card payment that stands; otherwise those whose payment was opened from here.
   function refresh(all) {
     if (!owner) return Promise.resolve();
     var ids = Object.keys(opened);
-    if (all && payments) {
-      orders.forEach(function (o) {
-        var card = paymentsOf(o).some(function (p) { return p.how === 'stripe' && (stands(p) || p.state === 'check'); });
-        if (card && ids.length < CHECKED_ON_REFRESH && ids.indexOf(o.id) < 0) ids.push(o.id);
-      });
-    }
+    if (all) cardOrders(ids);
     if (!ids.length) return load();
     el.status.textContent = 'Reading the board\u2026';
-    return Promise.all(ids.map(function (id) { return orderAction({ action: 'check', order: id }).catch(function () { return null; }); }))
-      .then(function () { return loading || null; }).then(load);
+    return askStripe(ids).then(function () { return loading || null; }).then(load);
+  }
+
+  // Once for each opening, after the page is drawn: asks Stripe what Refresh asks, then reads the tables and draws what
+  // differs. It shows nothing when no answer comes.
+  function askOnOpen() {
+    if (askedOnOpen) return;
+    askedOnOpen = true;
+    var ids = cardOrders([]);
+    if (ids.length) askStripe(ids).then(function (answers) { if (answers.some(Boolean)) return readQuietly(); });
+  }
+
+  function readQuietly() {
+    if (loading) return loading.then(readQuietly);
+    if (!owner) return null;
+    var was = drawn();
+    loading = readTables().then(function () {
+      // an action under way reads and draws when it ends
+      if (owner && !el.lists.querySelector('[aria-busy=true]')) drawChanges(was);
+    }, function () {}).then(function () { loading = null; });
+    return loading;
   }
 
   function showTrouble(text) {
@@ -617,10 +648,22 @@
   /* ---------- vinyl ---------- */
   function colorKey(film, color) { return film + '|' + color; }
 
+  // Marks each color with no feet left as entered by the owner at some time, or not. None is marked when a read fails.
+  function readEntered() {
+    var empty = colors.filter(function (c) { return Number(c.feet_left) === 0; });
+    return Promise.all(empty.map(function (c) {
+      return sb().from('lettering_stock_changes').select('id').eq('film', c.film).eq('color', c.color).in('kind', ENTERED).limit(1).then(checked);
+    })).then(function (found) {
+      empty.forEach(function (c, i) { c.entered = found[i].length > 0; });
+    }, function () {});
+  }
+
   function renderColors() {
     el.colors.textContent = '';
-    if (!colors.length) el.colors.appendChild(make('li', 'lo-line', 'No colors listed yet. Add a roll to list one.'));
-    colors.forEach(function (c) {
+    // a color with no feet left is listed only when the owner has entered something for it, or that is not known
+    var shown = colors.filter(function (c) { return Number(c.feet_left) !== 0 || c.entered !== false; });
+    if (!shown.length) el.colors.appendChild(make('li', 'lo-line', 'No colors listed yet. Add a roll to list one.'));
+    shown.forEach(function (c) {
       var left = Number(c.feet_left), low = left < Number(c.reorder_point);
       var item = make('li', 'lo-color');
       add(item, make('span', 'lo-color-name', c.color + ' (' + c.film + ')'),
@@ -660,7 +703,7 @@
       var first = make('option', '', 'Pick a film and color');
       first.value = '';
       select.appendChild(first);
-      // feet are only used or measured on a color that has been listed
+      // feet are only used or measured on a color the table of colors holds
       list.filter(function (c) { return select === el.rollColor || listed[c.key]; }).forEach(function (c) {
         var option = make('option', '', c.label);
         option.value = c.key;
@@ -698,6 +741,35 @@
     renderJobs();
     renderColors();
     renderChoices();
+  }
+
+  // What the page is drawn from: each job card, which jobs stand in which group, and the vinyl.
+  function drawn() {
+    var cards = {};
+    orders.forEach(function (o) { cards[o.id] = JSON.stringify([o, paymentsOf(o)]); });
+    return { cards: cards, vinyl: JSON.stringify([colors, changes]),
+      groups: JSON.stringify(groups().map(function (g) { return [g.key, g.jobs.map(function (o) { return o.id; })]; })) };
+  }
+
+  // Draws what differs. A job card that shows the same is not touched, with what is typed or picked in it.
+  function drawChanges(was) {
+    var now = drawn();
+    if (now.vinyl !== was.vinyl) {
+      renderColors();
+      renderChoices();
+    }
+    if (now.groups !== was.groups) {
+      renderJobs();
+      return;
+    }
+    orders.forEach(function (o) {
+      var old = now.cards[o.id] !== was.cards[o.id] && document.getElementById('loJob' + o.number);
+      if (!old) return;
+      var card = jobCard(o), pick = old.querySelector('.lo-move select'), next = card.querySelector('.lo-move select');
+      // a list picked under Move to, not yet moved to
+      if (pick && next && pick.value !== JSON.parse(was.cards[o.id])[0].card_list) next.value = pick.value;
+      old.replaceWith(card);
+    });
   }
 
   /* ---------- the question before cancelling or deleting ---------- */
