@@ -84,21 +84,23 @@ window.__signIn = user => { if (user) localStorage.setItem('__who', JSON.stringi
   listeners.forEach(f => f(user ? 'SIGNED_IN' : 'SIGNED_OUT', __session())); };
 function answer(value) { return Promise.resolve(value); }
 function table(name) {
-  let filter = null, remove = false, one = false, limit = null;
+  const filters = [];
+  let remove = false, one = false, limit = null, kinds = false;
   const q = {
     select() { return q; }, order() { return q; }, limit(n) { limit = n; return q; },
-    eq(column, value) { filter = [column, value]; return q; }, single() { one = true; return q; },
+    eq(column, value) { filters.push(r => String(r[column]) === String(value)); return q; }, single() { one = true; return q; },
+    in(column, values) { filters.push(r => values.includes(r[column])); kinds = column === 'kind'; return q; },
     delete() { remove = true; return q; }, update() { return q; }, insert() { return q; }, upsert() { return q; },
     then(done, failed) {
       __reads.push([name, remove ? 'delete' : 'select']);
       let out;
-      if (__reply.tables === 'fail') out = {data: null, error: {message: 'stand-in: the database is away'}};
+      if (__reply.tables === 'fail' || (kinds && __reply.entered === 'fail')) out = {data: null, error: {message: 'stand-in: the database is away'}};
       else if (name === 'profiles') out = {data: {full_name: 'Stand In', tier: 'free'}, error: null};
       else {
         // the database's own rule: only the owner is given anything
         const mine = __who() && __who().app_metadata && __who().app_metadata.role === 'owner';
         let rows = mine ? (__db[name] || []) : [];
-        if (filter) rows = rows.filter(r => String(r[filter[0]]) === String(filter[1]));
+        filters.forEach(f => { rows = rows.filter(f); });
         if (remove) __db[name] = __db[name].filter(r => !rows.includes(r));
         if (limit) rows = rows.slice(0, limit);
         out = {data: JSON.parse(JSON.stringify(one ? rows[0] || null : rows)), error: null};
@@ -122,6 +124,8 @@ const client = {
     let row = __db.lettering_colors.find(c => c.film === args.p_film && c.color === args.p_color);
     if (!row) { row = {film: args.p_film, color: args.p_color, roll_width: args.p_roll_width || 30, feet_left: 0, reorder_point: 6}; __db.lettering_colors.push(row); }
     row.feet_left = args.p_kind === 'measured' ? args.p_feet : row.feet_left + (args.p_kind === 'roll' ? args.p_feet : -args.p_feet);
+    __db.lettering_stock_changes.unshift({id: 100 + __calls.length, created_at: '2026-12-28T19:00:00Z', film: args.p_film, color: args.p_color, kind: args.p_kind,
+      feet: args.p_feet, left_after: row.feet_left, order_number: null});
     return answer({data: {film: row.film, color: row.color, left: row.feet_left}, error: null});
   },
   functions: {invoke: (name, options) => {
@@ -452,6 +456,31 @@ def sec_vinyl(page):
     how = page.ev("(() => { const d = q('.lo-how'); return [d.open, d.querySelector('summary').textContent]; })()")
     check("How this works is folded", how == [False, "How this works"], how)
     check("vinyl: no error on the page", not page.errors(), page.errors())
+
+    # a color no one entered, one the owner's roll of was used up, and one an order still needs
+    def stock(colors, changes, **reply):
+        db = dict(shop(), lettering_colors=colors, lettering_stock_changes=changes)
+        page.open(OWNER, preset={"db": db, "reply": reply})
+        return page.ev("qa('#loColors li').map(li => li.children.length ? [...li.children].map(c => c.textContent) : li.textContent)")
+
+    color = lambda film, name, left: {"film": film, "color": name, "roll_width": 30, "feet_left": left, "reorder_point": 6}
+    change = lambda i, film, name, kind: {"id": i, "created_at": "2026-12-19T15:00:00Z", "film": film, "color": name, "kind": kind, "feet": 1,
+                                          "left_after": 0, "order_number": None}
+    colors = [color(651, "Black", 24.7), color(651, "Teal", 0), color(651, "Red", 0), color(751, "Red", 0), color(220, "White", -3)]
+    # the roll of Red on 651 is older than the changes the page lists
+    changes = [change(100 - i, 651, "Teal", "order" if i % 2 else "cancel") for i in range(25)] + [change(2, 651, "Red", "roll"), change(1, 751, "Red", "order")]
+    got = stock(colors, changes)
+    check("vinyl: a color never entered is left out; one used up says Order more, one an order needs says short",
+          got == [["Black (651)", "24.7 ft left"], ["Red (651)", "0 ft left", "Order more"], ["White (220)", "3 ft short"]], got)
+    picks = page.ev("['#loOtherColor', '#loSetColor'].map(s => qa(s + ' option').map(o => o.textContent))")
+    check("vinyl: the pick lists still hold every color", all("Teal (651)" in p and "Red (751)" in p and len(p) == 6 for p in picks), picks)
+    for kind in ("other", "measured"):
+        got = stock([color(651, "Teal", 0)], [change(1, 651, "Teal", kind)])
+        check("vinyl: a change of kind %s keeps a color listed" % kind, got == [["Teal (651)", "0 ft left", "Order more"]], got)
+    got = stock([color(651, "Teal", 0)], [change(1, 651, "Teal", "order")])
+    check("vinyl: with no color left to show the list says it is empty", got == ["No colors listed yet. Add a roll to list one."], got)
+    got = stock(colors, changes, entered="fail")
+    check("vinyl: when what was entered cannot be read every color is listed", len(got) == 5 and not page.ev("!q('#loTrouble').hidden"), got)
 
 
 LAYOUT = r"""(() => {

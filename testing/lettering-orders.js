@@ -10,6 +10,7 @@
   'use strict';
 
   var KINDS = { roll: 'Roll added', order: 'Order', cancel: 'Order cancelled', other: 'Used on another job', measured: 'Measured' };
+  var ENTERED = ['roll', 'other', 'measured'];   // the kinds of change the owner types in
   var CHANGES_SHOWN = 20;
   var ORDERS_READ = 300;
   var PAYMENTS_READ = 1000;
@@ -97,7 +98,7 @@
       var list = checked(all[3]);
       payments = {};
       for (var i = list.length - 1; i >= 0; i--) (payments[list[i].order_id] = payments[list[i].order_id] || []).push(list[i]);
-    });
+    }).then(readEntered);
   }
 
   // Reads the board first, which brings the orders up to date with it, then the tables.
@@ -647,10 +648,22 @@
   /* ---------- vinyl ---------- */
   function colorKey(film, color) { return film + '|' + color; }
 
+  // Marks each color with no feet left as entered by the owner at some time, or not. None is marked when a read fails.
+  function readEntered() {
+    var empty = colors.filter(function (c) { return Number(c.feet_left) === 0; });
+    return Promise.all(empty.map(function (c) {
+      return sb().from('lettering_stock_changes').select('id').eq('film', c.film).eq('color', c.color).in('kind', ENTERED).limit(1).then(checked);
+    })).then(function (found) {
+      empty.forEach(function (c, i) { c.entered = found[i].length > 0; });
+    }, function () {});
+  }
+
   function renderColors() {
     el.colors.textContent = '';
-    if (!colors.length) el.colors.appendChild(make('li', 'lo-line', 'No colors listed yet. Add a roll to list one.'));
-    colors.forEach(function (c) {
+    // a color with no feet left is listed only when the owner has entered something for it, or that is not known
+    var shown = colors.filter(function (c) { return Number(c.feet_left) !== 0 || c.entered !== false; });
+    if (!shown.length) el.colors.appendChild(make('li', 'lo-line', 'No colors listed yet. Add a roll to list one.'));
+    shown.forEach(function (c) {
       var left = Number(c.feet_left), low = left < Number(c.reorder_point);
       var item = make('li', 'lo-color');
       add(item, make('span', 'lo-color-name', c.color + ' (' + c.film + ')'),
@@ -690,7 +703,7 @@
       var first = make('option', '', 'Pick a film and color');
       first.value = '';
       select.appendChild(first);
-      // feet are only used or measured on a color that has been listed
+      // feet are only used or measured on a color the table of colors holds
       list.filter(function (c) { return select === el.rollColor || listed[c.key]; }).forEach(function (c) {
         var option = make('option', '', c.label);
         option.value = c.key;
