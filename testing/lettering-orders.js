@@ -357,7 +357,7 @@
               return res;
             });
           });
-        });
+        }, true);
       });
     });
     add(other, make('summary', '', 'Paid another way'), make('p', 'lo-line lo-small', 'Include the sales tax you collected in your own records.'), recordForm);
@@ -373,11 +373,12 @@
   }
 
   // Runs one action on an order, keeps what went wrong beside it with a button that runs it again, and reads anew.
-  function act(order, control, work) {
+  // Once: an action that must not run twice by itself gets no such button.
+  function act(order, control, work, once) {
     control.disabled = true;
     control.setAttribute('aria-busy', 'true');
     delete notes[order.id];
-    function again(b) { act(order, b, work); }
+    var again = once ? null : function (b) { act(order, b, work); };
     return work().then(function (result) {
       if (result && result.error) notes[order.id] = { text: result.error, again: again };
     }, function (e) {
@@ -524,7 +525,7 @@
     if (note) {
       var row = make('div', 'lo-problem');
       row.setAttribute('role', 'alert');
-      add(row, make('span', '', note.text), button('Try again', '', note.again));
+      add(row, make('span', '', note.text), note.again ? button('Try again', '', note.again) : null);
       card.appendChild(row);
     }
     var actions = make('div', 'lo-actions');

@@ -684,6 +684,15 @@ def sec_money(page):
           and question[0] == "Record $100.00 paid by check?" and since(before) == [{"action": "record", "order": ident(1020), "amount": 100, "how": "check"}]
           and got["paid"] == ["A part by check: amount $100.00, total $100.00. Dec 28, 2:20 PM."] and "Left: $380.50 before tax" in got["lines"], [question, since(before), got])
 
+    page.ev("__reply.record = 'down'")
+    page.ev("(() => { const d = job(1020).querySelector('.lo-record'); d.open = true; d.querySelector('[name=amount]').value = '50'; d.querySelector('[data-act=record]').click(); })()")
+    page.press("q('#loAskYes')")
+    page.idle()
+    got = page.ev("(() => { const r = job(1020).querySelector(':scope > .lo-problem[role=alert]'); return r && [r.querySelector('span').textContent, r.querySelectorAll('button').length]; })()")
+    check("money: a payment that may not have been recorded is said, with no button that records it again",
+          got == ["it did not answer. Check the connection.", 0], got)
+    page.ev("delete __reply.record")
+
     for width in (320, 390, 1280):
         page.size(width, 900, width < 500)
         open_money(page)
