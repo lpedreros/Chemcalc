@@ -21,6 +21,10 @@
      invoice.paid, invoice.payment_failed             object.parent.subscription_details.subscription
    Any other event is answered 200 and ignored.
 
+   One kind of event is not a subscription's: checkout.session.completed of a session in mode 'payment' whose metadata
+   kind is 'lettering'. Its session id is posted to lettering-order, which reads the session from Stripe itself; 200 or
+   404 from it is answered 200, anything else 500.
+
    The account is the one the subscription's user_id metadata names, else the one with its Stripe customer id.
 
    Answers: 200 handled, ignored, or no such account
@@ -158,6 +162,18 @@ async function write(d: Deps, id: string, columns: Record<string, string | null>
   if (!res.ok) throw new Error(`the profile could not be written (${res.status})`);
 }
 
+/* ---------- a lettering order's payment ---------- */
+
+async function letteringPaid(d: Deps, session: string): Promise<void> {
+  const res = await d.fetch(`${d.env.SUPABASE_URL}/functions/v1/lettering-order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'paid', session }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (res.status !== 200 && res.status !== 404) throw new Error(`lettering-order answered ${res.status}`);
+}
+
 /* ---------- the profile from the subscription ---------- */
 
 // Writes the profile from the state `sub` is in. False when that state writes nothing.
@@ -227,8 +243,11 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
 
   const type = typeof event?.type === 'string' ? event.type : '';
   try {
-    if (HANDLED.includes(type)) {
-      const id = subscriptionIdOf(type, event.data?.object ?? {});
+    const object = event.data?.object ?? {};
+    if (type === 'checkout.session.completed' && object.mode === 'payment' && object.metadata?.kind === 'lettering') {
+      await letteringPaid(d, String(object.id));
+    } else if (HANDLED.includes(type)) {
+      const id = subscriptionIdOf(type, object);
       if (id) await follow(d, id);
     }
   } catch (err) {

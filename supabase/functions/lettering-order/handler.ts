@@ -2,15 +2,19 @@
    lettering-order/handler.ts: request handling for the `lettering-order` Edge Function
 
    POST, JSON body. Anyone:
-     { action: 'order', id, name, email, phone, zip, message, fulfill, skipMeasure, confirmed, pieces }
+     { action: 'order', id, name, email, phone, zip, message, fulfill, skipMeasure, confirmed, checked, pieces }
        checks every field, saves the order (lettering_save_order), answers { number, kind }, then in the background:
        the thank-you to the customer, one PDF per piece from lettering-file, the vinyl, the Trello card, the shop's email.
+       A shipped order with every price and `checked` true is priced again from its measured designs, saved as waiting
+       for payment, and answered with the Stripe payment page as `pay`; those steps run when it is paid.
      { action: 'stock' }  which film and color combinations have at least their reorder point left
+     { action: 'pay_info' | 'pay' | 'paid' }  the pay page's three questions (payments.ts)
    The owner only (app_metadata.role "owner"):
      { action: 'sync' }                     read the board into the orders, accept price requests that reached an accepted list
      { action: 'move', order, list }        move the card
      { action: 'accept' | 'cancel' | 'retry' | 'remake', order }
      { action: 'resend', order, what: 'thanks' | 'shop' }
+     { action: 'price' | 'link' | 'record' | 'check', order }   money (payments.ts)
 
    Every step records what it did on the order's row, so a step that was cut off is run again by the next call of this
    function and never twice: emails carry an idempotency key, the card is looked for by its title before one is made,
@@ -18,14 +22,18 @@
    function that does it once per order.
 
    Logs carry an order number, a status or an error name: never a key, token, address, name or message.
-   No imports: the file runs unchanged under Node for the tests (fetch, the environment, the clock, the background
-   runner and the page's rules are passed in).
+   Imports only payments.ts: the file runs unchanged under Node for the tests (fetch, the environment, the clock, the
+   background runner and the page's rules are passed in).
    ============================================================ */
+
+import { payments, payComments, paidOf, shipLines, usd } from './payments.ts';
 
 export interface Env {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   RESEND_API_KEY: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_TEST_SECRET_KEY?: string;
 }
 
 // eslint-disable-next-line
@@ -194,8 +202,9 @@ export function validate(R: Any, body: Any): Any {
     if (!Array.isArray(sizes) || sizes.length !== pieces.length || sizes.some((s: unknown, i: number) => s !== pieces[i].size)) throw invalid();
     confirmed = sizes;
   }
+  if (body.checked !== undefined && typeof body.checked !== 'boolean') throw invalid();
   const totals = totalsOf(R, pieces, fulfill, zip, skip);
-  return { id, kind: kindOf(totals), name, email, phone, zip, message, fulfill, skip_measure: skip, confirmed_sizes: confirmed, pieces, totals };
+  return { id, kind: kindOf(totals), name, email, phone, zip, message, fulfill, skip_measure: skip, confirmed_sizes: confirmed, pieces, totals, checked: body.checked === true };
 }
 
 /* ---------- the pieces in words ---------- */
@@ -309,8 +318,12 @@ export function thanksEmail(R: Any, order: Any): { subject: string; html: string
   });
   const money_ = moneyLines(order, true);
   if (!request) money_.push(`Total: ${order.totals.total}`);
-  const deposit = `A ${R.PRICE.depositPercent}% deposit on labor books the job.`;
-  const next = request
+  const paid = order.checked_at ? paidOf(order) : null;
+  if (paid) money_.push(paid.tax ? `Paid: ${usd(paid.total)}, tax included.` : `Paid: ${usd(paid.total)}.`);
+  const deposit = `Jobs over $${R.PRICE.halfDownOver} need half down to book. The rest is due when it's installed.`;
+  const next = paid
+    ? ['We check your design before we cut. If something looks off, we contact you first.', 'We cut it, prepare it and ship it with application steps.']
+    : request
     ? ['We look at your design and send you a price.', 'Nothing to pay until you approve it.']
     : !installed ? ['We check your design and confirm the price with you.', 'Nothing to pay until then.']
       : order.skip_measure ? ['We confirm the design, the price and the install date with you.', deposit]
@@ -412,11 +425,16 @@ export function cardDescription(R: Any, order: Any): string {
   const t: Totals = order.totals, install = order.fulfill === 'install';
   const measuring = !install ? '' : order.skip_measure ? 'skipped' : t.measuring !== null ? `${money(t.measuring)}, driving included` : 'travel to be quoted';
   const driving = !install ? '' : t.driving !== null ? money(t.driving) : 'travel to be quoted';
+  const where = order.ship_to ? shipLines(order.ship_to).map(plain).join(', ') : order.zip ? 'ZIP ' + order.zip : '';
   const out = [
     'CLIENT', `Name: ${plain(order.name)}`, `Phone: ${plain(order.phone)}`, `Email (for quotes): ${/^[A-Za-z0-9.+-]+@/.test(order.email) ? order.email : plain(order.email)}`, '',
-    'VESSEL / SITE', `Location: ${order.zip ? 'ZIP ' + order.zip : ''}`, `Measuring visit: ${measuring}`, `Driving to install: ${driving}`, '',
+    'VESSEL / SITE', `Location: ${where}`, `Measuring visit: ${measuring}`, `Driving to install: ${driving}`, '',
   ];
   order.pieces.forEach((p: Piece, i: number) => out.push(order.pieces.length > 1 ? `JOB ${i + 1} of ${order.pieces.length}` : 'JOB', ...describePiece(R, order, p), ''));
+  if (order.checked_at) {
+    out.push(`Spelling and sizes confirmed by the customer on ${floridaTime(order.checked_at)}`,
+      ...order.pieces.map((p: Piece) => { const d = read(R, p); return `- ${d.type.label}: ${plain(oneLine(d.text))}, ${p.size}`; }), '');
+  }
   out.push('ORDER', ...moneyLines(order, false), `Total: ${t.total}`);
   const vinyl = vinylWords(order);
   if (vinyl.length) out.push('Vinyl:', ...vinyl);
@@ -440,6 +458,7 @@ export function commentsFor(order: Any): Array<{ key: string; text: string }> {
       ? `Vinyl put back: ${order.vinyl.map((v: Any) => `${v.color} (${v.film}) ${tenths(v.feet)} ft`).join(', ')}.` : 'No vinyl had been taken off.';
     out.push({ key: 'Cancelled', text: `Cancelled, ${floridaTime(order.cancelled_at)}. ${back}` });
   }
+  out.push(...payComments(order.payments ?? [], floridaTime));
   return out;
 }
 
@@ -448,13 +467,14 @@ export function commentsFor(order: Any): Array<{ key: string; text: string }> {
 export function shopEmail(R: Any, order: Any, problems: string[], specs: boolean): { subject: string; html: string; text: string } {
   const n = `L-${order.number}`;
   const names = order.pieces.map((p: Piece) => clip(pieceName(R, p), 60)).join(' + ');
-  const subject = clip(`Lettering ${order.kind === 'request' ? 'price request' : 'order'} ${n}: ${names}, ${order.fulfill}`, 200);
+  const paid = paidOf(order), to = shipLines(order.ship_to);
+  const subject = clip(`${paid?.test ? 'TEST PAYMENT ' : ''}Lettering ${order.kind === 'request' ? 'price request' : 'order'} ${n}: ${names}, ${order.fulfill}`, 200);
   const who = [order.name, order.email, order.phone, order.zip ? 'ZIP ' + order.zip : ''].filter(Boolean);
   const items = order.pieces.map((p: Piece) => {
     const d = read(R, p);
     return `${d.type.label}: ${oneLine(d.text)}, ${p.size}${d.type.id === 'reg' ? ', both sides' : ''}${d.qty > 1 ? `, ${d.qty} sets` : ''}, ${p.price}`;
   });
-  const sums = [...moneyLines(order, false), `Total: ${order.totals.total}`];
+  const sums = [...moneyLines(order, false), `Total: ${order.totals.total}`, ...(paid ? [`Paid ${usd(paid.total)} (tax ${usd(paid.tax)})`] : [])];
   const skipped = order.skip_measure ? 'Measuring skipped. Customer confirmed the sizes' : '';
   const vinyl = vinylWords(order);
   const card = order.card_url ? `Trello card with the files: ${order.card_url}` : '';
@@ -462,7 +482,7 @@ export function shopEmail(R: Any, order: Any, problems: string[], specs: boolean
   const description = specs ? cardDescription(R, order) : '';
   const text = [
     `${order.kind === 'request' ? 'Price request' : 'Order'} ${n}`, '', ...who, '', ...items.map((t: string, i: number) => `${i + 1}. ${t}`), '', ...sums,
-    ...(skipped ? ['', skipped] : []), ...(vinyl.length ? ['', 'Vinyl:', ...vinyl] : []),
+    ...(to.length ? ['', 'Ship to:', ...to] : []), ...(skipped ? ['', skipped] : []), ...(vinyl.length ? ['', 'Vinyl:', ...vinyl] : []),
     ...(problems.length ? ['', 'Did not work:', ...problems] : []), ...(card ? ['', card] : []), ...(why ? ['', why, '', description] : []),
     '', `Web id: ${order.id.slice(0, 8)}`,
   ].join('\n');
@@ -472,6 +492,7 @@ export function shopEmail(R: Any, order: Any, problems: string[], specs: boolean
 ${block('Customer', who)}
 <ol style="margin:0 0 14px 0;padding-left:22px;">${items.map((t: string) => `<li style="margin-bottom:6px;">${esc(t)}</li>`).join('')}</ol>
 ${block('Price', sums)}
+${to.length ? block('Ship to', to) : ''}
 ${skipped ? `<p style="margin:0 0 14px 0;"><strong>${esc(skipped)}</strong></p>` : ''}
 ${vinyl.length ? block('Vinyl', vinyl) : ''}
 ${problems.length ? `<div style="border-left:4px solid #c0392b;padding:0 0 0 12px;">${block('Did not work', problems)}</div>` : ''}
@@ -693,8 +714,10 @@ export async function processOrder(d: Deps, id: string, fresh = false): Promise<
   if (!(await rpc(d, 'lettering_claim', { p_order: id, p_seconds: LEASE_SECONDS }))) return;
   const order = await loadOrder(d, id);
   if (!order) return;
+  if (order.waiting) return save(d, order, { work_until: 'infinity' });   // nothing happens until it is paid
   const R = d.rules;
   try {
+    await PAY.withPayments(d, order);
     if (!order.cancelled_at) await sendThanks(d, order);
     if (fresh) await syncBoard(d).catch((e) => console.error('lettering-order: board not read:', (e as Error).name));
 
@@ -787,6 +810,12 @@ export async function syncBoard(d: Deps): Promise<Any> {
   return { ok: true, lists, accepted: s.accepted_lists ?? [], cancelled: s.list_cancelled };
 }
 
+const PAY = payments({
+  fail: (status, message) => new HttpError(status, message),
+  rest, rpc, loadOrder, save, sendEmail, trello, accept: acceptOrder, comments: ensureComments, process: processOrder, nowMs, greeting, floridaTime, plain,
+  shopTo: SHOP_TO, shopFrom: SHOP_FROM, customerFrom: THANKS_FROM,
+});
+
 /* ---------- the owner ---------- */
 
 async function requireOwner(d: Deps, req: Request): Promise<void> {
@@ -820,12 +849,15 @@ async function ownerAction(d: Deps, body: Any): Promise<Any> {
     } catch (e) {
       board = { ok: false, error: e instanceof TrelloError ? e.message : 'The board could not be read.' };
     }
+    await quietly(PAY.sync(d));
     d.background(quietly(resume(d)));
     return { board, colors: stockNames(d.rules) };
   }
   if (typeof body.order !== 'string' || !UUID_RE.test(body.order)) throw invalid();
   const order = await loadOrder(d, body.order.toLowerCase());
   if (!order) throw new HttpError(404, 'That order is not there any more.');
+  if (['price', 'link', 'record', 'check'].includes(body.action)) return PAY.ownerAction(d, order, body);
+  if (order.waiting && ['retry', 'remake', 'resend', 'move', 'accept'].includes(body.action)) throw new HttpError(409, 'This order is not paid yet.');
   if (body.action === 'retry' || body.action === 'remake') {
     if (body.action === 'remake') await save(d, order, { card_id: null, card_url: null, card_list: null, card_state: null, card_done: false });
     const missing = (order.files ?? []).some((f: Any) => f.error);
@@ -839,7 +871,7 @@ async function ownerAction(d: Deps, body: Any): Promise<Any> {
     if (!column) throw invalid();
     const again = (order[column]?.again ?? 0) + 1;
     await save(d, order, { [column]: null, [column + '_again']: again, done_at: null, work_until: null });
-    if (column === 'thanks') await sendThanks(d, order);
+    if (column === 'thanks') await sendThanks(d, await PAY.withPayments(d, order));
     await processOrder(d, order.id);
     const after = await loadOrder(d, order.id);
     return { ok: after[column]?.state === 'sent', error: after[column]?.state === 'sent' ? null : `The email was not sent: ${after[column]?.error ?? 'unknown'}.` };
@@ -885,9 +917,14 @@ async function ownerAction(d: Deps, body: Any): Promise<Any> {
       const back = await rpc(d, 'lettering_cancel_order', { p_order: order.id });
       Object.assign(order, { cancelled_at: back.cancelled_at, vinyl_returned_at: back.returned_at });
     }
+    let open = '';
+    if (order.pay_token) {
+      await PAY.expireOpen(d, order.id).catch(() => { open = 'The open payment page could not be closed. A payment made on it will be marked for a refund.'; });
+    }
     if (t) await moveCard(t.settings.list_cancelled);
     await comment();
-    return { ok: true, error: trouble ? `Cancelled, but the card was not updated: ${trouble}.` : null };
+    const error = [trouble ? `Cancelled, but the card was not updated: ${trouble}.` : '', open].filter(Boolean).join(' ');
+    return { ok: true, error: error || null };
   }
   throw invalid();
 }
@@ -920,6 +957,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
       const inStock = colors.filter((c: Any) => Number(c.feet_left) > 0 && Number(c.feet_left) >= Number(c.reorder_point)).map((c: Any) => ({ film: Number(c.film), color: c.color }));
       return reply(200, { rolls: rolls.length > 0, in_stock: inStock }, cors);
     }
+    if (body.action === 'pay_info' || body.action === 'pay' || body.action === 'paid') return reply(200, await PAY.publicAction(d, body), cors);
     if (body.action !== 'order') {
       await requireOwner(d, req);
       return reply(200, await ownerAction(d, body), cors);
@@ -930,12 +968,14 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (order.skip_measure) order.confirmed_at = iso(d);
     const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
     order.ip_hash = ip ? await hmacHex(d.env.SUPABASE_SERVICE_ROLE_KEY, ip) : null;
+    const pays = order.checked && order.kind === 'order' && order.fulfill === 'ship';
+    if (pays) await PAY.price(d, order);
     const saved = await rpc(d, 'lettering_save_order', { p_order: order });
     if (saved?.result === 'limit') throw new HttpError(429, 'Too many requests');
     if (saved?.result !== 'new' && saved?.result !== 'same') throw unavailable();
-    if (saved.result === 'new') d.background(quietly(processOrder(d, order.id, true).then(() => resume(d, order.id))));
+    if (saved.result === 'new' && !pays) d.background(quietly(processOrder(d, order.id, true).then(() => resume(d, order.id))));
     else d.background(quietly(resume(d)));
-    return reply(200, { number: saved.number, kind: saved.kind }, cors);
+    return reply(200, pays ? await PAY.answer(d, saved, order.id) : { number: saved.number, kind: saved.kind }, cors);
   } catch (e) {
     if (e instanceof HttpError) return reply(e.status, { error: e.message }, cors);
     console.error('lettering-order: request failed:', (e as Error).name);

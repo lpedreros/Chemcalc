@@ -5,10 +5,12 @@
 //
 // Deploy:  supabase functions deploy lettering-order --no-verify-jwt
 //          verify_jwt is OFF: visitors order without an account; the owner's actions check the sign-in in the handler.
-// Env (the first two are provided by the Supabase runtime): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY
-// Files to deploy together: index.ts, handler.ts, rules.ts
-// Tables it writes: lettering_orders, lettering_colors, lettering_stock_changes (migration lettering_orders)
-// Calls: lettering-file, Resend, Trello (with the saved connection named in lettering_settings)
+// Env (the first two are provided by the Supabase runtime): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY,
+//   STRIPE_SECRET_KEY (live), STRIPE_TEST_SECRET_KEY (orders from testing.chemcalc.co)
+// Files to deploy together: index.ts, handler.ts, payments.ts, rules.ts
+// Tables it writes: lettering_orders, lettering_colors, lettering_stock_changes (migration lettering_orders),
+//   lettering_payments (migration lettering_payments)
+// Calls: lettering-file, Resend, Stripe, Trello (with the saved connection named in lettering_settings)
 
 import { handle } from './handler.ts';
 import * as rules from './rules.ts';
@@ -21,6 +23,8 @@ Deno.serve((req: Request) =>
       SUPABASE_URL: Deno.env.get('SUPABASE_URL') ?? '',
       SUPABASE_SERVICE_ROLE_KEY: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
       RESEND_API_KEY: Deno.env.get('RESEND_API_KEY') ?? '',
+      STRIPE_SECRET_KEY: Deno.env.get('STRIPE_SECRET_KEY') ?? '',
+      STRIPE_TEST_SECRET_KEY: Deno.env.get('STRIPE_TEST_SECRET_KEY') ?? '',
     },
     fetch,
     rules,

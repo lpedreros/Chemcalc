@@ -27,6 +27,7 @@
     portInstalledHigh: 75,
     laborPerHour: 100,
     depositPercent: 50,
+    halfDownOver: 500,                                      // installed jobs over this need half down to book
     measureVisit: 75,                                       // measuring on site, driving included
     driveNear: 25,                                          // driving to install, near ZIP codes
     driveFar: 75,                                           // driving to install, far ZIP codes

@@ -6,7 +6,7 @@
    holds both to the values in testing/lettering.js. No imports.
    ============================================================ */
 
-export const PRICE = { setSaving: 20, shippingSmall: 15, shippingLarge: 25, depositPercent: 50, measureVisit: 75, driveNear: 25, driveFar: 75 };
+export const PRICE = { setSaving: 20, shippingSmall: 15, shippingLarge: 25, depositPercent: 50, halfDownOver: 500, measureVisit: 75, driveNear: 25, driveFar: 75 };
 
 export const LIMIT = {
   capName: 3, capPort: 3, capReg: 3, capOther: 0.5, capDocumented: 4, capGreatVibes: 10, fineBelow: 1,

@@ -23,6 +23,7 @@ create role anon nologin; create role authenticated nologin; create role service
 grant usage on schema public to anon, authenticated, service_role;
 create schema auth; create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;`);
 await db.exec(MIGRATION);
+await db.exec(readFileSync(at('supabase/migrations/proposed/lettering_payments/20261228120000_lettering_payments.sql'), 'utf8'));
 
 const SERVICE = 'service-key-SECRET', TKEY = 'trellokey123', TTOKEN = 'trellotoken-SECRET';
 const ENV = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: SERVICE, RESEND_API_KEY: 're_SECRET' };
@@ -50,7 +51,7 @@ async function restCall(path, init) {
     if (v === 'is.null') return `${col} is null`;
     if (v === 'not.is.null') return `${col} is not null`;
     const [op, ...rest] = v.split('.'); values.push(rest.join('.'));
-    return `${col} ${{ eq: '=', lt: '<' }[op]} $${values.length}`;
+    return `${col} ${{ eq: '=', lt: '<', gt: '>' }[op]} $${values.length}`;
   };
   for (const [k, v] of params) {
     if (['select', 'order', 'limit'].includes(k)) continue;
@@ -758,13 +759,13 @@ test('F5 installed, measuring skipped and price request read as the page does', 
   await w.order(installed());
   let text = w.mail('thanks')[0].text;
   assert.ok(text.includes('Same order: -$20\nMeasuring visit: $75, driving included\nDriving to install: $25\nTotal: $415 to $465 before tax'), text);
-  assert.ok(text.includes('What happens next:\n\n1. We call you to set up the measuring visit.\n2. We confirm the design and the price with you.\n3. A 50% deposit on labor books the job.'));
+  assert.ok(text.includes('What happens next:\n\n1. We call you to set up the measuring visit.\n2. We confirm the design and the price with you.\n3. Jobs over $500 need half down to book. The rest is due when it\'s installed.'));
   assert.ok(!text.includes('Shipping'));
   w = await world();
   await w.order(installed({ skipMeasure: true, confirmed: ['24.16 x 4.43 in', '13.9 x 3.04 in'] }));
   text = w.mail('thanks')[0].text;
   assert.ok(!text.includes('Measuring visit:') && text.includes('Driving to install: $25\nTotal: $340 to $390 before tax'), text);
-  assert.ok(text.includes('1. We confirm the design, the price and the install date with you.\n2. A 50% deposit on labor books the job.\n\nYou chose to skip the measuring visit, so we make your lettering at the sizes above. If they don\'t fit your boat, making them again is a new order, so please check them one more time.\n\nIf you see something wrong'));
+  assert.ok(text.includes('1. We confirm the design, the price and the install date with you.\n2. Jobs over $500 need half down to book. The rest is due when it\'s installed.\n\nYou chose to skip the measuring visit, so we make your lettering at the sizes above. If they don\'t fit your boat, making them again is a new order, so please check them one more time.\n\nIf you see something wrong'));
   w = await world();
   await w.order(request({ pieces: [{ ...REG, price: 'Custom quote' }] }));
   const [mail] = w.mail('thanks');
