@@ -891,7 +891,11 @@ def gone_to(page, url, seconds=5):
     """Whether the browser set out for this address: it is not one that answers."""
     end = time.time() + seconds
     while time.time() < end:
-        history = page.br.ws.call("Page.getNavigationHistory")
+        try:
+            history = page.br.ws.call("Page.getNavigationHistory")
+        except RuntimeError:     # the browser is between two pages: not yet
+            time.sleep(0.1)
+            continue
         entries = history.get("result", history)["entries"]
         if any(e.get("userTypedURL") == url or e.get("url") == url for e in entries[-3:]):
             return True
@@ -973,6 +977,8 @@ def sec_pay(page):
 
     # the pay page
     pay_page(page, "#t=" + TOKEN, {"pay_info": due()})
+    got = page.ev("(() => { const r = q('main .mp-card').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.left), Math.round(document.documentElement.clientWidth - r.right)]; })()")
+    check("pay page: at 1280 px the card is about 34rem wide and centered", 480 <= got[0] <= 560 and abs(got[1] - got[2]) <= 1, got)
     got = page.ev(PAY_PAGE)
     check("pay page: half down shows the order, the price, what is due, the refund line and the button",
           got["title"] == "Order L-1003" and got["pieces"] == ["Boat name: Second Wind, 24.15 x 4.89 in"] and got["sums"] == ["Price: $570.00", "Half down: $285.00 plus sales tax"]

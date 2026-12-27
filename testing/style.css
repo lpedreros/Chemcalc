@@ -6664,7 +6664,7 @@ h2.trello-setup-title{
 .lo-how h3{margin-top:1rem;}
 
 /* ---------- the pay page of a lettering order ---------- */
-.lp-main{max-width:34rem;margin:0 auto;padding:1.25rem 1rem 3rem;color:var(--chrome-ink-800);}
+.mp-canvas > .lp-main{max-width:34rem;margin:0 auto;padding:1.25rem 1rem 3rem;color:var(--chrome-ink-800);}
 .lp-title{margin:0;}
 .lp-sums{display:flex;flex-direction:column;gap:.25rem;margin:0;}
 .lp-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;}
