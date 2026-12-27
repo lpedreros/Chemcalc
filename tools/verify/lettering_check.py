@@ -1,7 +1,8 @@
 """Lettering Creator checks: the real testing/lettering.html runs in headless Chrome/Edge. Nothing is ever sent to
-formspree.io: a proxy setting of the browser keeps every request for that host on this computer, and every submit is
-either cancelled in the page, where the check reads new FormData(form), or pointed at a slow stand-in on the check's
-own server, which counts the posts.
+formspree.io or to the shop's function. A proxy setting of the browser keeps every request for formspree.io on this
+computer, and a post of the form is either stopped in the page, where the check reads new FormData(form), or pointed at
+a slow stand-in on the check's own server, which counts the posts. The function is stood in for inside the page, and
+each page load shows that the stand-in is the one in use before anything is clicked.
 
     python tools/verify/lettering_check.py                        every section
     python tools/verify/lettering_check.py --only sizes,links     some sections
@@ -18,7 +19,12 @@ say       the status line screen readers hear: the size and price, once, a secon
 words     the wording of the color and character messages and of the count of cut layers
 links     a design link opens the same design, for all four pieces; a link holds no contact details
 old       design links made by an earlier build of the page open the same designs
-driving   the ZIP code: in the install area, outside it, not finished and shipped; the field sent for each
+driving   the ZIP code and the measuring visit: the travel prices, the totals and the field sent for each
+order     several pieces: add, edit, remove, the limit, the totals, reload and a design link beside a kept order
+send      the body posted to the shop's function, the thank-you, and the form post when the function fails, refuses
+          or does not answer
+skip      skipping the measuring visit: the confirmation, going back, and a size changed after confirming
+stock     the in-stock colors from the shop's list, and the built-in list without one
 films     the film each color of an order is cut from
 blocked   a color a design of more than one color is not offered in: the order buttons are off and say why
 hostile   damaged and edited links; the saved design; contact details are not stored
@@ -26,7 +32,7 @@ fonts     a character the font does not have, in each of the 16 fonts; empty tex
 question  the question between cut and printed vinyl, both ways
 layout    phone, tablet and desktop sizes: preview and order button in view down the six steps, never two previews,
           no sideways scroll, no console errors, contrast and keyboard; the floating buttons cover no preview,
-          price or order button
+          price, order button or add button
 page      button labels, page head, the menu item, the links to the page, its listings and the cookie item
 services  the lettering card of the services page: where its button leads, how it lines up, its link's contrast
 access    text contrast 4.5:1 or better; keyboard: every control takes focus and is not left under the bar, the
@@ -68,6 +74,26 @@ addEventListener('unhandledrejection', e => __errs.push('rejection: ' + e.reason
 addEventListener('pageshow', e => { window.__persisted = e.persisted; });
 // every submit the page lets through is stopped and read here, unless the check has pointed the form at its stand-in
 addEventListener('submit', e => { if (window.__live || e.defaultPrevented) return; e.preventDefault(); __sent.push([...new FormData(e.target)]); });
+// a post the page makes itself is stopped and read the same way
+const __post = HTMLFormElement.prototype.submit;
+HTMLFormElement.prototype.submit = function () { if (window.__live) return __post.call(this); __sent.push([...new FormData(this)]); };
+// the shop's function: every client the page makes answers from __reply, inside the page
+window.__calls = []; window.__reply = {order: 'fail', stock: 'fail'};
+window.__standIn = {invoke(name, options) {
+  const body = JSON.parse(JSON.stringify(options.body)); __calls.push([name, body]);
+  const reply = __reply[body.action === 'stock' ? 'stock' : 'order'];
+  if (reply === 'never') return new Promise(() => {});
+  if (reply === 'throw') return Promise.reject(new Error('stand-in'));
+  return Promise.resolve(reply === 'fail' ? {data: null, error: {message: 'stand-in'}} : {data: reply, error: null});
+}};
+(() => { let lib; Object.defineProperty(window, 'supabase', {configurable: true, get: () => lib, set: value => {
+  lib = value && value.createClient ? {createClient: (...a) => { const client = value.createClient(...a);
+    Object.defineProperty(client, 'functions', {configurable: true, get: () => __standIn}); return client; }} : value;
+}}); })();
+// the 20 seconds the page waits for an answer pass in 0.3 when the check asks for that
+const __later = window.setTimeout; window.__waits = [];
+window.setTimeout = (run, ms, ...more) => { if (ms === 20000) { __waits.push(ms); if (window.__quick) ms = 300; } return __later.call(window, run, ms, ...more); };
+window.tick = () => new Promise(done => __later.call(window, done, 30));
 
 window.q = s => document.querySelector(s);
 window.qa = s => [...document.querySelectorAll(s)];
@@ -128,7 +154,7 @@ CONTRAST = r"""(() => {
   const behind = e => { const stack = []; for (let p = e; p; p = p.parentElement) { const c = parse(getComputedStyle(p).backgroundColor); if (c && c[3] > 0) { stack.push(c); if (c[3] === 1) break; } }
     return stack.reduceRight((under, top) => over(top, under), [255, 255, 255, 1]); };
   const light = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
-  const roots = ['.lc-hero', 'main', '#florida-life', '#rules', '#lcConfirm', '#lcSend'].map(s => document.querySelector(s));
+  const roots = ['.lc-hero', 'main', '#florida-life', '#rules', '#lcConfirm', '#lcSkip', '#lcSend'].map(s => document.querySelector(s));
   const low = []; let checked = 0;
   for (const root of roots) for (const e of [root, ...root.querySelectorAll('*')]) {
     const field = e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && /^(text|email|tel)$/.test(e.type));
@@ -234,6 +260,8 @@ class Page:
         self._until("document.readyState === 'complete' && !!window.lcForm && "
                     "[...document.fonts].filter(f => f.family.includes('LC ') && f.status === 'loaded').length === %d" % fonts, "become ready")
         time.sleep(0.25)
+        if page == "lettering.html" and not self.br.ev("typeof _sb === 'object' && !!_sb && _sb.functions === window.__standIn"):
+            raise RuntimeError("the stand-in for the shop's function is not the one in use")
 
     def key(self, key, code, number, shift=False):
         for kind in ("keyDown", "keyUp"):
@@ -318,6 +346,11 @@ def near(want, got):
     return all(abs(float(a) - float(b)) <= max(float(a) * 0.005, 0.0051) for a, b in zip(NUMBER.findall(want), NUMBER.findall(got)))
 
 
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+# the end of every posted form: the order's id and what the shop has to do by hand
+TRACE = [("orderId", ""), ("note", "Not on the board, and vinyl not taken off: add it by hand.")]
+
+
 def same_fields(want, got):
     """Names in order and values equal; measured sizes may differ by 0.5 percent. Returns what differs."""
     names = [k for k, _ in got or []]
@@ -325,7 +358,9 @@ def same_fields(want, got):
         return "fields sent: %s" % names
     bad = []
     for (name, value), (_, sent) in zip(want, got):
-        if name == "size":
+        if name == "orderId":
+            ok = bool(UUID.match(sent))
+        elif name == "size":
             ok = near(value, sent)
         elif name == "colors":
             width = re.compile(r"[\d.]+ in wide")
@@ -382,7 +417,7 @@ def sec_sent(page):
     got = send(phone="321-555-0100", zip_="32780", message="Please call in the morning.")
     want = lead("Install booking") + [("phone", "321-555-0100"), ("zip", "32780")] + body(
         "Boat name", "Second Wind", "30 in wide × 6.07 in tall, capital letters 4.97 in", GOLD % "0.35", "We install it", "$470") + [
-        ("driving", "about $25 per visit"), ("message", "Please call in the morning.")]
+        ("driving", "$25"), ("measuring", "$75, driving included")] + TRACE + [("message", "Please call in the morning.")]
     check("sent: an install sends exactly these fields", not same_fields(want, got), same_fields(want, got))
     link = dict(got or []).get("designLink", "")
     held = decode(link)
@@ -395,21 +430,21 @@ def sec_sent(page):
     page.ev("press('[data-fulfill=ship]'); put('#lcWidth', '24'); 1")
     got = send()
     want = lead("Order request") + body("Boat name", "Second Wind", "24 in wide × 4.86 in tall, capital letters 3.98 in", GOLD % "0.28",
-                                        "Ship it to me", "$125") + [("shipping", "$15")]
+                                        "Ship it to me", "$125") + [("shipping", "$15")] + TRACE
     check("sent: a shipped order sends exactly these fields and leaves out the blank phone, ZIP and message", not same_fields(want, got), same_fields(want, got))
 
     page.open()
     page.ev("press('[data-fulfill=ship]'); press('.lc-remove'); put('#lcHeight', '27'); 1")
     got = send()
     want = lead("Shipping quote") + body("Boat name", "Second Wind", "147.12 in wide × 27 in tall, capital letters 24.97 in", "Letters: Navy (220-27)",
-                                         "Ship it to me", "$805") + [("shipping", "Quoted for lettering over 24 in tall")]
+                                         "Ship it to me", "$805") + [("shipping", "Quoted for lettering over 24 in tall")] + TRACE
     check("sent: a shipping quote sends exactly these fields", not same_fields(want, got), same_fields(want, got))
 
     page.open()
     page.ev("press('[data-type=other]'); press('[data-fulfill=ship]'); press('.lc-remove'); press('#lcInside'); 1")
     got = send()
     want = lead("Custom quote") + body("Other lettering", "Open daily\n9 am to 5 pm", "36.05 in wide × 16.3 in tall, capital letters 6 in",
-                                       "Letters: Navy (220-27)", "Ship it to me", "Custom quote", inside="Yes")
+                                       "Letters: Navy (220-27)", "Ship it to me", "Custom quote", inside="Yes") + TRACE
     check("sent: other lettering sends exactly these fields and keeps its line breaks", not same_fields(want, got), same_fields(want, got))
 
     page.ev("press('#lcSendClose'); 1")
@@ -500,37 +535,362 @@ def sec_old(page):
     check("old: no page errors", not page.errors(), page.errors())
 
 
-FIELD = """(() => { press('#lcCta'); put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); put('#lcSendPhone', '321-555-0100');
-  if (%s !== null) put('#lcSendZip', %s); const before = __sent.length; press('#lcForm button[type=submit]');
+FIELD = """(async () => { press('#lcCta'); put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); put('#lcSendPhone', '321-555-0100');
+  if (%s !== null) put('#lcSendZip', %s); const before = __sent.length; press('#lcForm button[type=submit]'); await tick();
   const got = __sent.length > before ? __sent[__sent.length - 1] : null; press('#lcSendClose');
-  return got && {names: got.map(f => f[0]), driving: Object.fromEntries(got).driving || ''}; })()"""
+  return got && {names: got.map(f => f[0]), driving: Object.fromEntries(got).driving || '', measuring: Object.fromEntries(got).measuring || ''}; })()"""
 NOTE = "q('#lcZipNote') && !q('#lcZipNote').hidden ? q('#lcZipNote').textContent : ''"
 LINE = "q('#lcPriceLine').hidden ? '' : q('#lcPriceLine').textContent"
-INSIDE = "Driving to this ZIP code: about $25 per visit, round trip."
+BEFORE = ("Measuring visit: $75, driving included. Driving to install: $25 from Titusville to Daytona Beach, $75 for Ormond Beach, "
+          "Port St. John, Cocoa, Cocoa Beach, Merritt Island and Cape Canaveral.")
 OUTSIDE = "This is outside our usual area, so we will quote the travel. We can also ship it to you."
+# the body text of the delivery step, and the two terms lines under the proof
+STEP = ("We measure on site first and confirm the size before we cut. The measuring visit is $75, driving included. Install extras, "
+        "if your boat needs them (removal of old lettering, repairs and prep), are $100 per hour. Outside Cape Canaveral to Ormond Beach, "
+        "we quote the travel.")
+SHOWN = "(s => [...q(s).childNodes].filter(n => !n.hidden).map(n => n.textContent).join('').trim())"
 
 
 def sec_driving(page):
     page.open()
-    page.ev("put('#lcWidth', '30'); 1")
-    for label, zip_, note, line in (("a ZIP code in the install area", "32780", INSIDE, "+ driving, about $25 per visit."),
-                                    ("a ZIP code outside it", "32720", OUTSIDE, ""), ("four digits", "3278", "", "")):
+    page.ev("press('.lc-remove'); put('#lcWidth', '30'); 1")
+    got = [page.ev("q('#lcPriceBig').textContent"), page.ev(NOTE), page.ev(LINE)]
+    check("driving: before a ZIP code, the note gives the visit and both drive prices, and an install shows no total", got == ["$235", BEFORE, ""], got)
+    got = page.ev(SHOWN + "('#lcZipBlock .lc-body')")
+    check("driving: the step says what is measured, what the visit costs and what the extras cost", got == STEP, got)
+    terms = page.ev("q('#lcPriceLine2').textContent")
+    check("driving: the terms under the proof leave the visit and the drive to their own lines",
+          terms == "Removal of old lettering, repairs and prep, if needed, at $100 per hour. A 50% deposit on labor books the job.", terms)
+    for zip_, drive in (("32127", 25), ("32780", 25), ("32174", 75), ("32922", 75)):
         page.ev("put('#lcZip', '%s'); 1" % zip_)
         got = [page.ev(NOTE), page.ev(LINE)]
-        check("driving: %s shows its note and price line" % label, got == [note, line], got)
+        want = ["Measuring visit: $75, driving included.\nDriving to install: $%d." % drive,
+                "+ $75 measuring visit + $%d driving to install. Total $%d before tax." % (drive, 235 + 75 + drive)]
+        check("driving: %s shows $%d to drive, and the total with the visit" % (zip_, drive), got == want, got)
+        page.ev("press('#lcMeasureSkip'); 1")
+        got = [page.ev(NOTE), page.ev(LINE)]
+        want = ["Driving to install: $%d." % drive, "+ $%d driving to install. Total $%d before tax." % (drive, 235 + drive)]
+        check("driving: %s without measuring charges the drive alone" % zip_, got == want, got)
+        page.ev("press('#lcMeasureVisit'); 1")
+    for label, zip_, want in (("a ZIP code outside the area", "32720", [OUTSIDE, "+ travel, quoted for this ZIP code."]),
+                              ("four digits", "3278", [BEFORE, ""])):
+        page.ev("put('#lcZip', '%s'); 1" % zip_)
+        got = [page.ev(NOTE), page.ev(LINE)]
+        check("driving: %s shows its note and price line" % label, got == want, got)
     page.ev("put('#lcZip', '32780'); 1")
-    sent = page.ev(FIELD % ("null", "null"))
-    check("driving: an install in the area sends the drive per visit, after shipping's place and before the message",
-          sent and sent["driving"] == "about $25 per visit" and sent["names"].index("driving") == sent["names"].index("price") + 1, sent)
-    sent = page.ev(FIELD % ('"32720"', '"32720"'))
-    check("driving: an install outside the area sends that the travel is to be quoted",
-          sent and sent["driving"] == "Outside our usual area, to be quoted", sent)
+    sent = page.ev(FIELD % ("null", "null"), True)
+    check("driving: an install in the area sends the drive and the visit, each in its own field after the price",
+          sent and [sent["driving"], sent["measuring"]] == ["$25", "$75, driving included"]
+          and sent["names"].index("price") < sent["names"].index("driving") < sent["names"].index("measuring"), sent)
+    sent = page.ev(FIELD % ('"32720"', '"32720"'), True)
+    check("driving: an install outside the area sends that the travel is to be quoted, and no visit price",
+          sent and sent["driving"] == "Outside our usual area, to be quoted" and "measuring" not in sent["names"], sent)
     check("driving: the ZIP typed in the window shows its note on the page", page.ev(NOTE) == OUTSIDE, page.ev(NOTE))
+    check("driving: an install has no please-measure line", page.ev("q('#lcShipText').hidden"))
     page.ev("put('#lcZip', '32129'); press('[data-fulfill=ship]'); 1")
-    sent = page.ev(FIELD % ("null", "null"))
-    check("driving: a shipped order shows no drive and sends no driving field",
-          page.ev(NOTE) == "" and "driving" not in page.ev(LINE) and sent and "driving" not in sent["names"], sent)
+    sent = page.ev(FIELD % ("null", "null"), True)
+    check("driving: a shipped order shows no drive and no visit, and sends neither",
+          page.ev(NOTE) == "" and "driving" not in page.ev(LINE) and sent and not {"driving", "measuring"} & set(sent["names"]), sent)
+    got = page.ev("q('#lcShipText').hidden ? '' : q('#lcShipText').textContent")
+    check("driving: a shipped order asks to measure first", got == "Please measure first. We make it at the size you pick.", got)
     check("driving: no page errors", not page.errors(), page.errors())
+
+
+# "Your order": whether it shows, each row (title, text, size and price, current) and the lines under the rows
+BOX = """(() => ({shown: !q('#lcYours').hidden, rows: qa('#lcItems .lc-item').map(r => [r.querySelector('.lc-item-title').textContent,
+  r.querySelector('.lc-item-text').textContent, r.querySelector('.lc-item-meta').textContent, r.getAttribute('aria-current') === 'true']),
+  sums: qa('#lcSums li').map(l => l.textContent)}))()"""
+TYPE_TEXT = "put(q('#lcTextMultiRow').hidden ? '#lcTextSingle' : '#lcTextMulti', %s); 1"
+# the boat name of the order's check values: one color, 24 in wide, shipped
+NAME_80 = "press('[data-fulfill=ship]'); press('.lc-remove'); put('#lcWidth', '24'); 1"
+
+
+def add(page, text):
+    page.ev("press('#lcAdd'); 1")
+    if text:
+        page.ev(TYPE_TEXT % json.dumps(text))
+
+
+def price(page):
+    return [page.ev("q('#lcPriceBig').textContent"), page.ev(LINE)]
+
+
+def sec_order(page):
+    page.open()
+    check("order: one piece shows no order box, and a line offers more pieces",
+          page.ev("q('#lcYours').hidden && q('#lcAdd').textContent === 'Add another piece' && "
+                  "qa('.lc-order p').some(p => p.textContent === 'Need registration numbers or a hailing port too? Add another piece.')"))
+    page.ev(NAME_80)
+    check("order: the boat name alone is $80", price(page)[0] == "$80", price(page))
+    page.ev("q('#lcAdd').focus(); 1")
+    page.key("Enter", "Enter", 13)
+    now = page.ev("snap()")
+    check("order: adding by keyboard starts a registration number with the same font, vinyl and delivery, no text, and the focus in its box",
+          [now["type"], now["font"].split()[0], now["material"], now["fulfill"], now["text"]] == ["reg", "Anton", "cast", "ship", ""]
+          and page.ev("document.activeElement.id") == "lcTextSingle", [now, page.ev("document.activeElement.id")])
+    time.sleep(1.4)
+    said = page.ev("q('#lcSay').textContent")
+    check("order: the status line says the piece was added", said.startswith("Piece 2 added, registration number. Type its text."), said)
+    page.ev(TYPE_TEXT % '"FL 1234 AB"')
+    box = page.ev(BOX)
+    check("order: the order lists both pieces with text, size and price",
+          [r[:2] for r in box["rows"]] == [["1. Boat name", "Second Wind"], ["2. Registration number", "FL 1234 AB"]]
+          and [r[2].split(" · ")[1] for r in box["rows"]] == ["$80", "$75"] and [r[3] for r in box["rows"]] == [False, True], box)
+    check("order: shipped, $80 and $75 come to $135, plus $15 once: $150",
+          price(page) == ["$135", "+ $15 shipping and handling. Total $150 before tax."]
+          and box["sums"] == ["Same order: -$20", "Shipping and handling: $15", "Total: $150 before tax"], [price(page), box["sums"]])
+    check("order: the order button asks to request it", page.ev("q('#lcCta').textContent") == "Request this order")
+
+    page.ev("press('[data-fulfill=install]'); 1")
+    check("order: installed without a ZIP code, there is no total", price(page) == ["$315 to $365", ""] and page.ev(BOX)["sums"] == ["Same order: -$20"],
+          [price(page), page.ev(BOX)["sums"]])
+    page.ev("put('#lcZip', '32127'); 1")
+    want = ["$315 to $365", "+ $75 measuring visit + $25 driving to install. Total $415 to $465 before tax."]
+    sums = ["Same order: -$20", "Measuring visit: $75, driving included", "Driving to install: $25", "Total: $415 to $465 before tax"]
+    check("order: installed at 32127, $315 to $365, the visit and the drive once each: $415 to $465",
+          price(page) == want and page.ev(BOX)["sums"] == sums, [price(page), page.ev(BOX)["sums"]])
+    page.ev("press('#lcMeasureSkip'); 1")
+    sums = ["Same order: -$20", "Driving to install: $25", "Total: $340 to $390 before tax"]
+    check("order: without measuring the visit drops out", page.ev(BOX)["sums"] == sums, page.ev(BOX)["sums"])
+    page.ev("press('#lcMeasureVisit'); press('#lcItems .lc-item [data-act=edit]'); 1")
+    now = page.ev("snap()")
+    check("order: Edit opens the first piece, installed like the rest", [now["type"], now["text"], now["fulfill"]] == ["name", "Second Wind", "install"]
+          and [r[3] for r in page.ev(BOX)["rows"]] == [True, False], now)
+    page.ev("press('[data-fulfill=ship]'); 1")
+
+    add(page, "")
+    now = page.ev("snap()")
+    check("order: the third piece is a hailing port", now["type"] == "port", now)
+    page.ev("press('[data-type=other]'); " + TYPE_TEXT % '"No wake"')
+    big, line = price(page)
+    check("order: a custom quote piece reads Custom quote, and the total says so",
+          page.ev(BOX)["rows"][2][2].endswith("Custom quote") and big == "$135 + custom quote"
+          and "Total: $150 + custom quote" in page.ev(BOX)["sums"] and page.ev("q('#lcCta').textContent") == "Ask for a quote", [big, line, page.ev(BOX)])
+    page.ev("press(qa('#lcItems [data-act=remove]')[2]); 1")
+    check("order: Remove takes a piece out", [r[0] for r in page.ev(BOX)["rows"]] == ["1. Boat name", "2. Registration number"], page.ev(BOX))
+
+    page.ev("press('#lcItems [data-act=edit]'); put('#lcHeight', '20'); 1")
+    check("order: shipping is charged once, at the highest rate a piece needs", "Shipping and handling: $25" in page.ev(BOX)["sums"], page.ev(BOX))
+    page.ev("put('#lcHeight', '27'); 1")
+    check("order: a piece that needs a shipping quote makes the order one",
+          "Shipping and handling: quoted" in page.ev(BOX)["sums"] and not [s for s in page.ev(BOX)["sums"] if s.startswith("Total")]
+          and page.ev("q('#lcCta').textContent") == "Get a shipping quote", page.ev(BOX))
+    page.ev("put('#lcWidth', '24'); 1")
+
+    for n in range(4):
+        add(page, "Piece %d" % (n + 3))
+    box = page.ev(BOX)
+    full = page.ev("[q('#lcAdd').textContent, q('#lcAdd').disabled, q('#lcMiniAdd').disabled]")
+    check("order: six pieces fill the order", len(box["rows"]) == 6 and full == ["Up to 6 pieces", True, True], [len(box["rows"]), full])
+    for _ in range(4):
+        page.ev("press(qa('#lcItems [data-act=remove]')[5] || qa('#lcItems [data-act=remove]')[qa('#lcItems .lc-item').length - 1]); 1")
+    before = page.ev(BOX)
+    time.sleep(0.5)
+    page.open(keep=True)
+    after = page.ev(BOX)
+    check("order: reloading shows the order as it was", len(after["rows"]) == 2 and after == before, [before, after])
+
+    page.open(encode({"v": 1, "t": "port", "x": "From a link"}), keep=True)
+    got = page.ev("[textBox().value, q('#lcLoose').hidden, qa('#lcItems .lc-item').length, qa('#lcSums li').length, q('#lcPriceBig').textContent]")
+    check("order: a design link opens its one piece beside the order, which is listed and left alone",
+          got[:4] == ["From a link", False, 2, 0], got)
+    page.ev("press('#lcBack'); 1")
+    check("order: Back to your order restores it", page.ev(BOX) == before and page.ev("q('#lcLoose').hidden"), page.ev(BOX))
+    check("order: no page errors", not page.errors(), page.errors())
+
+
+FORM = ("press('#lcCta'); put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); "
+        "put('#lcSendPhone', '321-555-0100'); put('#lcSendMessage', 'Please call in the morning.'); 1")
+WINDOW = """(() => ({title: q('#lcSendTitle').textContent, done: q('#lcDone').hidden ? '' : q('#lcDoneText').textContent,
+  form: !q('#lcForm').hidden, open: q('#lcSend').style.display !== 'none', focus: document.activeElement.id,
+  path: location.pathname, sent: __sent.length}))()"""
+STORED = "localStorage.getItem('chemcalc-lettering-order')"
+
+
+def two_pieces(page, reply="fail"):
+    page.open()
+    page.ev(NAME_80)
+    add(page, "FL 1234 AB")
+    page.ev("__reply.order = %s; 1" % json.dumps(reply))
+    page.ev(FORM)
+
+
+def calls(page):
+    return page.ev("__calls.filter(c => c[1].action === 'order')")
+
+
+def sec_send(page):
+    submit = "press('#lcForm button[type=submit]'); 1"
+    two_pieces(page, {"number": 1001, "kind": "order"})
+    page.ev(submit)
+    time.sleep(0.2)
+    got = calls(page)
+    body = got[0][1] if got else {}
+    pieces = body.get("pieces", [])
+    check("send: one order goes to lettering-order with the contact details and each piece as shown",
+          len(got) == 1 and got[0][0] == "lettering-order" and bool(UUID.match(body.get("id", "")))
+          and [body.get(k) for k in ("name", "email", "phone", "zip", "message", "fulfill", "skipMeasure")]
+          == ["Pat Sample", "pat@example.test", "321-555-0100", "", "Please call in the morning.", "ship", False] and "confirmed" not in body
+          and [(p["design"]["t"], p["design"]["x"], p["design"]["fu"], p["price"], p["ship"]) for p in pieces]
+          == [("name", "Second Wind", "ship", "$80", "$15"), ("reg", "FL 1234 AB", "ship", "$75", "$15")]
+          and all(re.match(r"^[\d.]+ x [\d.]+ in$", p["size"]) and re.match(r"^[\d.]+ in$", p["capitals"]) for p in pieces), got)
+    seen = page.ev(WINDOW)
+    check("send: the window thanks them with the order number, and the page stays",
+          seen["title"] == "Thanks, Pat." and seen["done"] == "We have your order, number L-1001. A confirmation is on its way to pat@example.test."
+          and not seen["form"] and seen["open"] and seen["focus"] == "lcDoneClose" and seen["path"] == "/lettering.html" and seen["sent"] == 0, seen)
+    page.ev("press('#lcDoneClose'); 1")
+    got = page.ev("[q('#lcSend').style.display, q('#lcYours').hidden, %s, textBox().value]" % STORED)
+    check("send: after a send the order is empty again and the piece on screen stays", got == ["none", True, None, "FL 1234 AB"], got)
+    page.ev("press('#lcCta'); 1")
+    seen = page.ev(WINDOW)
+    check("send: the window opens on an empty form again",
+          seen["form"] and seen["title"] == "Send your design" and seen["done"] == "" and page.ev("q('#lcSendName').value") == "", seen)
+
+    two_pieces(page, {"number": 1002, "kind": "request"})
+    page.ev(submit)
+    time.sleep(0.2)
+    got = page.ev(WINDOW)["done"]
+    check("send: a price request is called a request", got == "We have your request, number L-1002. A confirmation is on its way to pat@example.test.", got)
+
+    for label, reply, quick in (("fails", "fail", False), ("cannot be reached", "throw", False),
+                                ("answers without a number", {"error": "no"}, False), ("does not answer", "never", True)):
+        two_pieces(page, reply)
+        page.ev("window.__quick = %s; %s" % (json.dumps(quick), submit))
+        time.sleep(0.8 if quick else 0.2)
+        form = dict(page.sent() or [])
+        written = form.get("order", "")
+        got = calls(page)
+        links = [decode(l.split()[-1]) for l in written.split("\n") if l.startswith("Design: ")]
+        check("send: when the function %s, the form posts the same order with every piece written out" % label,
+              len(got) == 1 and page.ev("__sent.length") == 1 and "Piece 1 of 2\nBoat name: Second Wind" in written
+              and "Piece 2 of 2\nRegistration number: FL 1234 AB" in written and "Same order: -$20\nTotal: $150 before tax" in written
+              and [d.get("x") for d in links] == ["Second Wind", "FL 1234 AB"] and form.get("price") == "$150 before tax"
+              and form.get("shipping") == "$15" and form.get("orderId") == got[0][1]["id"] and form.get("note") == TRACE[1][1]
+              and not {"text", "piece", "designLink"} & set(form), [len(got), form])
+        if quick:
+            check("send: the wait for an answer is 20 seconds", page.ev("__waits") == [20000], page.ev("__waits"))
+    check("send: a failed send keeps the order", page.ev("qa('#lcItems .lc-item').length") == 2 and page.ev(STORED) is not None)
+    kept = page.ev(STORED) or ""
+    check("send: nothing typed in the window is kept in the browser", not any(c in kept for c in CONTACT + ("321-555-0100",)), kept[:200])
+    first = calls(page)[0][1]["id"]
+    page.ev("press('#lcSendClose'); " + FORM)
+    page.ev(submit)
+    time.sleep(0.6)
+    same = calls(page)[-1][1]["id"]
+    page.ev("press('#lcSendClose'); put('#lcWidth', '20'); " + FORM)
+    page.ev(submit)
+    time.sleep(0.6)
+    changed = calls(page)[-1][1]["id"]
+    check("send: the same order sent again keeps its id, and a changed one gets a new id", first == same and changed != same, [first, same, changed])
+
+    two_pieces(page, "never")
+    page.ev(submit)
+    page.ev(submit)
+    page.key("Escape", "Escape", 27)
+    got = page.ev("[__calls.filter(c => c[1].action === 'order').length, q('#lcForm button[type=submit]').textContent, q('#lcSending').textContent, "
+                  "q('#lcSend').style.display !== 'none', q('#lcSendName').readOnly, q('#lcSendClose').disabled]")
+    check("send: while the order is on its way it is sent once, says so and the window stays",
+          got == [1, "Sending…", "Sending your order…", True, True, True], got)
+
+    two_pieces(page, {"number": 1003, "kind": "order"})
+    page.ev("[0, 40, 90].forEach(t => setTimeout(() => q('#lcForm button[type=submit]').click(), t)); 1")
+    time.sleep(0.5)
+    check("send: three quick clicks make one call", len(calls(page)) == 1, len(calls(page)))
+
+    page.open()
+    page.ev(NAME_80)
+    add(page, "")
+    page.ev("__reply.order = {number: 1004, kind: 'order'}; " + FORM)
+    page.ev(submit)
+    time.sleep(0.2)
+    got = [p["design"]["t"] for p in calls(page)[0][1]["pieces"]] if calls(page) else []
+    check("send: a piece without text is not sent", got == ["name"], got)
+    check("send: no page errors", not page.errors(), page.errors())
+
+
+SKIP = r"""(() => q('#lcSkip').style.display === 'none' ? null : ({title: q('#lcSkipTitle').textContent, list: qa('#lcSkipList li').map(l => l.textContent),
+  text: q('#lcSkipText').textContent.replace(/\s+/g, ' ').trim(), box: q('#lcSkipOk').checked, need: q('#lcSkipOk').required,
+  label: q('#lcSkipOk').labels[0].textContent.trim(), buttons: [q('#lcSkipBack').textContent, q('#lcSkipGo').textContent, q('#lcSkipGo').disabled],
+  focus: document.activeElement.id}))()"""
+SENDING = "q('#lcSend').style.display !== 'none'"
+
+
+def sec_skip(page):
+    page.open()
+    page.ev("press('.lc-remove'); put('#lcWidth', '24'); put('#lcZip', '32127'); press('#lcMeasureSkip'); 1")
+    got = page.ev(SHOWN + "('#lcZipBlock .lc-body')")
+    check("skip: the step no longer speaks of the visit", got == STEP[STEP.index("Install extras"):], got)
+    height = page.ev("q('#lcHeight').value")
+    page.ev("q('#lcCta').focus(); 1")
+    page.key("Enter", "Enter", 13)
+    asked = page.ev(SKIP)
+    check("skip: the send button first asks, with the final size of the piece",
+          bool(asked) and asked["title"] == "Skip measuring? One quick check"
+          and asked["list"] == ["Second Wind: 24 in wide x %s in tall" % height] and not page.ev(SENDING), [asked, height])
+    check("skip: the confirmation says what it means",
+          bool(asked) and asked["text"].startswith("Happy to skip the visit. That means we make your lettering at the size you picked, and we don't check it against your boat first:")
+          and asked["text"].endswith("Please measure the spot one more time. Watch for curves, rub rails, lights, vents and old lettering. "
+                                     "If we make it the wrong size, we fix it. If we make it at this size and it doesn't fit your boat, we are not responsible, "
+                                     "and making it again is a new order at full price."), asked and asked["text"])
+    check("skip: a tick box is required, its button is off, and the focus is on going back",
+          bool(asked) and [asked["need"], asked["box"], asked["label"], asked["focus"]] == [True, False, "I measured my boat, and these sizes are right.", "lcSkipBack"]
+          and asked["buttons"] == ["Measure my boat instead", "Skip measuring", True], asked)
+    page.ev("press('#lcSkipGo'); 1")
+    check("skip: with the box not ticked nothing happens", page.ev(SKIP) is not None and not page.ev(SENDING))
+    page.key("Escape", "Escape", 27)
+    check("skip: Escape closes it and hands the focus back", page.ev(SKIP) is None and page.ev("document.activeElement.id") == "lcCta")
+    page.ev("press('#lcCta'); press('#lcSkipBack'); 1")
+    check("skip: Measure my boat instead goes back with the first choice picked",
+          page.ev(SKIP) is None and not page.ev(SENDING) and page.ev("q('#lcMeasureVisit').checked") and "measuring visit" in page.ev(LINE))
+    page.ev("press('#lcMeasureSkip'); press('#lcCta'); press('#lcSkipOk'); 1")
+    check("skip: ticking the box turns the button on", page.ev(SKIP)["buttons"][2] is False, page.ev(SKIP))
+    page.ev("press('#lcSkipGo'); 1")
+    check("skip: then the send window opens", page.ev(SKIP) is None and page.ev(SENDING))
+    page.ev("put('#lcSendName', 'Pat Sample'); put('#lcSendEmail', 'pat@example.test'); put('#lcSendPhone', '321-555-0100'); "
+            "press('#lcForm button[type=submit]'); 1")
+    time.sleep(0.2)
+    body = calls(page)[-1][1] if calls(page) else {}
+    form = dict(page.sent() or [])
+    check("skip: the order says the visit is skipped and which sizes were confirmed",
+          body.get("skipMeasure") is True and body.get("confirmed") == [p["size"] for p in body.get("pieces", [])] and len(body.get("confirmed", [])) == 1
+          and form.get("measuring") == "Skipped. Customer confirmed the sizes." and form.get("driving") == "$25", [body.get("confirmed"), form.get("measuring")])
+    page.ev("press('#lcSendClose'); press('#lcCta'); 1")
+    check("skip: with nothing changed it is not asked again", page.ev(SKIP) is None and page.ev(SENDING))
+    page.ev("press('#lcSendClose'); put('#lcWidth', '30'); press('#lcCta'); 1")
+    asked = page.ev(SKIP)
+    check("skip: a size changed after confirming brings the confirmation back",
+          bool(asked) and asked["list"][0].startswith("Second Wind: 30 in wide") and not asked["box"] and not page.ev(SENDING), asked)
+    page.ev("press('#lcSkipBack'); press('#lcMeasureSkip'); put('#lcWidth', '60'); 1")
+    got = page.ev(LINE)
+    check("skip: an installed name over 4 ft is quoted after we see the design",
+          got.startswith("Installed names over 4 ft are quoted after we see your design."), got)
+    check("skip: no page errors", not page.errors(), page.errors())
+
+
+MARKS = ("[qa('#lcPalette .lc-swatch').filter(b => b.textContent === '\\u25CF').map(b => b.getAttribute('aria-label') || b.title), "
+         "q('#lcOrderNote').hidden ? '' : q('#lcOrderNote').textContent]")
+
+
+def sec_stock(page):
+    def marks(reply):
+        took = page.br.ws.call("Page.addScriptToEvaluateOnNewDocument", {"source": "__reply.stock = %s;" % json.dumps(reply)})
+        try:
+            page.open()
+            page.ev("press('.lc-remove'); 1")     # one color: the letters offer every solid color
+            return page.ev(MARKS), page.ev("__calls.filter(c => c[1].action === 'stock').map(c => c[0])")
+        finally:
+            page.br.ws.call("Page.removeScriptToEvaluateOnNewDocument", {"identifier": took["identifier"]})
+
+    built, asked = marks("fail")
+    check("stock: the page asks lettering-order for the colors in stock", asked == ["lettering-order"], asked)
+    check("stock: without an answer the built-in list marks the colors",
+          built[0] == ["Powder Blue, in stock"] and "Navy" in built[1] and "Adds about 2 weeks" in built[1], built)
+    none, _ = marks({"rolls": False, "in_stock": []})
+    check("stock: before the first roll the built-in list marks the colors", none == built, [none, built])
+    shop, _ = marks({"rolls": True, "in_stock": [{"film": 220, "color": "White"}]})
+    check("stock: with rolls listed, the shop's list marks the colors, and the others add about 2 weeks",
+          shop[0] == ["White, in stock"] and "Navy" in shop[1] and "Adds about 2 weeks" in shop[1], shop)
+    check("stock: no page errors", not page.errors(), page.errors())
 
 
 FILMS = [
@@ -867,7 +1227,7 @@ SEEN = r"""(() => {
     return [[0.5, 0.5], [0.1, 0.5], [0.9, 0.5]].every(([x, y]) => { const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !!hit && (e.contains(hit) || !!hit.closest('#chemcalc-chatbot, .fab-donate')); }); };
   const texts = s => { const e = q(s); if (!e || !e.getClientRects().length) return []; const range = document.createRange(); range.selectNodeContents(e); return [...range.getClientRects()]; };
   const orders = ['#lcCta', '#lcMiniCta', '.lc-mini-btn'];
-  const keep = {preview: ['#lcStage', '#lcMiniStage'].map(rect), order: orders.concat('#lcForm button[type=submit]').map(rect),
+  const keep = {preview: ['#lcStage', '#lcMiniStage'].map(rect), order: orders.concat('#lcAdd', '#lcMiniAdd', '#lcForm button[type=submit]').map(rect),
     price: ['#lcPriceBig', '#lcPriceLine', '#lcMiniPrice', '#lcMiniLine'].flatMap(texts)};
   const covered = [];
   for (const [name, s] of [['donate', '.fab-donate'], ['chat', '#chatbot-toggle']]) {
@@ -1136,6 +1496,7 @@ def sec_access(page):
 
 SECTIONS = {"sizes": sec_sizes, "spacing": sec_spacing, "sent": sec_sent, "once": sec_once, "blank": sec_blank, "say": sec_say,
             "words": sec_words, "services": sec_services, "links": sec_links, "old": sec_old, "driving": sec_driving,
+            "order": sec_order, "send": sec_send, "skip": sec_skip, "stock": sec_stock,
             "films": sec_films, "blocked": sec_blocked, "hostile": sec_hostile, "fonts": sec_fonts,
             "question": sec_question, "layout": sec_layout, "page": sec_page, "access": sec_access}
 

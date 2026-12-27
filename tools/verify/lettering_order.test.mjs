@@ -181,7 +181,7 @@ const installed = (over = {}) => {
 };
 const request = (over = {}) => body({ pieces: [{ ...NAME, price: 'Custom quote' }], ...over });
 
-/* ---------- C1: who may order and what is accepted ---------- */
+/* ---------- who may order and what is accepted ---------- */
 
 test('C1 an order needs no account, and only the three ChemCalc origins are answered', async () => {
   const w = await world();
@@ -220,7 +220,7 @@ test('C1 a skipped measuring visit needs the confirmed sizes, saved with the ord
   assert.ok(Date.now() - Date.parse(row.confirmed_at) < 60000);
 });
 
-/* ---------- C2: saving ---------- */
+/* ---------- saving ---------- */
 
 test('C2 the order is saved first and answered with its number; the same id gives the same number and no second email', async () => {
   const w = await world();
@@ -279,7 +279,7 @@ test('C2 placed order or price request: every piece priced and the shipping or t
   assert.deepEqual(await kind(installed({ zip: '32922' })), ['order', '$465 to $515 before tax']);
 });
 
-/* ---------- C3: what happens after ---------- */
+/* ---------- what happens after ---------- */
 
 test('C3 the thank-you goes first, then the files, then the vinyl and the card, then the shop email with the card link', async () => {
   const w = await world();
@@ -370,7 +370,7 @@ test('C3 an email with no answer is sent again with the same key, and left to th
   assert.equal(late.mail('thanks').length, 1);
 });
 
-/* ---------- C4: the shop's email ---------- */
+/* ---------- the shop's email ---------- */
 
 test('C4 to Leo only, from ChemCalc Orders, reply to the customer; the subject, the lines, the vinyl and the card link', async () => {
   const w = await world();
@@ -430,7 +430,7 @@ test('C4 a file the card refuses is carried by the email', async () => {
   assert.equal(w.posts, 1); assert.equal(w.card().files.length, 2);
 });
 
-/* ---------- C5: vinyl ---------- */
+/* ---------- vinyl ---------- */
 
 test('C5 the feet of each color: margin, squares, pieces side by side, rounded up', () => {
   assert.equal(H.feetFor(24.16, 4.43, 1, false, 30), 2.1);     // (24.16 + 1) / 12
@@ -733,7 +733,7 @@ test('F5 installed, measuring skipped and price request read as the page does', 
   assert.ok(mail.text.endsWith('P.S. Please read the spelling one more time.'), 'no boat name or hailing port');
 });
 
-/* ---------- C8: the logs ---------- */
+/* ---------- the logs ---------- */
 
 test('C8 no log line holds a key, token, address, name or message', async () => {
   for (const faults of [{ trello: 401 }, { trello: 'silent' }, { thanksMail: 422, shopMail: 'silent' }, { db: (p) => p === 'rpc/lettering_take_vinyl' }]) {
