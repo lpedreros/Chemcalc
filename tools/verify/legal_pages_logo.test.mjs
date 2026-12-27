@@ -33,7 +33,7 @@ const LI_EMAILED = "<li><strong>Emailed Calculator Results:</strong> if you are 
 const LI_EMAILED_OLD = "<li><strong>Emailed Calculator Results:</strong> if you enter an email address to have a calculator's results sent to you, we send that email via Resend, our email-delivery provider. If you also check the box to receive marine repair tips, we add your address as a contact in Brevo, our marketing platform, tagged with the calculator you last used, so we can send you related updates — you can unsubscribe from those at any time. Whether or not you check that box has no effect on receiving your results email.</li>";
 const LI_FEEDBACK = "<li><strong>Calculator Feedback:</strong> when you send feedback from a calculator page, we email it to ourselves via Resend: the calculator, your message, your browser and system, and your email address if you give one. We keep a short log for 30 days to apply daily limits: when it was sent and, if you are signed in, a one-way code made from your account.</li>";
 const LI_CONTACT = "<li><strong>Contact Form:</strong> when you send our contact form, what you enter is sent to us through Formspree, our form provider, which also keeps a copy. It can include your name, email, phone number, business name, boat details, hull identification number (HIN), boat location, availability and message.</li>";
-const LI_LETTERING = "<li><strong>Lettering Requests:</strong> when you send a request from the Lettering Creator, we save it in our own database, email it to ourselves and send you a confirmation, both via Resend. It holds your name, email, phone number, ZIP code, message and designs, with links that reopen the designs. We use it to answer you, price the job and make your lettering, and we keep it with our order records and on our own private Trello board, where we follow each job. To prevent abuse we also keep a one-way code made from your network address for 30 days. If our own system cannot take a request, it is sent to us through Formspree instead, which keeps a copy. The Lettering Creator saves your designs in your own browser so they are there when you come back; your name, email, phone number, ZIP code and message are not saved there.</li>";
+const LI_LETTERING = "<li><strong>Lettering Requests:</strong> when you send a request from the Lettering Creator, we save it in our own database, email it to ourselves and send you a confirmation, both via Resend. It holds your name, email, phone number, ZIP code, message and designs, with links that reopen the designs. We use it to answer you, price the job and make your lettering, and we keep it with our order records and on our own private Trello board, where we follow each job. To prevent abuse we also keep a one-way code made from your network address for 30 days. If our own system cannot take a request, it is sent to us through Formspree instead, which keeps a copy. The Lettering Creator saves your designs in your own browser so they are there when you come back; your name, email, phone number, ZIP code and message are not saved there. If you pay online, Stripe takes the payment on its own page. We never see your card number. We keep what was paid and, for shipped orders, the name and address to ship to.</li>";
 const SHARED_NEW = "Supabase, which hosts our database, file storage and sign-in, Hostinger, which hosts this website, Trello, where we follow lettering jobs, and Formspree, which delivers contact form messages to us and lettering requests when our own system cannot take them), each of whom";
 const SHARED_OLD = 'Supabase, which hosts our database, file storage and sign-in, and Hostinger, which hosts this website), each of whom';
 const EFFECTIVE_NOW = 'December 27, 2026';
@@ -43,6 +43,12 @@ const SECTION = [
   '      <section class="mp-prose-section">',
   '        <h2>Logos and Business Content (Pro)</h2>',
   '        <p>If you add a logo or other business content to your ChemCalc account, you confirm that you own it or have permission to use it on your estimates and PDFs, and that it does not infringe anyone else\'s rights. ChemCalc keeps a copy of your logo image so it can display it, as described in the <a href="/privacy.html">Privacy Policy</a>.</p>',
+  '      </section>',
+];
+const LETTERING_SECTION = [
+  '      <section class="mp-prose-section">',
+  '        <h2>Lettering Orders</h2>',
+  '        <p>Lettering is custom-made for you. Please check the spelling, sizes and colors before you pay. Shipped orders are paid in full when you order. Installed jobs over $500 need half down to book, and the rest is due when the lettering is installed. Installed jobs of $500 or less are due when the lettering is installed. You can cancel for a full refund until we cut your vinyl. After that we can\'t refund it, unless the mistake is ours. Prices are shown before sales tax. Sales tax is added where the law requires it.</p>',
   '      </section>',
 ];
 const count = (s, needle) => s.split(needle).length - 1;
@@ -73,16 +79,15 @@ test('privacy.html: the Repair Estimator item is the approved text exactly once 
   assert.equal(count(p, REPAIR_CLAUSE_OLD), 0);
   assert.equal(count(p, 'Repair Estimator (Pro):'), 1);
 });
-test('terms.html: the new section exists exactly once, right before Limitation of Liability', () => {
-  const t = page('terms.html'); const block = SECTION.join('\n') + '\n';
+test('terms.html: the logo section and the lettering section each stand once, in that order, right before Limitation of Liability', () => {
+  const t = page('terms.html'); const block = SECTION.join('\n') + '\n', lettering = LETTERING_SECTION.join('\n') + '\n';
   assert.equal(count(t, block), 1); assert.equal(count(t, 'Logos and Business Content (Pro)'), 1);
-  assert.ok(t.includes(block + '      <section class="mp-prose-section">\n        <h2>Limitation of Liability</h2>'));
+  assert.equal(count(t, lettering), 1); assert.equal(count(t, 'Lettering Orders'), 1);
+  assert.ok(t.includes(block + lettering + '      <section class="mp-prose-section">\n        <h2>Limitation of Liability</h2>'));
 });
-test('the effective dates: the privacy policy shows the new one, the terms one is byte-identical to the base', () => {
+test('the effective dates: the privacy policy and the terms show the new one', () => {
   assert.deepEqual(effective(page('privacy.html')), ['  <p class="mp-hero-tagline">Effective date: ' + EFFECTIVE_NOW + '</p>']);
-  const now = effective(page('terms.html')), was = effective(base('terms.html', 'Logos and Business Content (Pro)'));
-  assert.equal(now.length, 1); assert.deepEqual(now, was);
-  assert.ok(now[0].includes('<p class="mp-hero-tagline">Effective date:'));
+  assert.deepEqual(effective(page('terms.html')), ['  <p class="mp-hero-tagline">Effective date: ' + EFFECTIVE_NOW + '</p>']);
 });
 // HTML comments, trailing spaces and blank lines are not part of the wording.
 const plain = (s) => s.replace(/<!--[\s\S]*?-->/g, '').split('\n').map((l) => l.trimEnd()).filter((l) => l !== '');
@@ -98,9 +103,9 @@ test('the privacy article differs from the base only by the five new list items,
   assert.equal(count(page('privacy.html'), FAVORITES_NEW), 1);
   assert.deepEqual(plain(now), plain(was));
 });
-test('the terms article differs from the base only by the one new section', () => {
+test('the terms article differs from the base only by the two new sections', () => {
   const was = article(base('terms.html', 'Logos and Business Content (Pro)'));
-  const now = article(page('terms.html')).split(SECTION.join('\n') + '\n').join('');
+  const now = article(page('terms.html')).split(SECTION.join('\n') + '\n').join('').split(LETTERING_SECTION.join('\n') + '\n').join('');
   assert.deepEqual(plain(now), plain(was));
 });
 test('both articles keep all their links (terms gains the one link to the privacy page)', () => {
