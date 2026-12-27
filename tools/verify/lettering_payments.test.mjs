@@ -773,7 +773,9 @@ test('K7 the order request answers with the token when Stripe does not answer, a
     w.faults.stripe = () => fault;
     assert.equal((await w.returns([...w.sessions.values()].at(-1))).status, 502);
     assert.equal((await w.send({ action: 'pay', token: res.body.token })).status, 502);
-    assert.equal((await w.owner({ action: 'sync' })).status, 200);
+    const read = await w.owner({ action: 'sync' });
+    assert.equal(read.status, 200);
+    assert.equal(read.body.half_down_over, 500);   // the page offers half down from the same number
     assert.equal(w.mails.length, 0, 'no email says paid');
     delete w.faults.stripe;
     await w.owner({ action: 'sync' });

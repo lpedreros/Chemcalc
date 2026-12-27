@@ -851,7 +851,7 @@ async function ownerAction(d: Deps, body: Any): Promise<Any> {
     }
     await quietly(PAY.sync(d));
     d.background(quietly(resume(d)));
-    return { board, colors: stockNames(d.rules) };
+    return { board, colors: stockNames(d.rules), half_down_over: d.rules.PRICE.halfDownOver };
   }
   if (typeof body.order !== 'string' || !UUID_RE.test(body.order)) throw invalid();
   const order = await loadOrder(d, body.order.toLowerCase());

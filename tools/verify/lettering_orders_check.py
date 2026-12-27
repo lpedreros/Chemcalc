@@ -1,4 +1,4 @@
-"""The shop owner's page (testing/lettering-orders.html): who sees it, the jobs and the vinyl, every button, and its layout.
+"""The shop owner's page (testing/lettering-orders.html): who sees it, the jobs, their money and the vinyl, every button, and its layout.
 
     python tools/verify/lettering_orders_check.py [--shots FOLDER]
 
@@ -127,9 +127,13 @@ const client = {
     if (said === 'down') return answer({data: null, error: {message: 'stand-in'}});
     if (said && said.refuse) return answer(refusal(said.refuse));
     if (action === 'file') return answer({data: new Blob(['%%PDF-1.7 stand-in'], {type: 'application/pdf'}), error: null});
-    if (action === 'sync') return answer({data: {board: __board, colors: {220: ['White', 'Black'], 225: ['Gloss Black'], 651: ['Black', 'Gold', 'Powder Blue']}}, error: null});
+    if (action === 'sync') return answer({data: {board: __board, colors: {220: ['White', 'Black'], 225: ['Gloss Black'], 651: ['Black', 'Gold', 'Powder Blue']}, half_down_over: 500}, error: null});
     const row = __db.lettering_orders.find(r => r.id === body.order);
     if (said && said.error) return answer({data: {ok: false, error: said.error}, error: null});
+    if (row && action === 'price') Object.assign(row, {price_cents: Math.round(body.price * 100), ship_cents: Math.round(body.shipping * 100), due_part: null, linked_at: null});
+    if (row && action === 'link') Object.assign(row, {due_part: {half: 'deposit', all: 'full', rest: 'balance'}[body.part], linked_at: '2026-12-28T19:15:00Z'});
+    if (row && action === 'record') __db.lettering_payments.push({order_id: row.id, part: 'other', how: body.how, mode: 'live', amount: Math.round(body.amount * 100), shipping: 0, tax: 0,
+      total: Math.round(body.amount * 100), state: 'paid', refunded: 0, problem: null, payment_intent: null, paid_at: '2026-12-28T19:20:00Z'});
     if (row && action === 'move') row.card_list = body.list;
     if (row && action === 'accept') { row.accepted_at = '2026-12-27T15:00:00Z'; row.card_list = 'L1'; row.vinyl_taken_at = row.accepted_at; }
     if (row && action === 'cancel') { row.cancelled_at = '2026-12-27T15:00:00Z'; row.card_list = 'L6'; row.vinyl_returned_at = row.cancelled_at; }
@@ -503,9 +507,212 @@ def shots(page, folder):
         out = folder / ("owner-%d.png" % width)
         out.write_bytes(base64.b64decode(data))
         print("shot", out, height)
+        page.size(width, 900, phone)
+        open_money(page)
+        picture(page, "job(1021)", folder / ("money_%d.png" % width))
+        page.ev("job(1022).closest('details').open = true")
+        picture(page, "job(1022).closest('details')", folder / ("not_paid_yet_%d.png" % width))
 
 
-SECTIONS = {"access": sec_access, "account": sec_account, "jobs": sec_jobs, "actions": sec_actions, "vinyl": sec_vinyl, "reading": sec_reading, "layout": sec_layout}
+def payment(number, **more):
+    """One row of the payments table."""
+    row = {"order_id": "00000000-0000-4000-8000-%012d" % number, "part": "full", "how": "stripe", "mode": "live", "amount": 28500, "shipping": 0,
+           "tax": 1853, "total": 30353, "state": "paid", "refunded": 0, "problem": None, "payment_intent": "pi_%d" % number, "paid_at": "2026-12-28T19:15:00Z"}
+    row.update(more)
+    return row
+
+
+def money_shop():
+    """Orders with money on them, as the tables hold them once the payment columns are there."""
+    def priced(number, name, **more):
+        base = {"fulfill": "install", "price_cents": 57000, "ship_cents": 0, "waiting": False, "due_part": None, "linked_at": None,
+                "origin": "https://chemcalc.co", "totals": {"total": "$570 before tax", "shipping": None}}
+        base.update(more)
+        return order(number, name, **base)
+    rows = [
+        priced(1020, "Pat Sample", kind="request", card_list="L0"),
+        priced(1021, "Robin Half", due_part="deposit", linked_at="2026-12-28T15:00:00Z"),
+        priced(1022, "Sam Waiting", fulfill="ship", waiting=True, price_cents=15000, ship_cents=1500, card_id=None, card_url=None, card_list=None,
+               card_done=False, thanks=None, shop=None, files=[], done_at=None, vinyl_taken_at=None, origin="https://testing.chemcalc.co",
+               totals={"total": "$165 before tax", "shipping": 15}),
+        priced(1023, "Casey Cancelled", card_list="L6", cancelled_at="2026-12-29T15:00:00Z", price_cents=17000),
+        priced(1024, "Drew Check", price_cents=32000),
+        priced(1025, "Alex Exact", fulfill="ship", price_cents=None, ship_cents=None, totals={"total": "$320 before tax", "shipping": 12}),
+        priced(1026, "Jo Range", price_cents=None, ship_cents=None, totals={"total": "$300 to $400 before tax", "shipping": None}),
+    ]
+    payments = [
+        payment(1021, part="deposit"),
+        payment(1023, amount=17000, tax=1190, total=18190),
+        payment(1024, mode="test", amount=32000, tax=2080, total=34080, state="check", problem="this part was already paid"),
+    ]
+    return rows, payments
+
+
+def open_money(page):
+    page.open(OWNER)
+    rows, payments = money_shop()
+    page.ev("__db.lettering_orders = %s; __db.lettering_payments = %s; 1" % (json.dumps(rows), json.dumps(payments)))
+    page.press("q('#loRefresh')")
+    page.until("!!job(1020) && /^Read /.test(q('#loStatus').textContent)", "show the money orders")
+    time.sleep(0.3)
+
+
+def sec_money(page):
+    open_money(page)
+    ident = lambda n: "00000000-0000-4000-8000-%012d" % n
+    block = lambda n: page.ev("(() => { const m = job(%d).querySelector('.lo-money'); if (!m) return null; "
+                              "const t = s => [...m.querySelectorAll(s)].filter(seen).map(e => e.textContent); "
+                              "return {lines: t(':scope > p'), paid: t('.lo-paid li'), links: t('.lo-links .lo-small'), buttons: t('.lo-links button'), "
+                              "price: (m.querySelector('[name=price]') || {value: null}).value, shipping: (m.querySelector('[name=shipping]') || {value: null}).value, "
+                              "warn: t('.lo-problem span'), open: [...m.querySelectorAll('a')].map(a => a.getAttribute('href'))}; })()" % n)
+    asked = lambda: page.ev("[q('#loAskTitle').textContent, q('#loAskText').textContent, q('#loAskYes').textContent]")
+    since = lambda before: [c[1] for c in page.calls()[before:] if c[1].get("action") != "sync"]
+    type_in = lambda n, name, value: page.ev("(() => { const i = job(%d).querySelector('[name=%s]'); i.value = %s; i.dispatchEvent(new Event('input', {bubbles: true})); })()" % (n, name, json.dumps(value)))
+
+    got = block(1020)
+    check("money: a job over $500 shows its price and what is left, and offers half down or all of it",
+          got["lines"] == ["Price before tax: $570.00", "Left: $570.00 before tax"] and got["price"] == "570" and got["shipping"] is None
+          and got["buttons"] == ["Half down: $285.00", "All of it: $570.00"], got)
+    before = len(page.calls())
+    page.press(button(1020, "link-half"))
+    check("money: sending a link asks first, with the amount", asked() == ["Send Pat a payment link for $285.00 plus tax?", "It goes by email to pat1020@example.test.", "Send"], asked())
+    page.press("q('#loAskNo')")
+    check("money: going back sends nothing", since(before) == [])
+    page.press(button(1020, "link-half"))
+    page.press("q('#loAskYes')")
+    page.idle()
+    got = block(1020)
+    check("money: the link is sent, and the job says when, with Send again",
+          since(before) == [{"action": "link", "order": ident(1020), "part": "half"}] and got["links"][0] == "Link sent, Dec 28, 2:15 PM"
+          and got["buttons"] == ["Send again", "All of it: $570.00"], [since(before), got])
+
+    type_in(1020, "price", "480.5")
+    got = block(1020)
+    check("money: at $500 or less there is one amount", got["buttons"] == ["Send payment link: $480.50"] and not any("Link sent" in x for x in got["links"]), got)
+    page.ev("window.dispatchEvent(new Event('focus'))")
+    time.sleep(3.3)
+    page.ev("window.dispatchEvent(new Event('focus'))")
+    page.idle()
+    check("money: what is typed stays when the page is read again", block(1020)["price"] == "480.5", block(1020))
+    before = len(page.calls())
+    page.press(button(1020, "link-all"))
+    page.press("q('#loAskYes')")
+    page.idle()
+    check("money: a price that was typed is saved before its link goes out",
+          since(before) == [{"action": "price", "order": ident(1020), "price": 480.5, "shipping": 0}, {"action": "link", "order": ident(1020), "part": "all"}], since(before))
+
+    got = block(1021)
+    check("money: a half that was paid is listed with its tax, total and date, and the rest is offered",
+          got["paid"] == ["Half down by card: amount $285.00, tax $18.53, total $303.53. Dec 28, 2:15 PM.Open payment"]
+          and got["lines"] == ["Price before tax: $570.00", "Left: $285.00 before tax"] and got["buttons"] == ["Send payment link: $285.00"]
+          and got["links"] == [] and got["open"] == ["https://dashboard.stripe.com/payments/pi_1021"], got)
+    before = len(page.calls())
+    page.press(button(1021, "link-rest"))
+    page.press("q('#loAskYes')")
+    page.idle()
+    check("money: the rest is sent as the rest", since(before) == [{"action": "link", "order": ident(1021), "part": "rest"}], since(before))
+
+    before = len(page.calls())
+    page.press("q('#loRefresh')")
+    page.idle()
+    got = [c["order"] for c in since(before) if c["action"] == "check"]
+    check("money: Refresh asks Stripe about the jobs paid by card", sorted(got) == [ident(1021), ident(1023), ident(1024)], got)
+    page.ev("(() => { const a = job(1021).querySelector('.lo-money a'); a.addEventListener('click', e => e.preventDefault()); a.click(); })()")
+    time.sleep(3.3)
+    before = len(page.calls())
+    page.ev("window.dispatchEvent(new Event('focus'))")
+    page.idle()
+    got = [(c["action"], c["order"]) for c in since(before)]
+    check("money: coming back asks about the payment that was opened", got == [("check", ident(1021))], got)
+
+    groups = page.ev("qa('#loLists h3').map(e => e.textContent)")
+    check("money: an unpaid shipped order waits in a folded group, last",
+          groups[-1] == "Not paid yet (1)" and page.ev("!!job(1022).closest('details.lo-group') && !job(1022).closest('details').open"), groups)
+    page.ev("job(1022).closest('details').open = true")
+    got = block(1022)
+    acts = page.ev("[...job(1022).querySelectorAll('[data-act]')].map(e => e.getAttribute('data-act'))")
+    check("money: it offers a payment link and Delete, and nothing that needs it paid",
+          "link-all" in acts and "delete" in acts and not {"accept", "cancel", "retry", "move", "thanks", "shop", "files"} & set(acts)
+          and got["price"] == "150" and got["shipping"] == "15" and got["buttons"] == ["Send payment link: $165.00"], [acts, got])
+    check("money: a test order is called one", page.ev("job(1022).querySelector('.lo-flags').textContent.includes('Test order')"))
+    before = len(page.calls())
+    page.press(button(1022, "delete"))
+    check("money: deleting it says its payment page is closed", "It was not paid. Its payment page is closed" in asked()[1], asked())
+    page.press("q('#loAskYes')")
+    page.idle()
+    check("money: it is cancelled first, then deleted", since(before) == [{"action": "cancel", "order": ident(1022)}]
+          and page.ev("!job(1022) && !__db.lettering_orders.some(r => r.number === 1022)"), since(before))
+
+    got = block(1023)
+    check("money: a cancelled job that was paid says it was not refunded, with the payment to open",
+          got["warn"] == ["This does not refund the $181.90. Refund it in Stripe."] and got["buttons"] == []
+          and "https://dashboard.stripe.com/payments/pi_1023" in got["open"] and got["price"] is None, got)
+    page.press(button(1021, "cancel"))
+    got = page.ev("[q('#loAskText').textContent, [...q('#loAskText').querySelectorAll('a')].map(a => a.href)]")
+    check("money: cancelling a paid job says so before it is done",
+          got[0].endswith("This does not refund the $303.53. Refund it in Stripe. Open payment") and got[1] == ["https://dashboard.stripe.com/payments/pi_1021"], got)
+    ring = []
+    for _ in range(3):
+        page.ev("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true}))")
+        ring.append(page.ev("document.activeElement.textContent"))
+    check("money: Tab stays in the question and reaches its link", ring == [page.ev("q('#loAskYes').textContent"), "Open payment", "Go back"], ring)
+    page.press("q('#loAskNo')")
+
+    got = block(1024)
+    row = page.ev("job(1024).querySelector(':scope > .lo-problem span').textContent")
+    check("money: a payment that needs a look says why, and no link goes out until then",
+          row == "TEST PAYMENT: $340.80 arrived and needs a look: this part was already paid." and got["buttons"] == []
+          and got["links"] == ["A payment needs a look before another link goes out."] and got["open"] == [] and "TEST PAYMENT" in got["paid"][0], [row, got])
+
+    got, other = block(1025), block(1026)
+    check("money: one exact price is filled in, shipping apart", got["price"] == "308" and got["shipping"] == "12" and got["lines"] == ["No final price yet."]
+          and got["buttons"] == ["Send payment link: $320.00"], got)
+    check("money: a range is left empty, with no link until a price is typed",
+          other["price"] == "" and other["buttons"] == [] and other["links"] == ["Type the final price to send a payment link."], other)
+
+    before = len(page.calls())
+    page.ev("(() => { const d = job(1020).querySelector('.lo-record'); d.open = true; })()")
+    said = page.ev("job(1020).querySelector('.lo-record p').textContent")
+    ways = page.ev("[...job(1020).querySelectorAll('.lo-record option')].map(o => o.value)")
+    page.ev("(() => { const d = job(1020).querySelector('.lo-record'); d.querySelector('select').value = 'check'; d.querySelector('[name=amount]').value = '100'; d.querySelector('[data-act=record]').click(); })()")
+    question = asked()
+    page.press("q('#loAskYes')")
+    page.idle()
+    got = block(1020)
+    check("money: a payment made another way is recorded after asking, with the reminder about tax",
+          said == "Include the sales tax you collected in your own records." and ways == ["cash", "check", "zelle", "venmo", "cashapp", "paypal", "other"]
+          and question[0] == "Record $100.00 paid by check?" and since(before) == [{"action": "record", "order": ident(1020), "amount": 100, "how": "check"}]
+          and got["paid"] == ["A part by check: amount $100.00, total $100.00. Dec 28, 2:20 PM."] and "Left: $380.50 before tax" in got["lines"], [question, since(before), got])
+
+    for width in (320, 390, 1280):
+        page.size(width, 900, width < 500)
+        open_money(page)
+        page.ev("qa('details').forEach(d => d.open = true)")
+        time.sleep(0.2)
+        got, poor = page.ev(LAYOUT), page.ev(CONTRAST)
+        check("money: at %d px nothing runs off the side, every button is tall enough to tap and every word reads" % width,
+              got == {"over": 0, "out": [], "small": []} and poor == [], [got, poor])
+    page.size(1280, 900)
+    open_money(page)
+
+    page.ev("delete __db.lettering_payments; __db.lettering_orders.forEach(r => delete r.price_cents); 1")
+    page.press("q('#loRefresh')")
+    page.idle()
+    check("money: without the payment columns the jobs show with no money block", page.ev("!!job(1020) && !q('.lo-money')"))
+    check("money: no error on the page", not page.errors(), page.errors())
+
+
+def picture(page, selector, out):
+    """Saves a picture of one part of the page."""
+    box = page.ev("(() => { const e = %s; e.scrollIntoView({block: 'start'}); const r = e.getBoundingClientRect(); "
+                  "return [r.left + scrollX, r.top + scrollY, r.width, r.height]; })()" % selector)
+    data = page.br.ws.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True,
+                                                      "clip": {"x": box[0] - 8, "y": box[1] - 8, "width": box[2] + 16, "height": box[3] + 16, "scale": 1}})["data"]
+    out.write_bytes(base64.b64decode(data))
+    print("shot", out)
+
+
+SECTIONS = {"access": sec_access, "account": sec_account, "jobs": sec_jobs, "actions": sec_actions, "vinyl": sec_vinyl, "money": sec_money, "reading": sec_reading, "layout": sec_layout}
 
 
 def main():

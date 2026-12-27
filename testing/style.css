@@ -6639,6 +6639,17 @@ h2.trello-setup-title{
 .lo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;}
 .lo-actions .mp-btn,.lo-problem .mp-btn,.lo-move .mp-btn,.lo-form .mp-btn{min-height:2.75rem;}
 .lo-problem{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .75rem;padding:.625rem .75rem;border:1px solid #E5A34C;border-radius:10px;background:#FFF5E6;color:#5C3200;font-weight:600;}
+.lo-money{display:flex;flex-direction:column;gap:.5rem;padding-top:.5rem;border-top:1px solid var(--chrome-paper-line);}
+.lo-money-title{margin:0;font-size:.95rem;font-weight:700;color:var(--chrome-ink-900);}
+.lo-paid{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.25rem;}
+.lo-paid li{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .5rem;}
+.lo-left{font-weight:700;}
+.lo-price{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem;}
+.lo-field{display:flex;flex-direction:column;margin:0;flex:1 1 9rem;max-width:14rem;}
+.lo-price .est-input{width:100%;min-height:2.75rem;}
+.lo-price .mp-btn,.lo-problem .mp-btn{min-height:2.75rem;}
+.lo-record summary{padding:.625rem 0;line-height:1.5rem;font-weight:700;cursor:pointer;color:var(--chrome-ink-800);}
+.lo-record[open]{display:flex;flex-direction:column;gap:.5rem;}
 .lo-move{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;}
 .lo-move .est-label{margin:0;}
 .lo-move .est-input{width:auto;min-width:12rem;min-height:2.75rem;}
