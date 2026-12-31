@@ -127,7 +127,7 @@ def b1(p):
           m["temp"] == "20.0" and m["label"] == "°C" and m["units"] == "cm" and m["sys"] == "metric" and m["advisory"].startswith("18.3–23.9°C (65–75°F)"), m)
     p.click('.mp-unit-btn[data-system="imperial"]')
     b = p.ev("(() => ({ temp: document.getElementById('temperature').value, label: document.getElementById('temp-unit-label').textContent, units: document.getElementById('units').value }))()")
-    check("B1 back to Imperial: 68.0 °F and inches", b["temp"] == "68.0" and b["label"] == "°F" and b["units"] == "in", b)
+    check("B1 back to Imperial: 68 °F, as it stood, and inches", b["temp"] == "68" and b["label"] == "°F" and b["units"] == "in", b)
     check("B1 no page errors", p.errs() == [], p.errs())
 
 

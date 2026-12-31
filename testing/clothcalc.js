@@ -412,10 +412,50 @@ document.addEventListener("DOMContentLoaded", () => {
       }
   }
 
+  // The temperature toggle, read and set the way a unit menu is.
+  const tempUnit = {
+      get value() { return tempUnitToggle && tempUnitToggle.checked ? "F" : "C"; },
+      set value(unit) {
+          const fahrenheit = unit === "F";
+          if (!tempUnitToggle || tempUnitToggle.checked === fahrenheit) return;
+          tempUnitToggle.checked = fahrenheit;
+          isFahrenheit = fahrenheit;
+          if (tempUnitLabel) tempUnitLabel.textContent = fahrenheit ? '°F' : '°C';
+          document.querySelectorAll('.mp-unit-btn[data-tempunit]').forEach((btn) => {
+              const active = btn.getAttribute('data-tempunit') === (fahrenheit ? 'fahrenheit' : 'celsius');
+              btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+      }
+  };
+  const inTemp = (convert) => (text) => isNaN(parseFloat(text)) ? text : convert(parseFloat(text)).toFixed(1);
+
+  // What a change of system rewrites. The length factors are the square roots of this page's area factors.
+  const inToCm = Math.sqrt(unitsToSqMeters.in / unitsToSqMeters.cm);
+  const ftToM = Math.sqrt(unitsToSqMeters.ft / unitsToSqMeters.m);
+  const sides = {
+      metric: { in: ['cm', inToCm], ft: ['m', ftToM] },
+      imperial: { cm: ['in', 1 / inToCm], m: ['ft', 1 / ftToM] }
+  };
+  const keepJob = window.CC_KEEP_JOB([
+      { input: lengthInput, unit: unitsSelect, to: sides },
+      { input: widthInput, unit: unitsSelect, to: sides },
+      { input: resinCostInput, unit: resinCostUnitSelect, to: {
+          metric: { gal: ['liter', literToGallon], lb: ['kg', kgToLb] },
+          imperial: { liter: ['gal', 1 / literToGallon], kg: ['lb', 1 / kgToLb] } } },
+      { unit: resultVolumeUnitSelect, to: {
+          metric: { gal: ['l'], qt: ['ml'], floz: ['ml'] },
+          imperial: { l: ['gal'], ml: ['floz'] } } },
+      { input: temperatureInput, unit: tempUnit, to: {
+          metric: { F: ['C', inTemp(fahrenheitToCelsius)] },
+          imperial: { C: ['F', inTemp(celsiusToFahrenheit)] } } }
+  ]);
+
   function handleResultSystemChange() {
       currentResultUnitSystem = resultSystemSelect.value;
-      populateResultUnitOptions();
-      updateInputOptions();
+      keepJob(currentResultUnitSystem, () => {
+          populateResultUnitOptions();
+          updateInputOptions();
+      });
       calculateResin();
   }
 
@@ -1218,33 +1258,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Wires the visible Metric/Imperial segmented-pill toggle (.mp-unit-btn) to the hidden <select id="result-system">.
-  // Also pairs the temperature-unit toggle with the measurement system (metric<->celsius, imperial<->fahrenheit):
-  // when it doesn't match, #temperature's value is converted and the temp toggle's checkbox, buttons and label are updated directly,
-  // without dispatching the temp toggle's own "change" event.
   function initResultSystemToggle() {
     const hidden = document.getElementById('result-system');
     const buttons = Array.from(document.querySelectorAll('.mp-unit-btn[data-system]'));
     if (!hidden || !buttons.length) return;
 
     function setSystem(system) {
-      const wantsFahrenheit = (system === 'imperial');
-      if (tempUnitToggle && tempUnitToggle.checked !== wantsFahrenheit) {
-        const currentTempValue = parseFloat(temperatureInput.value);
-        if (!isNaN(currentTempValue)) {
-          temperatureInput.value = wantsFahrenheit
-            ? celsiusToFahrenheit(currentTempValue).toFixed(1)
-            : fahrenheitToCelsius(currentTempValue).toFixed(1);
-        }
-        tempUnitToggle.checked = wantsFahrenheit;
-        isFahrenheit = wantsFahrenheit;
-        if (tempUnitLabel) tempUnitLabel.textContent = wantsFahrenheit ? '°F' : '°C';
-        const tempButtons = document.querySelectorAll('.mp-unit-btn[data-tempunit]');
-        tempButtons.forEach((btn) => {
-          const active = btn.getAttribute('data-tempunit') === (wantsFahrenheit ? 'fahrenheit' : 'celsius');
-          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-      }
-
       hidden.value = system;
       buttons.forEach((btn) => {
         const active = btn.getAttribute('data-system') === system;

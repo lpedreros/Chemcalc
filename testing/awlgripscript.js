@@ -878,8 +878,9 @@ document.addEventListener("DOMContentLoaded", function() {
     }
   }
 
+  var keepJob = window.CC_KEEP_PAINT_JOB(cv, { amount: val, amountUnit: inU, length: lengthInput, width: widthInput, sideUnit: dimensionUnitSelect, answerUnit: resU });
   sys.addEventListener("change", function() {
-    populateLists();
+    keepJob(sys.value, populateLists);
     showTempForSystem();
     calc();
   });
