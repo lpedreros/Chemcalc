@@ -131,7 +131,7 @@ def b1(p):
     check("B1 no page errors", p.errs() == [], p.errs())
 
 
-DATES = {"awlgrip": ("2026-12-15", "December 15, 2026"), "alexseal": ("2026-12-12", "December 12, 2026"), "clothcalc": ("2026-12-12", "December 12, 2026"),
+DATES = {"awlgrip": ("2026-12-15", "December 15, 2026"), "alexseal": ("2026-12-12", "December 12, 2026"), "clothcalc": ("2026-12-30", "December 30, 2026"),
          "mekpcalc": ("2026-12-12", "December 12, 2026"), "epifanespoly": ("2026-12-13", "December 13, 2026")}
 
 @section("B2")
