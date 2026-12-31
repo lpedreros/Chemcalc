@@ -146,7 +146,7 @@ TABLE = [
     (2, ["csm_1.5"], "foam", 1, "polyester", "185.62", "40.55", "226.17", "226.17", "133.8"),
     (2, ["csm_1.5"], "foam", 2, "polyester", "185.62", "81.11", "266.73", "266.73", "157.8"),
     (1, ["csm_1.5"], "plywood", 1, "polyester", "92.81", "61.87", "154.68", "154.68", "91.5"),
-    (1, ["csm_1.5"], "plywood", 1, "epoxy", "88.78", "10.09", "98.86", "118.63", None),
+    (1, ["csm_1.5"], "plywood", 1, "epoxy", "75.62", "8.59", "84.21", "101.06", None),
 ]
 
 # One row entered and read back. For epoxy a pot's resin is the figure beside "resin" under it, and all the resin is the
@@ -209,7 +209,7 @@ def main():
         a, b = want[page], got.get(page) or {}
         diff = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
         passed += not diff
-        print("%s  %s: %d rows identical to 4e9743b" % ("PASS" if not diff else "FAIL", page, len(a) - len(diff)))
+        print("%s  %s: %d rows identical to the recorded ones" % ("PASS" if not diff else "FAIL", page, len(a) - len(diff)))
         for k in diff[:4]:
             print("        %s\n          was %s\n          now %s" % (k, str(a.get(k))[:160], str(b.get(k))[:160]))
         if len(diff) > 4:

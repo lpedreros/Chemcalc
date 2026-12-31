@@ -1,7 +1,7 @@
 """The cloth calculator: nothing is answered until everything is picked, and the answer says what it counted.
 
     python tools/verify/cloth_board_check.py                 every section (exit code 0 only if every check passes)
-    python tools/verify/cloth_board_check.py --only switch   picks, switch, answer, send or phone
+    python tools/verify/cloth_board_check.py --only switch   picks, switch, answer, epoxy, send or phone
 
 Drives the real page in headless Chrome/Edge with Supabase and analytics blocked. No email is sent: the send function is
 replaced in the page. CHEMCALC_SITE points it at another tree. DevTools port 9385.
@@ -178,10 +178,51 @@ def answer(br, p):
     p.ev("document.querySelectorAll('.layer')[1].querySelector('.remove-layer-btn').click(); 1")
     s = state(p)
     b.check("epoxy: each pot shows its share of the total with its resin and hardener",
-            (s["board"] or "").startswith("12.10 fl oz") and "resin 10.09 fl oz : hardener 2.02 fl oz" in s["board"]
-            and (s["cloth"] or "").startswith("106.53 fl oz") and "resin 88.78 fl oz : hardener 17.76 fl oz" in s["cloth"] and s["hero"].startswith("118.63 fl oz"),
+            (s["board"] or "").startswith("10.31 fl oz") and "resin 8.59 fl oz : hardener 1.72 fl oz" in s["board"]
+            and (s["cloth"] or "").startswith("90.75 fl oz") and "resin 75.62 fl oz : hardener 15.12 fl oz" in s["cloth"] and s["hero"].startswith("101.06 fl oz"),
             (s["board"], s["cloth"], s["hero"]))
     b.check("answer: no page errors", p.errs() == [], p.errs())
+
+
+# 71 x 48 in, one layer, epoxy: the mat or cloth, what it goes on, soaked sides, mix, then the fluid ounces of the total shown,
+# of its resin and hardener, and of the board soak and mat and cloth pots (none where nothing soaks in).
+EPOXY_TABLE = [
+    ("cloth_6", "cured", 1, "5:1v", 18.82, 15.69, 3.14, None, None),
+    ("cloth_6", "cured", 1, "2:1v", 19.25, 12.83, 6.42, None, None),
+    ("combo_1708", "cured", 1, "5:1v", 96.80, 80.67, 16.13, None, None),
+    ("csm_1.5", "plywood", 1, "5:1v", 101.06, 84.21, 16.84, 10.31, 90.75),
+    ("csm_1.5", "foam", 1, "5:1v", 110.57, 92.14, 18.43, 19.83, 90.75),
+    ("csm_1.5", "foam", 2, "2:1v", 133.36, 88.91, 44.45, 40.55, 92.81),
+    ("cloth_6", "plywood", 1, "100:45w", 29.82, 19.65, 10.17, 10.55, 19.27),
+]
+TOGETHER = "Average Cloth to Resin Ratio: 1:1.40 by weight, resin and hardener together"
+
+
+def epoxy(br, p):
+    p.go("/clothcalc.html"); p.ev(SIGN_IN)
+    size(p); p.setv("resin-type", "epoxy", ("change",))
+    for mat, surface, sides, mix, *want in EPOXY_TABLE:
+        layer(p, 0, mat); p.setv("surface", surface, ("change",)); p.setv("epoxy-mix-ratio", mix, ("change",))
+        if surface != "cured":
+            p.click('.mp-unit-btn[data-sides="%d"]' % sides)
+        s = state(p)
+        figures = lambda text: [float(x) for x in re.findall(r"[\d.]+(?= fl oz)", text or "")]
+        got = figures(s["hero"])[:1] + figures(s["hardener"])[:2] + [(figures(s[pot]) or [None])[0] for pot in ("board", "cloth")]
+        b.check("epoxy %s on %s, %s side(s), %s: total %s, resin : hardener %s : %s, board %s, mat and cloth %s" % (mat, surface, sides, mix, *want),
+                len(got) == len(want) and all(a == w if a is None or w is None else abs(a - w) <= 0.0101 for a, w in zip(got, want)), got)
+    layer(p, 0, "cloth_6"); p.setv("epoxy-mix-ratio", "5:1v", ("change",)); p.setv("surface", "cured", ("change",))
+    s = state(p)
+    p.ev("window.__sent = null; 1"); p.click("#btnEmailResults"); time.sleep(0.5)
+    html = (p.ev("window.__sent || null") or {}).get("resultsHtml", "")
+    line = p.text("cloth-resin-ratio")
+    b.check("epoxy: the ratio line says resin and hardener together, on screen, on the printed sheet and in the email",
+            line == TOGETHER and TOGETHER in s["sheet"] and TOGETHER in html, (line, TOGETHER in s["sheet"], TOGETHER in html))
+    r = p.ev("window.__logged[window.__logged.length - 1].results")
+    b.check("epoxy: the logged resin and hardener weights add up to the logged total weight",
+            abs(r["hardener"]["resinWeight"]["value"] + r["hardener"]["hardenerWeight"]["value"] - r["resinWeight"]["value"]) < 1e-9, r)
+    p.setv("resin-type", "polyester", ("change",))
+    b.check("polyester: the ratio line is as it was", p.text("cloth-resin-ratio") == "Average Cloth to Resin Ratio: 1:1.40 by weight", p.text("cloth-resin-ratio"))
+    b.check("epoxy: no page errors", p.errs() == [], p.errs())
 
 
 def send(br, p):
@@ -233,7 +274,7 @@ def phone(br, p):
     b.check("phone: no page errors", p.errs() == [], p.errs())
 
 
-SECTIONS = {"picks": picks, "switch": switch, "answer": answer, "send": send, "phone": phone}
+SECTIONS = {"picks": picks, "switch": switch, "answer": answer, "epoxy": epoxy, "send": send, "phone": phone}
 
 
 def main():
