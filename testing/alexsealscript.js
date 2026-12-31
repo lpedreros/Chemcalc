@@ -171,15 +171,11 @@ document.addEventListener("DOMContentLoaded", function() {
   }, { once: true });
 
   // ── Supplied-air line (501 spray) ──
-  // Shown while a 501 spray result, or the respirator link for 501 spray, is on screen: under that link,
-  // or above the Related Products block when the link is not drawn.
+  // Stands above the Related Products block while a result for it, or its respirator link, is on the page.
   function updateSuppliedAirLine() {
-    if (!suppliedAirLine || !affiliateLinksContainer) return;
-    var respiratorItem = affiliateLinksList ? affiliateLinksList.querySelector('li[data-aff="' + respiratorKey + '"]') : null;
-    var show = product.value === "501" && method.value === "spray" && (hasResult || !!respiratorItem);
-    if (show && respiratorItem) respiratorItem.appendChild(suppliedAirLine);
-    else affiliateLinksContainer.parentNode.insertBefore(suppliedAirLine, affiliateLinksContainer);
-    suppliedAirLine.style.display = show ? "block" : "none";
+    if (!suppliedAirLine || !affiliateLinksList) return;
+    var respiratorDrawn = !!affiliateLinksList.querySelector('li[data-aff="' + respiratorKey + '"]');
+    suppliedAirLine.style.display = product.value === "501" && method.value === "spray" && (hasResult || respiratorDrawn) ? "block" : "none";
   }
 
   // The supplied-air line for the printed sheet; empty unless the sheet is for 501 spray.
@@ -389,7 +385,6 @@ document.addEventListener("DOMContentLoaded", function() {
       return;
     }
 
-    affiliateLinksList.innerHTML = "";
     var linksToShowKeys = [];
 
     // Alexseal-branded consumables
@@ -434,24 +429,8 @@ document.addEventListener("DOMContentLoaded", function() {
       linksToShowKeys.push("roller_tray_with_liners_and_roller_frame_6inch_11pack");
     }
 
-    var hasDisplayedLinks = false;
-    linksToShowKeys.forEach(function(key) {
-      var linkData = affiliateLinksData[key];
-      if (linkData && linkData.url && linkData.name) {
-        var li = document.createElement("li");
-        li.setAttribute("data-aff", key);
-        var a = document.createElement("a");
-        a.href = linkData.url;
-        a.textContent = linkData.name;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer sponsored";
-        li.appendChild(a);
-        affiliateLinksList.appendChild(li);
-        hasDisplayedLinks = true;
-      } else {
-        console.warn("Attempted to render link for key but not found in affiliateLinksData: " + key);
-      }
-    });
+    var hasDisplayedLinks = renderGroupedMaterialLinks(affiliateLinksList, linksToShowKeys,
+      [baseKey, converterKey, reducerKey, acceleratorKey], ALL_MATERIAL_BUCKETS);
 
     // The whole Related Products block shows only when at least one real link renders.
     if (!hasDisplayedLinks) affiliateLinksList.innerHTML = "";

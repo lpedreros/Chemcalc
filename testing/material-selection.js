@@ -1,8 +1,8 @@
 // material-selection.js
-// Shared tag-driven materials-suggestion engine for MEKP, ClothCalc, and
-// Awlgrip. One selection function driven by affiliate_materials' tags[] and
-// grit columns; renderGroupedMaterialLinks() renders the chosen keys as
-// grouped sections. Plain globals, called directly by name.
+// Shared tag-driven materials-suggestion engine for the calculators. The selection
+// is driven by affiliate_materials' tags[] and grit columns, and the chosen keys are
+// rendered by renderGroupedMaterialLinks() as sections that open and close.
+// Plain globals, called directly by name.
 
 function gritPhaseBucket(grit, isResinJob) {
   if (grit == null) return null;
@@ -83,66 +83,109 @@ function bucketLabelForTags(tags) {
   return MATERIALS_FALLBACK_LABEL;
 }
 
-// Renders `keys` (the Set/array already returned by selectMaterialKeys)
-// into listEl, grouped under section headings in a fixed order: "Your
-// Materials", then whichever of the 6 phase buckets this calculator
-// allows (in MATERIAL_BUCKETS order), then the fallback section. A
-// section with zero items is not rendered at all, and neither is a section
-// none of whose keys has a usable link (no heading over an empty list).
-function renderGroupedMaterialLinks(listEl, keys, baseKeys, allowedBucketLabels) {
-  listEl.innerHTML = '';
-  // draws nothing while the list is empty
-  if (typeof affiliateLinksData === 'undefined' || Object.keys(affiliateLinksData).length === 0) return false;
+// Renders `keys` (the Set/array already returned by selectMaterialKeys) into listEl as sections that open and close,
+// all closed at first, in a fixed order: "Your Materials", then whichever of the 6 phase buckets this calculator
+// allows (in MATERIAL_BUCKETS order), then the fallback section. A section with no usable link is not drawn.
+// listEl._open holds the sections the visitor opened. A list that would read the same is left as it stands; a rebuilt
+// one gives the focus back to the same button or link.
+const ALL_MATERIAL_BUCKETS = MATERIAL_BUCKETS.map(function (b) { return b.label; });
+const SECTION_ARROW = '<svg class="mp-affiliate-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
+  ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+
+function materialSections(keys, baseKeys, allowedBucketLabels) {
   const baseKeySet = new Set(baseKeys);
-  const sectionOrder = ['Your Materials']
+  const order = ['Your Materials']
     .concat(MATERIAL_BUCKETS.filter(function (b) { return allowedBucketLabels.indexOf(b.label) !== -1; }).map(function (b) { return b.label; }))
     .concat([MATERIALS_FALLBACK_LABEL]);
-  const sections = {};
-  sectionOrder.forEach(function (label) { sections[label] = []; });
+  const found = {};
+  order.forEach(function (label) { found[label] = []; });
 
   keys.forEach(function (key) {
-    if (baseKeySet.has(key)) {
-      sections['Your Materials'].push(key);
+    const linkData = (typeof affiliateLinksData !== 'undefined') ? affiliateLinksData[key] : null;
+    if (!linkData || !linkData.url || !linkData.name) {
+      console.warn('Attempted to render link for key but not found in affiliateLinksData: ' + key);
       return;
     }
-    const row = (typeof affiliateLinksData !== 'undefined') ? affiliateLinksData[key] : null;
-    const tags = (row && row.tags) || [];
-    const label = bucketLabelForTags(tags);
-    const target = (allowedBucketLabels.indexOf(label) !== -1) ? label : MATERIALS_FALLBACK_LABEL;
-    sections[target].push(key);
+    let target = 'Your Materials';
+    if (!baseKeySet.has(key)) {
+      const label = bucketLabelForTags(linkData.tags || []);
+      target = (allowedBucketLabels.indexOf(label) !== -1) ? label : MATERIALS_FALLBACK_LABEL;
+    }
+    found[target].push({ key: key, name: linkData.name, url: linkData.url });
   });
+  return order.filter(function (label) { return found[label].length; }).map(function (label) { return { label: label, links: found[label] }; });
+}
 
-  let hasDisplayedLinks = false;
-  sectionOrder.forEach(function (label) {
-    const sectionKeys = sections[label];
-    if (!sectionKeys || sectionKeys.length === 0) return;
-    // Build the section's links first; the heading goes in only if at least one of them is real.
-    const items = [];
-    sectionKeys.forEach(function (key) {
-      const linkData = (typeof affiliateLinksData !== 'undefined') ? affiliateLinksData[key] : null;
-      if (!linkData || !linkData.url || !linkData.name) {
-        console.warn('Attempted to render link for key but not found in affiliateLinksData: ' + key);
-        return;
-      }
-      const li = document.createElement('li');
-      li.setAttribute('data-aff', key);
-      const a = document.createElement('a');
-      a.href = linkData.url;
-      a.textContent = linkData.name;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer sponsored';
-      li.appendChild(a);
-      items.push(li);
-    });
-    if (items.length === 0) return;
-    const heading = document.createElement('li');
-    heading.className = 'mp-affiliate-section-heading';
-    heading.textContent = label;
-    listEl.appendChild(heading);
-    items.forEach(function (li) { listEl.appendChild(li); });
-    hasDisplayedLinks = true;
+function materialSection(listEl, section) {
+  const id = 'aff-section-' + section.label.toLowerCase().replace(/[^a-z]+/g, '-');
+  const open = listEl._open.has(section.label);
+  const holder = document.createElement('li');
+  holder.className = 'mp-affiliate-section';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'mp-affiliate-toggle';
+  button.setAttribute('aria-expanded', open ? 'true' : 'false');
+  button.setAttribute('aria-controls', id);
+  button.setAttribute('data-section', section.label);
+  button.innerHTML = '<span class="mp-affiliate-section-name"></span> <span class="mp-affiliate-count"></span>' + SECTION_ARROW;
+  button.firstChild.textContent = section.label;
+  const count = button.querySelector('.mp-affiliate-count');
+  count.textContent = section.links.length;
+  const unit = document.createElement('span');
+  unit.className = 'sr-only';
+  unit.textContent = section.links.length === 1 ? ' link' : ' links';
+  count.appendChild(unit);
+  const links = document.createElement('ul');
+  links.className = 'mp-affiliate-sublist';
+  links.id = id;
+  links.hidden = !open;
+  section.links.forEach(function (link) {
+    const li = document.createElement('li');
+    li.setAttribute('data-aff', link.key);
+    const a = document.createElement('a');
+    a.href = link.url;
+    a.textContent = link.name;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer sponsored';
+    li.appendChild(a);
+    links.appendChild(li);
   });
-  return hasDisplayedLinks;
+  button.addEventListener('click', function () {
+    const opening = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    links.hidden = !opening;
+    if (opening) listEl._open.add(section.label);
+    else listEl._open.delete(section.label);
+  });
+  holder.appendChild(button);
+  holder.appendChild(links);
+  return holder;
+}
+
+// What holds the focus inside the list, as a selector that finds it again after a rebuild.
+function materialFocus(listEl) {
+  const at = document.activeElement;
+  if (!at || !listEl.contains(at)) return null;
+  const section = at.getAttribute('data-section');
+  if (section) return '[data-section="' + section + '"]';
+  const item = at.closest('li[data-aff]');
+  return item ? 'li[data-aff="' + item.getAttribute('data-aff') + '"] a' : null;
+}
+
+function renderGroupedMaterialLinks(listEl, keys, baseKeys, allowedBucketLabels) {
+  const loaded = typeof affiliateLinksData !== 'undefined' && Object.keys(affiliateLinksData).length > 0;
+  const sections = loaded ? materialSections(keys, baseKeys, allowedBucketLabels) : [];
+  const signature = JSON.stringify(sections);
+  if (!listEl._open) listEl._open = new Set();
+  if (sections.length && listEl.firstChild && listEl._signature === signature) return true;
+
+  const focused = materialFocus(listEl);
+  listEl._signature = signature;
+  listEl.innerHTML = '';
+  sections.forEach(function (section) { listEl.appendChild(materialSection(listEl, section)); });
+  const again = focused && listEl.querySelector(focused);
+  if (again) again.focus({ preventScroll: true });
+  return sections.length > 0;
 }
 
 // candidateRows source: affiliateLinksData (affiliate_links.js's Supabase

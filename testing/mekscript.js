@@ -243,7 +243,6 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    affiliateLinksList.innerHTML = "";
     // Curated selection: job.keys is the explicit list this calculator needs; cleanupKeys are the chemistry-specific post-work solvents.
     const job = {
       isResinJob: false,

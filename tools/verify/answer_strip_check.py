@@ -99,6 +99,8 @@ def start(br, p, page, size):
         p.ev(ASKED_FOR)
     p.ev(STAND_INS)
     fill(p, page)
+    # every Related Products section open, as a visitor can leave them
+    p.ev("document.querySelectorAll('.mp-affiliate-toggle[aria-expanded=false]').forEach(t => t.click()), 1")
     if page != "clothcalc":
         # a taller panel than the stand-ins of a short list give
         p.ev("(() => { const l = document.querySelector('.mp-results-panel'); const d = document.createElement('div'); d.style.height = window.innerHeight + 'px'; l.appendChild(d); return 1; })()")

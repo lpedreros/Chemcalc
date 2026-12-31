@@ -368,7 +368,8 @@ def b8_drive(p, page):
     time.sleep(0.5)
 
 B8_STATE = """(() => { const c = document.getElementById('affiliateLinksContainer'); const l = document.getElementById('affiliateLinksList');
-  const lis = [...l.children]; const rows = lis.map(li => li.classList.contains('mp-affiliate-section-heading') ? 'H:' + li.textContent : 'L:' + (li.querySelector('a') ? li.querySelector('a').textContent : '(no link) ' + li.textContent));
+  const rows = [...l.children].flatMap(li => ['H:' + li.querySelector('.mp-affiliate-section-name').textContent,
+    ...[...li.querySelectorAll('.mp-affiliate-sublist li')].map(item => item.querySelector('a') ? 'L:' + item.querySelector('a').textContent : '(no link) ' + item.textContent)]);
   return { shown: !!c && getComputedStyle(c).display !== 'none' && c.offsetHeight > 0, height: c ? c.offsetHeight : -1, rows: rows, text: c ? c.innerText : '' }; })()"""
 
 @section("B8")
@@ -386,7 +387,7 @@ def b8(p):
         time.sleep(0.5)
         st = p.ev(B8_STATE); DUMP["B8 %s with data" % page] = st
         links = [r for r in st["rows"] if r.startswith("L:")]
-        # every heading (the grouped pages have them; Alexseal and Epifanes list flat) is followed by a real link; no row is a link-less placeholder
+        # every section heading is followed by a real link; no row is a link-less placeholder
         ok_struct = bool(st["rows"]) and all(
             not r.startswith("H:") or (i + 1 < len(st["rows"]) and st["rows"][i + 1].startswith("L:") and "(no link)" not in st["rows"][i + 1]) for i, r in enumerate(st["rows"]))
         check("B8 %s, data present: the block shows with links, every heading has a link under it" % page, st["shown"] and len(links) >= 1 and ok_struct, st)
@@ -491,7 +492,10 @@ AIR_KEY = "3m_full_face_respirator_large_model_ultimate_fx_ff402_filter_kit_link
 AIR_URL = "https://example.invalid/respirator"
 AIR_STATE = """(() => { const line = document.getElementById('alexsealSuppliedAir'); const link = document.querySelector('#affiliateLinksList a[href="%s"]');
   const seen = !!line && line.getClientRects().length > 0;
-  return { line: seen ? line.textContent.trim() : null, underLink: seen && !!link && link.parentNode === line.parentNode,
+  const list = document.getElementById('affiliateLinksList'), block = document.getElementById('affiliateLinksContainer');
+  const above = seen && !list.contains(line) && !!(line.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const closed = [...list.querySelectorAll('.mp-affiliate-toggle')].every(b => b.getAttribute('aria-expanded') === 'false');
+  return { line: seen ? line.textContent.trim() : null, above: above, closed: closed,
            linkText: link ? link.textContent : null, result: document.getElementById('resultPaint').textContent.trim() }; })()""" % AIR_URL
 
 
@@ -517,13 +521,13 @@ def air(p):
     # the links arrive (the page's own hooks), before any amount is typed again
     p.ev("(() => { const d = { latex_gloves: 'Gloves', '%s': 'Respirator' }; Object.keys(d).forEach(k => { affiliateLinksData[k] = { id: k, name: d[k], url: k === 'latex_gloves' ? 'https://example.invalid/gloves' : '%s', tags: [] }; }); window.dispatchEvent(new CustomEvent('affiliateLinksReady')); return 1; })()" % (AIR_KEY, AIR_URL))
     time.sleep(0.3); st = p.ev(AIR_STATE)
-    check("AIR links arrive with no result: the line is under the respirator link for 501 spray", st["line"] == AIR_LINE and st["underLink"], st)
+    check("AIR links arrive with no result: the line stands above the closed sections for 501 spray", st["line"] == AIR_LINE and st["above"] and st["closed"], st)
     p.setv("inputValue", "1"); time.sleep(0.3)
     for prod, method in combos:
         st = air_pick(p, prod, method)
         spray501 = (prod, method) == ("501", "spray")
-        check("AIR product links loaded, %s %s result: %s" % (prod, method, "the line shows under the respirator link, whose text is unchanged" if spray501 else "no supplied-air line"),
-              (st["line"] == AIR_LINE and st["underLink"] and st["linkText"] == "Respirator") if spray501 else st["line"] is None, st)
+        check("AIR product links loaded, %s %s result: %s" % (prod, method, "the line shows above the closed sections and the respirator link text is unchanged" if spray501 else "no supplied-air line"),
+              (st["line"] == AIR_LINE and st["above"] and st["closed"] and st["linkText"] == "Respirator") if spray501 else st["line"] is None, st)
     check("AIR no page errors", p.errs() == [], p.errs())
 
 
@@ -560,13 +564,13 @@ def hdt(p):
     p.setv("inputValue", ""); time.sleep(0.2); st = awl_state(p)
     check("HDT no product links, amount cleared: no result and no line", st["result"] == "\u2014" and st["line"] is None, st)
     inject_links(p); st = awl_state(p)
-    check("HDT links arrive with no result: the line is under the respirator link for HDT Clear", st["line"] == HDT_LINE and st["underLink"], st)
+    check("HDT links arrive with no result: the line stands above the closed sections for HDT Clear", st["line"] == HDT_LINE and st["above"] and st["closed"], st)
     p.setv("inputValue", "1"); time.sleep(0.3)
     for paint in AWL_PRODUCTS:
         st = awl_pick(p, paint)
         hdt_clear = paint == "awlgriphdtclear"
-        check("HDT product links loaded, %s result: %s" % (paint, "the line shows under the respirator link, whose text is unchanged" if hdt_clear else "the respirator link is there with no supplied-air line"),
-              (st["line"] == HDT_LINE and st["underLink"] and st["linkText"] == "Respirator") if hdt_clear else (st["line"] is None and st["linkText"] == "Respirator"), st)
+        check("HDT product links loaded, %s result: %s" % (paint, "the line shows above the closed sections and the respirator link text is unchanged" if hdt_clear else "the respirator link is there with no supplied-air line"),
+              (st["line"] == HDT_LINE and st["above"] and st["closed"] and st["linkText"] == "Respirator") if hdt_clear else (st["line"] is None and st["linkText"] == "Respirator"), st)
     check("HDT no page errors", p.errs() == [], p.errs())
 
 

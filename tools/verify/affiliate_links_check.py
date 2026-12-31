@@ -56,8 +56,9 @@ LIST = r"""
 """
 
 READ = r"""(() => { const box = document.getElementById('affiliateLinksContainer'), list = document.getElementById('affiliateLinksList');
-  return [box ? getComputedStyle(box).display !== 'none' : null, [...(list ? list.children : [])].map(li => { const a = li.querySelector('a');
-    return a ? a.textContent + ' -> ' + a.getAttribute('href') : 'heading: ' + li.textContent.trim(); })]; })()"""
+  return [box ? getComputedStyle(box).display !== 'none' : null, [...(list ? list.children : [])].flatMap(li => [
+    'heading: ' + li.querySelector('.mp-affiliate-section-name').textContent,
+    ...[...li.querySelectorAll('.mp-affiliate-sublist a')].map(a => a.textContent + ' -> ' + a.getAttribute('href'))])]; })()"""
 
 
 def walk(base, page, mode, data):
