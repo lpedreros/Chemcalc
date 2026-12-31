@@ -22,7 +22,8 @@ IMPERIAL = ["csm_0.75", "csm_1.5", "csm_2.0", "wr_18", "wr_24", "combo_1708", "c
 METRIC = ["csm_225gsm", "csm_450gsm", "csm_600gsm", "wr_600gsm", "wr_800gsm", "combo_800gsm", "combo_850gsm", "cloth_135gsm",
           "cloth_200gsm", "cloth_340gsm", "carbon_200gsm", "carbon_370gsm", "kevlar_170gsm"]
 NOTE_END = "Board soak amounts are supplier figures at the high end; dry or rough boards can take more."
-SENTENCE = "For 1 area of 71 x 48 in: 2 layers of CSM (1.5 oz/sq ft) on Coosa or foam board, one side soaked."
+SENTENCE = ("For 1 board or spot of 71 x 48 in: 2 layers of CSM (1.5 oz/sq ft) on Coosa or foam board, one side soaked. "
+            "That is 2 pieces this size in all.")
 BOTH = "Pick the mat for Layer 1 and what you’re laying it on to see your answer."
 
 # What a visitor can see of the answer: the amounts, the buttons that carry them away, and the line that stands in for them.
@@ -95,14 +96,14 @@ def picks(br, p):
     for bad in ("", "0", "1.5", "-2"):
         p.setv("area-count", bad)
         s = state(p)
-        b.check("how many this size = %r: no amount, and the line asks for a whole number" % bad,
-                no_answer(s, "Enter how many this size as a whole number to see your answer.") and p.ev("document.getElementById('area-count').value") == bad, s["missing"])
+        b.check("how many boards or spots = %r: no amount, and the line asks for a whole number" % bad,
+                no_answer(s, "Enter how many boards or spots as a whole number to see your answer.") and p.ev("document.getElementById('area-count').value") == bad, s["missing"])
     p.setv("area-count", "1")
     one = state(p)["area"]
     p.setv("area-count", "2")
     two = state(p)["area"]
     figures = lambda t: [float(x) for x in re.findall(r"[\d.]+(?= (?:m²|ft²))", t or "")]
-    b.check("how many this size = 2: Total Area shows the whole area", figures(one) == [2.2, 23.67] and figures(two) == [4.4, 47.33], (one, two))
+    b.check("2 boards or spots: Total Area shows the whole area", figures(one) == [2.2, 23.67] and figures(two) == [4.4, 47.33], (one, two))
     b.check("picks: no page errors", p.errs() == [], p.errs())
 
     br.ws.call("Page.navigate", {"url": p.base + "/clothcalc.html"}); br.ws.wait_event("Page.loadEventFired"); time.sleep(1.5)
@@ -156,16 +157,18 @@ def answer(br, p):
     layer(p, 1, "wr_18")
     s = state(p)
     b.check("different layers are named each, in order",
-            s["counted"] == "For 1 area of 71 x 48 in: 1 layer of CSM (1.5 oz/sq ft), then 1 layer of Woven Roving (18 oz/sq yd) "
-                            "on Coosa or foam board, one side soaked.", s["counted"])
+            s["counted"] == "For 1 board or spot of 71 x 48 in: 1 layer of CSM (1.5 oz/sq ft), then 1 layer of Woven Roving (18 oz/sq yd) "
+                            "on Coosa or foam board, one side soaked. That is 2 pieces this size in all.", s["counted"])
     layer(p, 1, "csm_1.5"); p.setv("area-count", "2"); p.click('.mp-unit-btn[data-sides="2"]'); p.setv("surface", "plywood", ("change",))
     s = state(p)
-    b.check("two areas of bare plywood, both sides",
-            s["counted"] == "For 2 areas of 71 x 48 in: 2 layers of CSM (1.5 oz/sq ft) on bare plywood, both sides soaked.", s["counted"])
+    b.check("two boards or spots of bare plywood, both sides",
+            s["counted"] == "For 2 boards or spots of 71 x 48 in: 2 layers of CSM (1.5 oz/sq ft) on bare plywood, both sides soaked. "
+            "That is 4 pieces this size in all.", s["counted"])
     p.setv("surface", "cured", ("change",)); p.setv("area-count", "1")
     s = state(p)
     b.check("cured fiberglass: no split, no sides, no soak words",
-            s["counted"] == "For 1 area of 71 x 48 in: 2 layers of CSM (1.5 oz/sq ft) on cured fiberglass, gelcoat or a mold."
+            s["counted"] == "For 1 board or spot of 71 x 48 in: 2 layers of CSM (1.5 oz/sq ft) on cured fiberglass, gelcoat or a mold. "
+            "That is 2 pieces this size in all."
             and s["board"] is None and s["cloth"] is None and not s["sides"] and "Board soak:" not in s["sheet"], s)
     row = p.ev("window.__logged[window.__logged.length - 1]")
     b.check("cured fiberglass: the logged row has no sides and no board part",
