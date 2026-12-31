@@ -278,13 +278,13 @@
             <p id="epoxy-hardener-advisory" class="mp-advisory" style="display:none;"></p>
           </section>
 
-          <!-- Project Dimensions -->
+          <!-- Cloth Size -->
           <section class="mp-card mp-card--compact mp-field-card mp-field-card--wide" id="dimensionsCard">
             <div class="mp-field-head">
               <span class="mp-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 17 3l4 4L7 21z"/><path d="m14 6 2 2M11 9l2 2M8 12l2 2M5 15l2 2"/></svg></span>
               <div>
-                <h2 class="mp-field-title">Project Dimensions</h2>
-                <p class="mp-field-hint">Measure the largest area you're laminating.</p>
+                <h2 class="mp-field-title">Cloth Size</h2>
+                <p class="mp-field-hint">Measure one piece of your mat or cloth.</p>
               </div>
             </div>
             <div class="mp-input-row">
@@ -307,9 +307,9 @@
               </div>
             </div>
             <div class="mp-input-group cloth-count">
-              <label class="mp-input-label" for="area-count">How many this size?</label>
+              <label class="mp-input-label" for="area-count">How many boards or spots are you covering?</label>
               <input autocomplete="off" type="number" class="mp-input" id="area-count" value="1" min="1" step="1" inputmode="numeric" aria-describedby="area-count-hint">
-              <p class="mp-field-hint" id="area-count-hint">Two boards the same size? Enter 2. Two mats on one board? That&rsquo;s two layers, below.</p>
+              <p class="mp-field-hint" id="area-count-hint">One piece on each of two boards? Enter 2. Two pieces stacked on one board? Enter 1 and add a layer below.</p>
             </div>
           </section>
 
@@ -506,7 +506,7 @@
     <p>This calculator tells you about how much resin and hardener you need to wet out a given area of fiberglass cloth. It accounts for cloth type, resin system, and temperature so you don&rsquo;t over- or under-mix.</p>
     <ol>
       <li><strong>Choose your measurement system</strong> &mdash; Select Imperial (ft&sup2;, &deg;F) or Metric (m&sup2;, &deg;C).</li>
-      <li><strong>Enter dimensions</strong> &mdash; Input length and width of the area you&rsquo;re laminating, and how many this size.</li>
+      <li><strong>Enter dimensions</strong> &mdash; Input the length and width of one piece of your mat or cloth, and how many boards or spots you&rsquo;re covering.</li>
       <li><strong>Select resin type</strong> &mdash; Polyester, Vinylester, or Epoxy. For epoxy, also choose your mix ratio.</li>
       <li><strong>Add material layers</strong> &mdash; Pick the mat or cloth for every layer; there is no answer until each one is picked. Click &ldquo;+ Add Layer&rdquo; for multi-layer laminates.</li>
       <li><strong>Choose what it goes on</strong> &mdash; Cured fiberglass, gelcoat or a mold, Coosa or foam board, or bare plywood. For a board, also choose one side or both.</li>
@@ -618,7 +618,7 @@
       <p class="help-modal-pitch">This calculator tells you about how much resin and hardener you need to wet out a given area of fiberglass cloth. It accounts for cloth type, resin system, and temperature so you don&rsquo;t over- or under-mix.</p>
       <ol class="help-modal-steps">
         <li><strong>Choose your measurement system</strong> &mdash; Select Imperial (ft&sup2;, &deg;F) or Metric (m&sup2;, &deg;C).</li>
-        <li><strong>Enter dimensions</strong> &mdash; Input length and width of the area you&rsquo;re laminating, and how many this size.</li>
+        <li><strong>Enter dimensions</strong> &mdash; Input the length and width of one piece of your mat or cloth, and how many boards or spots you&rsquo;re covering.</li>
         <li><strong>Select resin type</strong> &mdash; Polyester, Vinylester, or Epoxy. For epoxy, also choose your mix ratio.</li>
         <li><strong>Add material layers</strong> &mdash; Pick the mat or cloth for every layer; there is no answer until each one is picked. Click &ldquo;+ Add Layer&rdquo; for multi-layer laminates.</li>
         <li><strong>Choose what it goes on</strong> &mdash; Cured fiberglass, gelcoat or a mold, Coosa or foam board, or bare plywood. For a board, also choose one side or both.</li>
@@ -636,7 +636,7 @@
       <p class="help-modal-pitch">This calculator tells you about how much resin and hardener you need to wet out a given area of fiberglass cloth. It accounts for cloth type, resin system, and temperature so you don&rsquo;t over- or under-mix.</p>
       <ol class="help-modal-steps">
         <li><strong>Choose your measurement system</strong> &mdash; Select Imperial (ft&sup2;, &deg;F) or Metric (m&sup2;, &deg;C).</li>
-        <li><strong>Enter dimensions</strong> &mdash; Input length and width of the area you&rsquo;re laminating, and how many this size.</li>
+        <li><strong>Enter dimensions</strong> &mdash; Input the length and width of one piece of your mat or cloth, and how many boards or spots you&rsquo;re covering.</li>
         <li><strong>Select resin type</strong> &mdash; Polyester, Vinylester, or Epoxy. For epoxy, also choose your mix ratio.</li>
         <li><strong>Add material layers</strong> &mdash; Pick the mat or cloth for every layer; there is no answer until each one is picked. Click &ldquo;+ Add Layer&rdquo; for multi-layer laminates.</li>
         <li><strong>Choose what it goes on</strong> &mdash; Cured fiberglass, gelcoat or a mold, Coosa or foam board, or bare plywood. For a board, also choose one side or both.</li>
@@ -728,6 +728,7 @@
     <script src="mekp-curve.js"></script>
     <script src="print-letterhead.js"></script>
     <script src="clothcalc.js"></script>
+    <script src="answer-strip.js"></script>
     <script>
         // Recap for "Email me results": length/width/units, resin type + epoxy mix ratio, temperature/unit, read from the form at send time.
         function clothcalcEmailRecap() {

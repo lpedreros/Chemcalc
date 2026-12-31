@@ -729,7 +729,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // The number of areas of this size: a whole number from 1, or null for anything else in the field.
+  // The number of boards or spots: a whole number from 1, or null for anything else in the field.
   function areaCount() {
     const raw = areaCountInput.value.trim();
     return /^\d+$/.test(raw) && Number(raw) >= 1 ? Number(raw) : null;
@@ -753,13 +753,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!surfaceData[surface]) picks.push("what you’re laying it on");
     const asks = [];
     if (picks.length) asks.push(`pick ${picks.join(" and ").replace(/,$/, "")}`);
-    if (count === null) asks.push("enter how many this size as a whole number");
+    if (count === null) asks.push("enter how many boards or spots as a whole number");
     if (!asks.length) return "";
     const line = asks.join(", and ");
     return `${line.charAt(0).toUpperCase()}${line.slice(1)} to see your answer.`;
   }
 
-  // One sentence naming what was entered: the areas and their size, the layers in order, and what they go on.
+  // Names what was entered: the boards or spots and their size, the layers in order, what they go on, and the pieces in all.
   function countedSentence(count, size, layerKeys, surface, sides) {
     const runs = [];
     layerKeys.forEach((key) => {
@@ -769,7 +769,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     const layerText = runs.map((run) => `${run.n} ${run.n === 1 ? "layer" : "layers"} of ${materialData[run.key].name}`).join(", then ");
     const soaked = surfaceData[surface].soaks ? `, ${sides === 2 ? "both sides" : "one side"} soaked` : "";
-    return `For ${count} ${count === 1 ? "area" : "areas"} of ${size}: ${layerText} on ${surfaceData[surface].name}${soaked}.`;
+    const pieces = count * layerKeys.length;
+    return `For ${count} ${count === 1 ? "board or spot" : "boards or spots"} of ${size}: ${layerText} on ${surfaceData[surface].name}${soaked}.` +
+      ` That is ${pieces} ${pieces === 1 ? "piece" : "pieces"} this size in all.`;
   }
 
   // One part of the total in its box, with its own catalyst or hardener under it. Returns the same as one line of text.
@@ -862,7 +864,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // Everything from here on is for all the areas together.
+    // Everything from here on is for all the boards or spots together.
     const areaSqMeters = oneAreaSqMeters * count;
     let avgClothResinRatio = 0;
     let validLayers = 0;
