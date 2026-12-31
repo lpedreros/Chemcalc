@@ -41,7 +41,7 @@ RECORD = VERIFY / "last_full_run.md"
 INPUTS = VERIFY / "check_inputs.json"
 PYTHON_CHECKS = """vendor_check help_parity s1_text_check batch_1212_check awlgrip_reducer_check mekp_system_switch_check save_in_place_check
 contact_form_check contrast_check batch_1213_check batch_1214_check trello_card_amounts_check supabase_library_check upgrade_check amounts_check
-outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check checks_dir_check plan_decision_check annotations_check lettering_check lettering_orders_check""".split()
+outside_host_check training_page_check affiliate_links_check script_tags_check retry_once_check icons_check saved_clients_check checks_dir_check plan_decision_check annotations_check cloth_board_check lettering_check lettering_orders_check""".split()
 MUTATIONS = "saved_clients_mutation estimate_pdf_mutation logo_import_mutation estimate_logo_mutation estimate_snapshot_client_mutation".split()
 LIMIT = 1e9     # bytes the checks folder may hold when the run ends, snaps/ aside
 # What a check reads that its own process does not open: the files it asks git about, and the folders it lists through git.
@@ -64,7 +64,7 @@ GITHUB_JOBS = {
     "affiliate-contrast": ["affiliate_links_check", "contrast_check"],
     "batch-1212": ["batch_1212_check", "save_in_place_check", "awlgrip_reducer_check"],
     "supabase-batches": ["supabase_library_check", "batch_1213_check", "batch_1214_check"],
-    "pages": ["contact_form_check", "mekp_system_switch_check", "s1_text_check"],
+    "pages": ["contact_form_check", "mekp_system_switch_check", "s1_text_check", "cloth_board_check"],
     "mutation-saved-clients": ["saved_clients_mutation", "estimate_snapshot_client_mutation"],
     "mutation-estimate-pdf": ["estimate_pdf_mutation"],
     "mutation-logo": ["logo_import_mutation", "estimate_logo_mutation"],

@@ -6,8 +6,9 @@
 Drives the real pages in headless Chrome/Edge (every outside host blocked) over a matrix of inputs and reads only the
 computed figures, never the labels: Awlgrip every product, method, system, unit and result unit, with waste, reducer
 percent and accelerator; Epifanes every product, method, volume unit and area unit; the cloth calculator and MEKP over a
-temperature sweep in °F and °C, including what the °F/°C switch turns a typed temperature into. CHEMCALC_SITE points it
-at another tree. --only awlgrip,mekpcalc runs some pages. DevTools port 9379.
+temperature sweep in °F and °C, including what the °F/°C switch turns a typed temperature into. The cloth calculator also
+runs the rows of TABLE, with the board counted, against the figures written beside them. CHEMCALC_SITE points it at another
+tree. --only awlgrip,mekpcalc runs some pages. DevTools port 9379.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -136,6 +137,49 @@ for (const start of ['68', '40', '77.5', '95']) {
 }
 
 
+# The cloth page with 71 x 48 in at 68 F: what is entered, then the fluid ounces of the mat and cloth, of the board soak, of
+# all the resin and of the total shown (hardener included for epoxy 5:1), and the MEKP in mL (none for epoxy).
+TABLE = [
+    (1, ["csm_0.75"], "cured", 1, "polyester", None, None, "46.41", "46.41", "27.4"),
+    (1, ["csm_1.5", "csm_1.5"], "cured", 1, "polyester", None, None, "185.62", "185.62", "109.8"),
+    (1, ["csm_1.5", "csm_1.5"], "foam", 1, "polyester", "185.62", "20.28", "205.90", "205.90", "121.8"),
+    (2, ["csm_1.5"], "foam", 1, "polyester", "185.62", "40.55", "226.17", "226.17", "133.8"),
+    (2, ["csm_1.5"], "foam", 2, "polyester", "185.62", "81.11", "266.73", "266.73", "157.8"),
+    (1, ["csm_1.5"], "plywood", 1, "polyester", "92.81", "61.87", "154.68", "154.68", "91.5"),
+    (1, ["csm_1.5"], "plywood", 1, "epoxy", "88.78", "10.09", "98.86", "118.63", None),
+]
+
+# One row entered and read back. For epoxy a pot's resin is the figure beside "resin" under it, and all the resin is the
+# first figure of the Resin : Hardener box.
+ROW = r"""
+const [areas, mats, surface, sides, resin] = %s;
+while (document.querySelectorAll('.layer').length > mats.length) [...document.querySelectorAll('.remove-layer-btn')].pop().click();
+while (document.querySelectorAll('.layer').length < mats.length) click('#add-layer-btn');
+set('result-volume-unit', 'floz'); set('resin-type', resin); set('length', '71'); set('width', '48'); set('area-count', String(areas));
+mats.forEach((m, i) => { const s = document.querySelectorAll('select.material-type')[i]; s.value = m; s.dispatchEvent(new Event('change', {bubbles: true})); });
+set('surface', surface); click('.mp-unit-btn[data-sides="' + sides + '"]');
+const first = s => (s.match(/[0-9.]+(?= fl oz)/) || [null])[0];
+const pot = id => { const e = document.getElementById(id); if (!shown(e)) return null;
+  return resin === 'epoxy' ? first(e.lastChild.textContent) : first(e.firstChild.textContent); };
+const hero = first(txt('resin-volume'));
+return [pot('split-cloth'), pot('split-board'), resin === 'epoxy' ? first(txt('hardener-amount')) : hero, hero,
+        resin === 'epoxy' ? null : txt('mekp-ccs').replace(' mL', '')];
+"""
+
+
+def table(rows):
+    """[(row, figures read)] for TABLE, each on the same page."""
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), sip.Site); base = "http://127.0.0.1:%d" % srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    br = sip.Browser(width=1280, height=900)
+    try:
+        br.ws.call("Network.enable"); br.ws.call("Network.setBlockedURLs", {"urls": BLOCK})
+        br.ws.call("Page.navigate", {"url": "%s/clothcalc.html" % base}); br.ws.wait_event("Page.loadEventFired"); time.sleep(1.2)
+        return [(row, br.ev("(() => {%s%s })()" % (LIB, ROW % json.dumps(row[:5])))) for row in rows]
+    finally:
+        br.close(); srv.shutdown()
+
+
 def run(pages):
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), sip.Site); base = "http://127.0.0.1:%d" % srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -170,8 +214,16 @@ def main():
             print("        %s\n          was %s\n          now %s" % (k, str(a.get(k))[:160], str(b.get(k))[:160]))
         if len(diff) > 4:
             print("        ...%d rows differ" % len(diff))
-    print("%d of %d checks passed" % (passed, len(pages)))
-    return 0 if passed == len(pages) else 1
+    total = len(pages)
+    if "clothcalc" in pages:
+        for row, read in table(TABLE):
+            good = read == list(row[5:])
+            passed += good; total += 1
+            print("%s  clothcalc %d area, %s, %s %s side %s: mat %s, board %s, resin %s, shown %s, MEKP %s%s"
+                  % ("PASS" if good else "FAIL", row[0], "+".join(row[1]), row[2], row[3], row[4], *read,
+                     "" if good else "  (expected %s)" % (list(row[5:]),)))
+    print("%d of %d checks passed" % (passed, total))
+    return 0 if passed == total else 1
 
 
 if __name__ == "__main__":

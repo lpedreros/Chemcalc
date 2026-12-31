@@ -439,6 +439,11 @@
           <div id="results-content">
             <p class="mp-result-label">Total resin needed</p>
             <p class="cloth-result-hero"><span id="resin-volume">&mdash;</span></p>
+            <p class="cloth-result-counted" id="cloth-counted"></p>
+            <div class="mp-result-compare cloth-split" id="cloth-split" style="display: none;">
+              <div class="mp-compare-box mp-compare-box-wide"><span class="mp-compare-label">Board soak</span><span class="mp-compare-value" id="split-board"></span></div>
+              <div class="mp-compare-box mp-compare-box-wide"><span class="mp-compare-label">Mat and cloth</span><span class="mp-compare-value" id="split-cloth"></span></div>
+            </div>
             <p class="cloth-result-sub"><span id="cloth-resin-ratio"></span></p>
 
             <div class="mp-result-compare">
@@ -449,7 +454,7 @@
               <div class="mp-compare-box mp-compare-box-wide"><span class="mp-compare-label">Estimated Cost</span><span class="mp-compare-value" id="estimated-cost"></span></div>
             </div>
 
-            <p class="mp-compare-value-sub" id="cloth-estimates-note">Cloth-to-resin ratios, resin weight and working time are typical shop figures and ChemCalc estimates, not a maker's numbers. Check your resin's data sheet for its own ratios and pot life.</p>
+            <p class="mp-compare-value-sub" id="cloth-estimates-note">Cloth-to-resin ratios, resin weight and working time are typical shop figures and ChemCalc estimates, not a maker's numbers. Check your resin's data sheet for its own ratios and pot life. Board soak amounts are supplier figures at the high end; dry or rough boards can take more.</p>
 
             <p class="mp-compare-value-sub" id="cost-hint" style="display:none;">Estimated cost includes hardener/catalyst, priced at your entered resin cost per unit.</p>
 
@@ -465,6 +470,9 @@
 
             <!-- Real calculateResin() output as full labeled sentences, visually hidden but announced to assistive tech; read by the email copy. -->
             <p id="clothEmailVolume" class="sr-only">Total resin needed: &mdash;</p>
+            <p id="clothEmailCounted" class="sr-only"></p>
+            <p id="clothEmailBoard" class="sr-only" style="display:none;"></p>
+            <p id="clothEmailCloth" class="sr-only" style="display:none;"></p>
             <p id="clothEmailRatio" class="sr-only">Average Cloth to Resin Ratio: &mdash;</p>
             <p id="clothEmailWeight" class="sr-only">Resin Weight: &mdash;</p>
             <p id="clothEmailHardener" class="sr-only" style="display:none;">Resin : Hardener: &mdash;</p>
@@ -756,7 +764,7 @@
         }
 
         document.addEventListener("DOMContentLoaded", function() {
-            injectEmailCaptureUI('clothEmailCapture', 'Fiberglass Cloth Saturation', ['clothEmailVolume', 'clothEmailRatio', 'clothEmailWeight', 'clothEmailHardener', 'clothEmailWorkingTime', 'clothEmailCost', 'cost-hint', 'clothEmailMekp', 'cloth-estimates-note'], 'clothcalcEmailRecap');
+            injectEmailCaptureUI('clothEmailCapture', 'Fiberglass Cloth Saturation', ['clothEmailVolume', 'clothEmailCounted', 'clothEmailBoard', 'clothEmailCloth', 'clothEmailRatio','clothEmailWeight', 'clothEmailHardener', 'clothEmailWorkingTime', 'clothEmailCost', 'cost-hint', 'clothEmailMekp', 'cloth-estimates-note'], 'clothcalcEmailRecap');
         });
     </script>
     <script src="affiliate_links.js"></script>

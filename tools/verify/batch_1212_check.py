@@ -225,7 +225,8 @@ def b4(p):
 
 
 CLOTH_NOTE = ("Cloth-to-resin ratios, resin weight and working time are typical shop figures and ChemCalc estimates, not a maker's numbers. "
-              "Check your resin's data sheet for its own ratios and pot life.")
+              "Check your resin's data sheet for its own ratios and pot life. Board soak amounts are supplier figures at the high end; "
+              "dry or rough boards can take more.")
 
 @section("B5")
 def b5(p):

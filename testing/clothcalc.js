@@ -35,6 +35,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const surfaceSelect = document.getElementById("surface");
   const sidesGroup = document.getElementById("sides-group");
   const sidesButtons = Array.from(document.querySelectorAll('.mp-unit-btn[data-sides]'));
+  const countedEl = document.getElementById("cloth-counted");
+  const splitEl = document.getElementById("cloth-split");
+  const splitBoardEl = document.getElementById("split-board");
+  const splitClothEl = document.getElementById("split-cloth");
+  const clothEmailCountedEl = document.getElementById("clothEmailCounted");
+  const clothEmailBoardEl = document.getElementById("clothEmailBoard");
+  const clothEmailClothEl = document.getElementById("clothEmailCloth");
 
   // The tip on telling which mat is in hand, for each unit system.
   const MAT_TIPS = {
@@ -712,6 +719,29 @@ document.addEventListener("DOMContentLoaded", () => {
     return `${line.charAt(0).toUpperCase()}${line.slice(1)} to see your answer.`;
   }
 
+  // One sentence naming what was entered: the areas and their size, the layers in order, and what they go on.
+  function countedSentence(count, size, layerKeys, surface, sides) {
+    const runs = [];
+    layerKeys.forEach((key) => {
+      const last = runs[runs.length - 1];
+      if (last && last.key === key) last.n += 1;
+      else runs.push({ key: key, n: 1 });
+    });
+    const layerText = runs.map((run) => `${run.n} ${run.n === 1 ? "layer" : "layers"} of ${materialData[run.key].name}`).join(", then ");
+    const soaked = surfaceData[surface].soaks ? `, ${sides === 2 ? "both sides" : "one side"} soaked` : "";
+    return `For ${count} ${count === 1 ? "area" : "areas"} of ${size}: ${layerText} on ${surfaceData[surface].name}${soaked}.`;
+  }
+
+  // One part of the total in its box, with its own catalyst or hardener under it. Returns the same as one line of text.
+  function setSplitPart(el, name, liters, extra, resultUnit, system) {
+    setVolumeText(el, liters, resultUnit, system);
+    const sub = document.createElement("span");
+    sub.className = "mp-compare-value-sub";
+    sub.textContent = extra;
+    el.appendChild(sub);
+    return `${name}: ${formatDisplayVolume(liters, resultUnit, system)}, ${extra}`;
+  }
+
   // Shows that line where the answer goes, and leaves no amount on screen, in print, in the email or in the queued log.
   function showMissing(line) {
     missingEl.textContent = line;
@@ -923,6 +953,28 @@ document.addEventListener("DOMContentLoaded", () => {
     setVolumeText(resinVolumeEl, heroVolumeLiters, resultUnit, selectedSystem);
     clothEmailVolumeEl.textContent = "Total resin needed: " + formatDisplayVolume(heroVolumeLiters, resultUnit, selectedSystem);
 
+    // Right under the total: what was counted and, where a board soaks, the two pots that make up the total.
+    const sentence = countedSentence(count, `${lengthVal.trim()} x ${widthVal.trim()} ${units}`,
+      Array.from(layers).map(l => l.querySelector(".material-type").value), surface, sides);
+    countedEl.textContent = sentence;
+    clothEmailCountedEl.textContent = sentence;
+
+    // Under each pot: its MEKP, or for epoxy its resin and hardener.
+    const potExtra = (resinKg, potLiters) => {
+      const resinLiters = resinKg / resinInfo.density;
+      if (resinType !== "epoxy") return `MEKP ${(resinLiters * 1000 * (mekpPercentage / 100) * resinInfo.density / mekpDensity).toFixed(1)} mL`;
+      return `resin ${volumeParts(resinLiters, resultUnit, selectedSystem).primary} : hardener ${volumeParts(potLiters - resinLiters, resultUnit, selectedSystem).primary}`;
+    };
+    const splitLines = soaks ? [
+      setSplitPart(splitBoardEl, "Board soak", boardHeroLiters, potExtra(boardResinKg, boardHeroLiters), resultUnit, selectedSystem),
+      setSplitPart(splitClothEl, "Mat and cloth", clothHeroLiters, potExtra(clothResinKg, clothHeroLiters), resultUnit, selectedSystem)
+    ] : [];
+    splitEl.style.display = soaks ? "" : "none";
+    [clothEmailBoardEl, clothEmailClothEl].forEach((el, i) => {
+      el.textContent = splitLines[i] || "";
+      el.style.display = soaks ? "block" : "none";
+    });
+
     // Resin Weight box: epoxy shows the combined weight labelled "Total Resin Weight"; polyester/vinylester show the base resin weight labelled "Resin Weight".
     const totalResinWeightKg = (resinType === "epoxy") ? (totalResinKg + hardenerWeightKg) : totalResinKg;
     if (resinWeightLabelEl) resinWeightLabelEl.textContent = (resinType === "epoxy") ? "Total Resin Weight" : "Resin Weight";
@@ -1089,7 +1141,7 @@ document.addEventListener("DOMContentLoaded", () => {
           { label: 'Resin Type', value: resinText || '—' },
           { label: 'Temperature', value: tempText }
         ],
-        primary: { label: 'Total resin needed', value: resinVolumeEl.textContent || '—', unit: null, sub: clothResinRatioEl.textContent },
+        primary: { label: 'Total resin needed', value: resinVolumeEl.textContent || '—', unit: null, lines: [sentence].concat(splitLines), sub: clothResinRatioEl.textContent },
         compare: [
           { label: resinWeightLabelEl ? resinWeightLabelEl.textContent : 'Resin Weight', value: resinWeightEl.textContent || '—' },
           { label: 'Working Time', value: workingTimeEl.textContent || '—' },

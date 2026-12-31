@@ -630,6 +630,10 @@ main.mp-calc-app{
 }
 .cloth-result-sub{font-size:.85rem;color:rgba(255,255,255,.75);margin:.5rem 0 0;line-height:1.4;}
 
+/* What was entered, in a sentence right under the total, and the two pots that make it up. */
+.cloth-result-counted{font-size:.95rem;font-weight:600;color:#fff;margin:.6rem 0 0;line-height:1.45;}
+.cloth-split{margin:.75rem 0 0;}
+
 /* The line naming what is still to be picked: alone in the results body, where the answer goes. */
 .cloth-missing{display:none;font-size:1rem;font-weight:600;line-height:1.45;color:var(--chrome-signal-400);margin:0;}
 #results.is-waiting .cloth-missing{display:block;}
