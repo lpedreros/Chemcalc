@@ -49,7 +49,7 @@
     paint: function () {
       var named = function (slot, plain) {
         var own = (byId(slot + 'Label') || {}).textContent || '';
-        return /Activator/.test(own) ? 'Activator' : /^Curing/.test(own) ? 'Curing Sol.' : plain;
+        return /Activator/.test(own) ? 'Activator' : /^Curing/.test(own) ? 'Curing Solution' : plain;
       };
       var guidance = ['reducerChoiceNote', 'resultRangeNote'].some(function (id) { var el = byId(id); return seen(el) && !!el.textContent.trim(); });
       var gap = byId('resultReducerNote');
