@@ -129,7 +129,7 @@ def switch(br, p):
     p.click('.mp-unit-btn[data-system="imperial"]')
     b.check("...and coming back", p.ev(PICKS) == [""], p.ev(PICKS))
     b.check("the tip on telling the mat follows the unit system",
-            tip == "Cut a 10 x 10 cm square and weigh it. 450 gsm mat weighs 4.5 grams."
+            tip == "Not sure which mat you have? Cut a 10 x 10 cm square and weigh it. 450 gsm mat weighs 4.5 grams."
             and p.text("cloth-mat-tip").startswith("Not sure which mat you have? Cut a 12 x 12 inch square"), tip)
     b.check("switch: no page errors", p.errs() == [], p.errs())
 

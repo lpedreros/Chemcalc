@@ -46,7 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // The tip on telling which mat is in hand, for each unit system.
   const MAT_TIPS = {
     imperial: "Not sure which mat you have? Cut a 12 x 12 inch square and weigh it. Chopped strand mat is named for that weight: 3/4 oz, 1.5 oz or 2 oz.",
-    metric: "Cut a 10 x 10 cm square and weigh it. 450 gsm mat weighs 4.5 grams."
+    metric: "Not sure which mat you have? Cut a 10 x 10 cm square and weigh it. 450 gsm mat weighs 4.5 grams."
   };
 
   // Result Elements
