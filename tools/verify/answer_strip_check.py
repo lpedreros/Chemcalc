@@ -180,7 +180,7 @@ def awlgrip(br, p):
     b.check("awlgrip: a temperature outside the maker's application range is a caution", strip(p)["caution"], (p.text("resultRangeNote"), strip(p)))
     p.setv("awlgripTemp", "77"); p.setv("paintType", "awlgriphdtclear", ("change",))
     labels = [x[0] for x in strip(p)["parts"]]
-    b.check("awlgrip HDT Clear: the parts carry the page's words", labels == ["Base", "Curing Sol.", "Activator"], labels)
+    b.check("awlgrip HDT Clear: the parts carry the page's words", labels == ["Base", "Curing Solution", "Activator"], labels)
     start(br, p, "awlgrip", "phone")
     br.ws.call("Emulation.setDeviceMetricsOverride", {"width": 320, "height": 640, "deviceScaleFactor": 1, "mobile": True})
     to_last_field(p)

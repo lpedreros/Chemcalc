@@ -5,7 +5,8 @@
     python tools/verify/full_run.py --changed [REV]   run only the checks that read a file changed since REV (default origin/clear-testing) and
                                                       print their results; nothing is written
     python tools/verify/full_run.py --only NAME ...   run the named checks and print their results; nothing is written. It exits with a
-                                                      message, and runs nothing, when a name is not a check or no name is given
+                                                      message, and runs nothing, when a name is not a check or no name is given. On this
+                                                      PC it adds the sitemap date rule when a page or the sitemap differs from origin/clear-testing
     python tools/verify/full_run.py --list            print every check name
     python tools/verify/full_run.py --matrix          print every job of .github/workflows/checks.yml with all its checks as a GitHub matrix, and
                                                       run=true; fails when a check is in no job
@@ -281,6 +282,17 @@ def changed_files(base):
     return {p: s for p, s in sorted(out.items()) if p and not p.startswith("Claude outputs/") and p != "tools/verify/last_full_run.md"}
 
 
+def date_rule_run(only):
+    """The sitemap date rule for a --only run on this PC: one run of batch_1213_check's DATES section when a page or the sitemap differs
+    from origin/clear-testing and batch_1213_check is not named, else nothing."""
+    if "batch_1213_check" in only or os.environ.get("GITHUB_ACTIONS"):
+        return []
+    base = "origin/clear-testing" if git("rev-parse", "--verify", "-q", "origin/clear-testing") else "HEAD"
+    if not any(re.fullmatch(r"testing/[^/]+\.html|testing/sitemap\.xml", path) for path in changed_files(base)):
+        return []
+    return [("batch_1213_check", [sys.executable, str(VERIFY / "batch_1213_check.py"), "--only", "DATES"], REPO, {})]
+
+
 def last_good(path):
     """The nearest commit at or behind HEAD that a push run of Checks succeeded for, from the file holding GitHub's list of runs; None
     when the file cannot be read or names no such commit."""
@@ -420,6 +432,8 @@ def main():
     commit = git("rev-parse", "HEAD")
     changed_now = [l for l in git("status", "--porcelain").splitlines() if "Claude outputs/" not in l and "last_full_run.md" not in l]
     todo = [c for c in every if only is None or c[0] in only]
+    if args[:1] == ["--only"]:
+        todo += date_rule_run(only)
     order = {c[0]: i for i, c in enumerate(every)}
     seconds = last_seconds()
     queue = sorted(todo, key=lambda c: -seconds.get(c[0], 0)) if jobs > 1 else todo

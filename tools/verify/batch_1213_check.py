@@ -8,12 +8,13 @@ server's size limit), print (one page); spray and 545 are unchanged.
 The cloth calculator takes its starting units from the page: a page that opens in Celsius is read as Celsius.
 After Back, every calculator comes up fresh and the unit buttons and the math agree.
 Every sitemap lastmod follows the date rule: it moves when visible content changes, not for code, style or the menu.
+A change to a page that is not committed counts as made today.
 
 CHEMCALC_SITE points it at another tree. DevTools port 9377.
 """
 import sys
 sys.dont_write_bytecode = True
-import base64, html.parser, http.server, json, re, subprocess, sys, threading, time, xml.etree.ElementTree as ET
+import base64, datetime, html.parser, http.server, json, re, subprocess, sys, threading, time, xml.etree.ElementTree as ET
 
 import batch_1212_check as b
 import save_in_place_check as sip
@@ -150,13 +151,22 @@ def git(*args):
 
 
 def last_text_change(path):
-    """(date of the newest commit that changed the page's visible text, date of the newest commit that changed the file)."""
+    """(day of the newest change to the page's visible text, day of the newest change to the file): the commit's day, or today for a
+    change that is not committed."""
     log = [line.split() for line in git("log", "--format=%H %cs", "--", path).splitlines()]
+    today = datetime.date.today().isoformat()
+    if not log:
+        return today, today
+    filed = log[0][1]
+    if git("status", "--porcelain", "--", path).strip():
+        if visible((REPO / path).read_text(encoding="utf-8")) != visible(git("show", "HEAD:" + path)):
+            return today, today
+        filed = today
     for commit, day in log:
         now, before = git("show", "%s:%s" % (commit, path)), git("show", "%s^:%s" % (commit, path))
         if now is None or before is None or visible(now) != visible(before):
-            return day, log[0][1]
-    return log[-1][1], log[0][1]
+            return day, filed
+    return log[-1][1], filed
 
 
 def dates(br, p, base):
