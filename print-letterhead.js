@@ -73,6 +73,8 @@
     valueP.appendChild(document.createTextNode(config.primary.value || '—'));
     if (config.primary.unit) valueP.appendChild(el('span', 'unit', config.primary.unit));
     primary.appendChild(valueP);
+    // Lines of their own under the value, when the calculator passes any
+    (config.primary.lines || []).forEach(function (line) { primary.appendChild(el('p', 'print-lh-primary-sub', line)); });
     if (config.primary.sub) primary.appendChild(el('p', 'print-lh-primary-sub', config.primary.sub));
     host.appendChild(primary);
 

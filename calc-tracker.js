@@ -137,6 +137,13 @@ function logCalculation(calculator, inputs, results, immediate = false) {
   _logTimer = setTimeout(doInsert, 13000); // 13-second debounce
 }
 
+// ── Cancel a queued log ──────────────────────────────────────
+// Drops the row still waiting out its 13 seconds, for a page that has stopped showing that answer.
+function cancelCalculation() {
+  if (_logTimer) clearTimeout(_logTimer);
+  _logTimer = null;
+}
+
 // ── Mark email captured ──────────────────────────────────────
 // Updates the most recent event row for this session to flip email_captured = true.
 async function markEmailCaptured() {

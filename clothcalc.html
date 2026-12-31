@@ -36,7 +36,7 @@
       "url": "https://chemcalc.co/clothcalc.html",
       "author": { "@type": "Person", "@id": "https://chemcalc.co/#founder", "name": "Leonardo Williams", "url": "https://chemcalc.co/about.html" },
       "publisher": { "@type": "Organization", "@id": "https://chemcalc.co/#organization", "name": "ChemCalc", "url": "https://chemcalc.co/" },
-      "dateModified": "2026-12-12",
+      "dateModified": "2026-12-30",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "All",
       "browserRequirements": "Requires JavaScript. Tested on modern browsers.",
@@ -306,6 +306,11 @@
                 </select>
               </div>
             </div>
+            <div class="mp-input-group cloth-count">
+              <label class="mp-input-label" for="area-count">How many this size?</label>
+              <input autocomplete="off" type="number" class="mp-input" id="area-count" value="1" min="1" step="1" inputmode="numeric" aria-describedby="area-count-hint">
+              <p class="mp-field-hint" id="area-count-hint">Two boards the same size? Enter 2. Two mats on one board? That&rsquo;s two layers, below.</p>
+            </div>
           </section>
 
           <!-- Material Layers -->
@@ -314,7 +319,7 @@
               <span class="mp-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></span>
               <div>
                 <h2 class="mp-field-title">Material Layers</h2>
-                <p class="mp-field-hint">Add one entry per ply in your laminate schedule.</p>
+                <p class="mp-field-hint">Add one layer for each mat or cloth you stack on the same spot.</p>
               </div>
             </div>
             <div id="layers-container">
@@ -326,8 +331,9 @@
                 </div>
                 <label class="sr-only" for="material-type-1">Material type</label>
                 <select autocomplete="off" id="material-type-1" class="mp-select material-type">
+                  <option value="" selected>Pick your mat or cloth</option>
                   <!-- Imperial Options -->
-                  <option value="csm_0.75" selected>CSM (0.75 oz/sq ft)</option>
+                  <option value="csm_0.75">CSM (0.75 oz/sq ft)</option>
                   <option value="csm_1.5">CSM (1.5 oz/sq ft)</option>
                   <option value="csm_2.0">CSM (2.0 oz/sq ft)</option>
                   <option value="wr_18">Woven Roving (18 oz/sq yd)</option>
@@ -358,6 +364,32 @@
               </div>
             </div>
             <button type="button" id="add-layer-btn" class="cloth-add-btn">+ Add Layer</button>
+            <p class="mp-field-hint cloth-mat-tip" id="cloth-mat-tip">Not sure which mat you have? Cut a 12 x 12 inch square and weigh it. Chopped strand mat is named for that weight: 3/4 oz, 1.5 oz or 2 oz.</p>
+          </section>
+
+          <!-- What it goes on -->
+          <section class="mp-card mp-card--compact mp-field-card mp-field-card--wide" id="surfaceCard">
+            <div class="mp-field-head">
+              <span class="mp-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="14" width="20" height="6" rx="1"/><path d="M12 3v7"/><path d="m9 7 3 3 3-3"/></svg></span>
+              <div>
+                <h2 class="mp-field-title">What are you laying it on?</h2>
+                <p class="mp-field-hint">Bare board soaks up resin of its own.</p>
+              </div>
+            </div>
+            <label class="sr-only" for="surface">What are you laying it on?</label>
+            <select autocomplete="off" id="surface" class="mp-select">
+              <option value="" selected>Pick one</option>
+              <option value="cured">Cured fiberglass, gelcoat or a mold</option>
+              <option value="foam">Coosa or foam board</option>
+              <option value="plywood">Bare plywood</option>
+            </select>
+            <div class="mp-input-group cloth-sides" id="sides-group" style="display: none;">
+              <span class="mp-input-label" id="sides-label">Sides you&rsquo;re soaking</span>
+              <div class="mp-unit-toggle cloth-sides-toggle" role="group" aria-labelledby="sides-label">
+                <button type="button" class="mp-unit-btn" data-sides="1" aria-pressed="true">One side</button>
+                <button type="button" class="mp-unit-btn" data-sides="2" aria-pressed="false">Both sides</button>
+              </div>
+            </div>
           </section>
 
           <!-- Cost Estimation -->
@@ -396,6 +428,7 @@
           <h2>Resin Results</h2>
         </div>
         <div class="mp-results-body card-body">
+          <p class="cloth-missing" id="cloth-missing" role="status"></p>
           <div class="cloth-result-unit-row d-print-none">
             <label class="sr-only" for="result-volume-unit">Volume unit</label>
             <select autocomplete="off" id="result-volume-unit" class="mp-select mp-select-compact">
@@ -406,6 +439,11 @@
           <div id="results-content">
             <p class="mp-result-label">Total resin needed</p>
             <p class="cloth-result-hero"><span id="resin-volume">&mdash;</span></p>
+            <p class="cloth-result-counted" id="cloth-counted"></p>
+            <div class="mp-result-compare cloth-split" id="cloth-split" style="display: none;">
+              <div class="mp-compare-box mp-compare-box-wide"><span class="mp-compare-label">Board soak</span><span class="mp-compare-value" id="split-board"></span></div>
+              <div class="mp-compare-box mp-compare-box-wide"><span class="mp-compare-label">Mat and cloth</span><span class="mp-compare-value" id="split-cloth"></span></div>
+            </div>
             <p class="cloth-result-sub"><span id="cloth-resin-ratio"></span></p>
 
             <div class="mp-result-compare">
@@ -416,7 +454,7 @@
               <div class="mp-compare-box mp-compare-box-wide"><span class="mp-compare-label">Estimated Cost</span><span class="mp-compare-value" id="estimated-cost"></span></div>
             </div>
 
-            <p class="mp-compare-value-sub" id="cloth-estimates-note">Cloth-to-resin ratios, resin weight and working time are typical shop figures and ChemCalc estimates, not a maker's numbers. Check your resin's data sheet for its own ratios and pot life.</p>
+            <p class="mp-compare-value-sub" id="cloth-estimates-note">Cloth-to-resin ratios, resin weight and working time are typical shop figures and ChemCalc estimates, not a maker's numbers. Check your resin's data sheet for its own ratios and pot life. Board soak amounts are supplier figures at the high end; dry or rough boards can take more.</p>
 
             <p class="mp-compare-value-sub" id="cost-hint" style="display:none;">Estimated cost includes hardener/catalyst, priced at your entered resin cost per unit.</p>
 
@@ -432,6 +470,9 @@
 
             <!-- Real calculateResin() output as full labeled sentences, visually hidden but announced to assistive tech; read by the email copy. -->
             <p id="clothEmailVolume" class="sr-only">Total resin needed: &mdash;</p>
+            <p id="clothEmailCounted" class="sr-only"></p>
+            <p id="clothEmailBoard" class="sr-only" style="display:none;"></p>
+            <p id="clothEmailCloth" class="sr-only" style="display:none;"></p>
             <p id="clothEmailRatio" class="sr-only">Average Cloth to Resin Ratio: &mdash;</p>
             <p id="clothEmailWeight" class="sr-only">Resin Weight: &mdash;</p>
             <p id="clothEmailHardener" class="sr-only" style="display:none;">Resin : Hardener: &mdash;</p>
@@ -462,16 +503,17 @@
   <!-- ===== HOW IT WORKS: the same "How to Use" text as the Help (?) dialog, shown on the page ===== -->
   <section class="mp-card mp-card--roomy mp-prose calc-howto" id="how-it-works" aria-labelledby="howItWorksTitle">
     <h2 id="howItWorksTitle">How to Use the Fiberglass Cloth Calculator</h2>
-    <p>This calculator tells you exactly how much resin and hardener you need to wet out a given area of fiberglass cloth. It accounts for cloth type, resin system, and temperature so you don&rsquo;t over- or under-mix.</p>
+    <p>This calculator tells you about how much resin and hardener you need to wet out a given area of fiberglass cloth. It accounts for cloth type, resin system, and temperature so you don&rsquo;t over- or under-mix.</p>
     <ol>
       <li><strong>Choose your measurement system</strong> &mdash; Select Imperial (ft&sup2;, &deg;F) or Metric (m&sup2;, &deg;C).</li>
-      <li><strong>Enter dimensions</strong> &mdash; Input length and width of the area you&rsquo;re laminating.</li>
+      <li><strong>Enter dimensions</strong> &mdash; Input length and width of the area you&rsquo;re laminating, and how many this size.</li>
       <li><strong>Select resin type</strong> &mdash; Polyester, Vinylester, or Epoxy. For epoxy, also choose your mix ratio.</li>
-      <li><strong>Add material layers</strong> &mdash; Select cloth weight/type for each layer. Click &ldquo;+ Add Layer&rdquo; for multi-layer laminates.</li>
+      <li><strong>Add material layers</strong> &mdash; Pick the mat or cloth for every layer; there is no answer until each one is picked. Click &ldquo;+ Add Layer&rdquo; for multi-layer laminates.</li>
+      <li><strong>Choose what it goes on</strong> &mdash; Cured fiberglass, gelcoat or a mold, Coosa or foam board, or bare plywood. For a board, also choose one side or both.</li>
       <li><strong>Enter resin price (optional)</strong> &mdash; Add a price per unit to get a material cost estimate.</li>
       <li><strong>Read the result</strong> &mdash; Resin and hardener amounts update automatically.</li>
     </ol>
-    <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-12-12">December 12, 2026</time>.</p>
+    <p class="calc-byline">Written by <a href="about.html">Leonardo Williams</a>, founder of ChemCalc. Last reviewed <time datetime="2026-12-30">December 30, 2026</time>.</p>
   </section>
 
   <!-- Tips & Safety / Other Calculators -->
@@ -573,12 +615,13 @@
     <!-- GUEST (NOT LOGGED IN) CONTENT -->
     <div class="help-modal-section" id="helpContentGuest">
       <h3 class="modal-title">How to Use the Fiberglass Cloth Calculator</h3>
-      <p class="help-modal-pitch">This calculator tells you exactly how much resin and hardener you need to wet out a given area of fiberglass cloth. It accounts for cloth type, resin system, and temperature so you don&rsquo;t over- or under-mix.</p>
+      <p class="help-modal-pitch">This calculator tells you about how much resin and hardener you need to wet out a given area of fiberglass cloth. It accounts for cloth type, resin system, and temperature so you don&rsquo;t over- or under-mix.</p>
       <ol class="help-modal-steps">
         <li><strong>Choose your measurement system</strong> &mdash; Select Imperial (ft&sup2;, &deg;F) or Metric (m&sup2;, &deg;C).</li>
-        <li><strong>Enter dimensions</strong> &mdash; Input length and width of the area you&rsquo;re laminating.</li>
+        <li><strong>Enter dimensions</strong> &mdash; Input length and width of the area you&rsquo;re laminating, and how many this size.</li>
         <li><strong>Select resin type</strong> &mdash; Polyester, Vinylester, or Epoxy. For epoxy, also choose your mix ratio.</li>
-        <li><strong>Add material layers</strong> &mdash; Select cloth weight/type for each layer. Click &ldquo;+ Add Layer&rdquo; for multi-layer laminates.</li>
+        <li><strong>Add material layers</strong> &mdash; Pick the mat or cloth for every layer; there is no answer until each one is picked. Click &ldquo;+ Add Layer&rdquo; for multi-layer laminates.</li>
+        <li><strong>Choose what it goes on</strong> &mdash; Cured fiberglass, gelcoat or a mold, Coosa or foam board, or bare plywood. For a board, also choose one side or both.</li>
         <li><strong>Enter resin price (optional)</strong> &mdash; Add a price per unit to get a material cost estimate.</li>
         <li><strong>Read the result</strong> &mdash; Resin and hardener amounts update automatically.</li>
       </ol>
@@ -590,12 +633,13 @@
     <!-- FREE USER CONTENT -->
     <div class="help-modal-section" id="helpContentFree">
       <h3 class="modal-title">How to Use the Fiberglass Cloth Calculator</h3>
-      <p class="help-modal-pitch">This calculator tells you exactly how much resin and hardener you need to wet out a given area of fiberglass cloth. It accounts for cloth type, resin system, and temperature so you don&rsquo;t over- or under-mix.</p>
+      <p class="help-modal-pitch">This calculator tells you about how much resin and hardener you need to wet out a given area of fiberglass cloth. It accounts for cloth type, resin system, and temperature so you don&rsquo;t over- or under-mix.</p>
       <ol class="help-modal-steps">
         <li><strong>Choose your measurement system</strong> &mdash; Select Imperial (ft&sup2;, &deg;F) or Metric (m&sup2;, &deg;C).</li>
-        <li><strong>Enter dimensions</strong> &mdash; Input length and width of the area you&rsquo;re laminating.</li>
+        <li><strong>Enter dimensions</strong> &mdash; Input length and width of the area you&rsquo;re laminating, and how many this size.</li>
         <li><strong>Select resin type</strong> &mdash; Polyester, Vinylester, or Epoxy. For epoxy, also choose your mix ratio.</li>
-        <li><strong>Add material layers</strong> &mdash; Select cloth weight/type for each layer. Click &ldquo;+ Add Layer&rdquo; for multi-layer laminates.</li>
+        <li><strong>Add material layers</strong> &mdash; Pick the mat or cloth for every layer; there is no answer until each one is picked. Click &ldquo;+ Add Layer&rdquo; for multi-layer laminates.</li>
+        <li><strong>Choose what it goes on</strong> &mdash; Cured fiberglass, gelcoat or a mold, Coosa or foam board, or bare plywood. For a board, also choose one side or both.</li>
         <li><strong>Enter resin price (optional)</strong> &mdash; Add a price per unit to get a material cost estimate.</li>
         <li><strong>Read the result</strong> &mdash; Resin and hardener amounts update automatically.</li>
       </ol>
@@ -608,7 +652,7 @@
     <div class="help-modal-section" id="helpContentPro">
       <h3 class="modal-title">Fiberglass Cloth Calculator &mdash; Pro Quick Reference</h3>
       <ul class="help-modal-bullets">
-        <li><strong>Resin-to-cloth ratio:</strong> Approximately 1:1 by weight for hand layup (varies by cloth weight).</li>
+        <li><strong>Resin to cloth by weight:</strong> chopped strand mat 3:1, woven roving 2.5:1, 1708 and 1808 1.8:1, cloth 1.4:1, carbon and Kevlar 1.5:1.</li>
         <li><strong>Epoxy mix ratio:</strong> Check your resin&rsquo;s TDS &mdash; West System 5:1 and 3:1 are pre-loaded.</li>
         <li><strong>Polyester/Vinylester:</strong> Use the MEKP Calculator for exact catalyst amounts.</li>
         <li><strong>Price estimate:</strong> Enter resin cost per unit to get a material cost &mdash; useful for job estimates.</li>
@@ -723,7 +767,7 @@
         }
 
         document.addEventListener("DOMContentLoaded", function() {
-            injectEmailCaptureUI('clothEmailCapture', 'Fiberglass Cloth Saturation', ['clothEmailVolume', 'clothEmailRatio', 'clothEmailWeight', 'clothEmailHardener', 'clothEmailWorkingTime', 'clothEmailCost', 'cost-hint', 'clothEmailMekp', 'cloth-estimates-note'], 'clothcalcEmailRecap');
+            injectEmailCaptureUI('clothEmailCapture', 'Fiberglass Cloth Saturation', ['clothEmailVolume', 'clothEmailCounted', 'clothEmailBoard', 'clothEmailCloth', 'clothEmailRatio','clothEmailWeight', 'clothEmailHardener', 'clothEmailWorkingTime', 'clothEmailCost', 'cost-hint', 'clothEmailMekp', 'cloth-estimates-note'], 'clothcalcEmailRecap');
         });
     </script>
     <script src="affiliate_links.js"></script>

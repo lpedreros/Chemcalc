@@ -29,6 +29,25 @@ document.addEventListener("DOMContentLoaded", () => {
   const resinCostUnitSelect = document.getElementById("resin-cost-unit");
   const resultSystemSelect = document.getElementById("result-system");
   const resultVolumeUnitSelect = document.getElementById("result-volume-unit");
+  const missingEl = document.getElementById("cloth-missing");
+  const matTipEl = document.getElementById("cloth-mat-tip");
+  const areaCountInput = document.getElementById("area-count");
+  const surfaceSelect = document.getElementById("surface");
+  const sidesGroup = document.getElementById("sides-group");
+  const sidesButtons = Array.from(document.querySelectorAll('.mp-unit-btn[data-sides]'));
+  const countedEl = document.getElementById("cloth-counted");
+  const splitEl = document.getElementById("cloth-split");
+  const splitBoardEl = document.getElementById("split-board");
+  const splitClothEl = document.getElementById("split-cloth");
+  const clothEmailCountedEl = document.getElementById("clothEmailCounted");
+  const clothEmailBoardEl = document.getElementById("clothEmailBoard");
+  const clothEmailClothEl = document.getElementById("clothEmailCloth");
+
+  // The tip on telling which mat is in hand, for each unit system.
+  const MAT_TIPS = {
+    imperial: "Not sure which mat you have? Cut a 12 x 12 inch square and weigh it. Chopped strand mat is named for that weight: 3/4 oz, 1.5 oz or 2 oz.",
+    metric: "Cut a 10 x 10 cm square and weigh it. 450 gsm mat weighs 4.5 grams."
+  };
 
   // Result Elements
   const totalAreaEl = document.getElementById("total-area");
@@ -111,6 +130,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const unitsToSqMeters = { in: 0.00064516, ft: 0.092903, cm: 0.0001, m: 1 };
   const ozSqFtToKgSqM = 0.30515;
+
+  // What the laminate goes on, and the resin a bare surface takes in by weight for each side, in kg per m².
+  // Coosa or foam board: Gurit, Structural Core Processing Guide, page 12: 100 to 300 g/m² before hand layup; the high end is used.
+  // Bare plywood with polyester or vinylester: Fibre Glast, Fundamentals of Composites: "about 3 ounces of resin for each square foot of surface".
+  // Bare plywood with epoxy: West System coating table: 2.87 lb for 90 sq ft of porous surface, 156 g/m².
+  const foamSoak = 0.3;
+  const plywoodSoak = 3 * ozSqFtToKgSqM;
+  const surfaceData = {
+    cured: { name: "cured fiberglass, gelcoat or a mold", soaks: null },
+    foam: { name: "Coosa or foam board", soaks: { polyester: foamSoak, vinylester: foamSoak, epoxy: foamSoak } },
+    plywood: { name: "bare plywood", soaks: { polyester: plywoodSoak, vinylester: plywoodSoak, epoxy: 0.156 } }
+  };
+
   const ozSqYdToKgSqM = 0.033906;
   const gsmToKgSqM = 0.001;
   const kgToLb = window.CC_CONVERT.KG_TO_LB;
@@ -339,39 +371,27 @@ document.addEventListener("DOMContentLoaded", () => {
     updateMaterialOptions();
   }
 
+  // The same mat or cloth in the other unit system: the two lists run in the same order, one to one. No pick stays no pick.
+  function sameMaterialIn(key, system) {
+    const info = materialData[key];
+    if (!info || info.system === system) return key;
+    const listOf = (name) => Object.keys(materialData).filter((k) => materialData[k].system === name);
+    return listOf(system)[listOf(info.system).indexOf(key)] || "";
+  }
+
   function updateMaterialOptions() {
     if (!resultSystemSelect || !layersContainer) return;
     const targetSystem = resultSystemSelect.value;
-    const materialSelects = layersContainer.querySelectorAll('.material-type');
-    materialSelects.forEach(select => {
-      let firstVisibleOptionValue = null;
-      let currentSelectionVisible = false;
-      const currentSelectedValue = select.value;
-      for (let i = 0; i < select.options.length; i++) {
-        const option = select.options[i];
-        const optionValue = option.value;
-        const materialInfo = materialData[optionValue];
-        let isVisible = false;
-        if (materialInfo && materialInfo.system === targetSystem) {
-            isVisible = true;
-        }
+    layersContainer.querySelectorAll('.material-type').forEach(select => {
+      const picked = sameMaterialIn(select.value, targetSystem);
+      Array.from(select.options).forEach(option => {
+        const materialInfo = materialData[option.value];
+        const isVisible = !option.value || (materialInfo && materialInfo.system === targetSystem);
         option.style.display = isVisible ? '' : 'none';
-        if (isVisible) {
-          if (firstVisibleOptionValue === null) {
-            firstVisibleOptionValue = optionValue;
-          }
-          if (optionValue === currentSelectedValue) {
-            currentSelectionVisible = true;
-          }
-        }
-      }
-      if (!currentSelectionVisible && firstVisibleOptionValue) {
-        select.value = firstVisibleOptionValue;
-      }
-      if (firstVisibleOptionValue === null) {
-          console.error("No material options available for the selected system!");
-      }
+      });
+      select.value = picked;
     });
+    if (matTipEl) matTipEl.textContent = MAT_TIPS[targetSystem] || MAT_TIPS.imperial;
   }
 
   function populateResultUnitOptions() {
@@ -465,7 +485,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const newMaterialSelect = newLayer.querySelector('.material-type');
       if (newMaterialSelect) {
-          updateMaterialOptions();
+          newMaterialSelect.value = "";
       }
       const removeBtn = newLayer.querySelector('.remove-layer-btn');
       if (removeBtn) {
@@ -669,8 +689,73 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Dashed-placeholder print letterhead for calculateResin()'s early-return paths (blank/invalid length or width, zero valid layers, missing resin info).
-  function renderEmptyPrintLetterhead() {
+  // The number of areas of this size: a whole number from 1, or null for anything else in the field.
+  function areaCount() {
+    const raw = areaCountInput.value.trim();
+    return /^\d+$/.test(raw) && Number(raw) >= 1 ? Number(raw) : null;
+  }
+
+  // The number of board sides pressed in the toggle.
+  function soakedSides() {
+    const pressed = sidesButtons.find((b) => b.getAttribute('aria-pressed') === 'true');
+    return pressed ? Number(pressed.getAttribute('data-sides')) : 1;
+  }
+
+  // The line naming what is still to be picked or entered before there is an answer, or "" when nothing is.
+  function missingLine(layerKeys, surface, count) {
+    const picks = [];
+    const unpicked = layerKeys.map((key, i) => (materialData[key] ? 0 : i + 1)).filter(Boolean);
+    if (unpicked.length === 1) {
+      picks.push(`the mat for Layer ${unpicked[0]}`);
+    } else if (unpicked.length) {
+      picks.push(`the mat for Layers ${unpicked.slice(0, -1).join(", ")} and ${unpicked[unpicked.length - 1]},`);
+    }
+    if (!surfaceData[surface]) picks.push("what you’re laying it on");
+    const asks = [];
+    if (picks.length) asks.push(`pick ${picks.join(" and ").replace(/,$/, "")}`);
+    if (count === null) asks.push("enter how many this size as a whole number");
+    if (!asks.length) return "";
+    const line = asks.join(", and ");
+    return `${line.charAt(0).toUpperCase()}${line.slice(1)} to see your answer.`;
+  }
+
+  // One sentence naming what was entered: the areas and their size, the layers in order, and what they go on.
+  function countedSentence(count, size, layerKeys, surface, sides) {
+    const runs = [];
+    layerKeys.forEach((key) => {
+      const last = runs[runs.length - 1];
+      if (last && last.key === key) last.n += 1;
+      else runs.push({ key: key, n: 1 });
+    });
+    const layerText = runs.map((run) => `${run.n} ${run.n === 1 ? "layer" : "layers"} of ${materialData[run.key].name}`).join(", then ");
+    const soaked = surfaceData[surface].soaks ? `, ${sides === 2 ? "both sides" : "one side"} soaked` : "";
+    return `For ${count} ${count === 1 ? "area" : "areas"} of ${size}: ${layerText} on ${surfaceData[surface].name}${soaked}.`;
+  }
+
+  // One part of the total in its box, with its own catalyst or hardener under it. Returns the same as one line of text.
+  function setSplitPart(el, name, liters, extra, resultUnit, system) {
+    setVolumeText(el, liters, resultUnit, system);
+    const sub = document.createElement("span");
+    sub.className = "mp-compare-value-sub";
+    sub.textContent = extra;
+    el.appendChild(sub);
+    return `${name}: ${formatDisplayVolume(liters, resultUnit, system)}, ${extra}`;
+  }
+
+  // Shows that line where the answer goes, and leaves no amount on screen, in print, in the email or in the queued log.
+  function showMissing(line) {
+    missingEl.textContent = line;
+    resultsSection.classList.add("is-waiting");
+    resultsSection.style.display = "block";
+    if (affiliateLinksContainer) affiliateLinksContainer.style.display = "none";
+    lastCalculatedResults = null;
+    window._ccLastCalc = null;
+    if (typeof cancelCalculation === 'function') cancelCalculation();
+    renderEmptyPrintLetterhead(line);
+  }
+
+  // Dashed-placeholder print letterhead for the paths with no answer (blank/invalid length or width, something not picked, missing resin info).
+  function renderEmptyPrintLetterhead(line) {
     if (typeof ChemCalcPrintLetterhead === 'undefined') return;
     ChemCalcPrintLetterhead.render({
       docTitle: 'Fiberglass Cloth Saturation Calculator — Mix Results',
@@ -680,7 +765,7 @@ document.addEventListener("DOMContentLoaded", () => {
         { label: 'Resin Type', value: '—' },
         { label: 'Temperature', value: '—' }
       ],
-      primary: { label: 'Total resin needed', value: '—', unit: null, sub: null },
+      primary: { label: 'Total resin needed', value: '—', unit: null, sub: line || null },
       compare: [
         { label: resinWeightLabelEl ? resinWeightLabelEl.textContent : 'Resin Weight', value: '—' },
         { label: 'Working Time', value: '—' },
@@ -694,6 +779,8 @@ document.addEventListener("DOMContentLoaded", () => {
   function calculateResin() {
     updateClothTempAdvisory();
     updateEpoxyHardenerAdvisory();
+    // The sides are asked only for a surface that soaks.
+    sidesGroup.style.display = (surfaceData[surfaceSelect.value] && surfaceData[surfaceSelect.value].soaks) ? "" : "none";
     const lengthVal = lengthInput.value;
     const widthVal = widthInput.value;
     const length = parseFloat(lengthVal);
@@ -714,8 +801,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const areaSqMeters = length * width * (unitsToSqMeters[units] || 0);
-    if (areaSqMeters <= 0) {
+    const oneAreaSqMeters = length * width * (unitsToSqMeters[units] || 0);
+    if (oneAreaSqMeters <= 0) {
         resultsSection.style.display = "none";
         if (affiliateLinksContainer) affiliateLinksContainer.style.display = "none";
         lastCalculatedResults = null;
@@ -726,6 +813,17 @@ document.addEventListener("DOMContentLoaded", () => {
     let totalResinKg = 0;
     let totalClothWeightKg = 0;
     const layers = layersContainer.querySelectorAll(".layer");
+
+    const count = areaCount();
+    const surface = surfaceSelect.value;
+    const missing = missingLine(Array.from(layers).map(l => l.querySelector(".material-type").value), surface, count);
+    if (missing) {
+      showMissing(missing);
+      return;
+    }
+
+    // Everything from here on is for all the areas together.
+    const areaSqMeters = oneAreaSqMeters * count;
     let avgClothResinRatio = 0;
     let validLayers = 0;
 
@@ -770,6 +868,13 @@ document.addEventListener("DOMContentLoaded", () => {
         renderEmptyPrintLetterhead();
         return;
     }
+
+    // The resin the bare board takes in joins the cloth's, on the same area for each soaked side.
+    const soaks = surfaceData[surface].soaks;
+    const sides = soaks ? soakedSides() : 0;
+    const clothResinKg = totalResinKg;
+    const boardResinKg = soaks ? soaks[resinType] * areaSqMeters * sides : 0;
+    totalResinKg = clothResinKg + boardResinKg;
 
     const resinVolumeLiters = totalResinKg / resinInfo.density;
     let hardenerVolumeLiters = 0;
@@ -825,6 +930,7 @@ document.addEventListener("DOMContentLoaded", () => {
       costHintEl.style.display = (resinCost > 0) ? "block" : "none";
     }
 
+    resultsSection.classList.remove("is-waiting");
     resultsSection.style.display = "block";
     totalAreaEl.textContent = `${areaSqMeters.toFixed(2)} m² / ${(areaSqMeters * sqMeterToSqFeet).toFixed(2)} ft²`;
     clothResinRatioEl.textContent = `Average Cloth to Resin Ratio: 1:${avgClothResinRatio.toFixed(2)} by weight`;
@@ -840,8 +946,34 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // "Total Resin Needed" hero: epoxy shows the combined resin+hardener volume; polyester/vinylester show base resin only.
     const heroVolumeLiters = (resinType === "epoxy") ? (resinVolumeLiters + hardenerVolumeLiters) : resinVolumeLiters;
+    // The two parts of that total, each with its own share of the hardener.
+    const heroPerResin = resinVolumeLiters > 0 ? heroVolumeLiters / resinVolumeLiters : 1;
+    const boardHeroLiters = (boardResinKg / resinInfo.density) * heroPerResin;
+    const clothHeroLiters = (clothResinKg / resinInfo.density) * heroPerResin;
     setVolumeText(resinVolumeEl, heroVolumeLiters, resultUnit, selectedSystem);
     clothEmailVolumeEl.textContent = "Total resin needed: " + formatDisplayVolume(heroVolumeLiters, resultUnit, selectedSystem);
+
+    // Right under the total: what was counted and, where a board soaks, the two pots that make up the total.
+    const sentence = countedSentence(count, `${lengthVal.trim()} x ${widthVal.trim()} ${units}`,
+      Array.from(layers).map(l => l.querySelector(".material-type").value), surface, sides);
+    countedEl.textContent = sentence;
+    clothEmailCountedEl.textContent = sentence;
+
+    // Under each pot: its MEKP, or for epoxy its resin and hardener.
+    const potExtra = (resinKg, potLiters) => {
+      const resinLiters = resinKg / resinInfo.density;
+      if (resinType !== "epoxy") return `MEKP ${(resinLiters * 1000 * (mekpPercentage / 100) * resinInfo.density / mekpDensity).toFixed(1)} mL`;
+      return `resin ${volumeParts(resinLiters, resultUnit, selectedSystem).primary} : hardener ${volumeParts(potLiters - resinLiters, resultUnit, selectedSystem).primary}`;
+    };
+    const splitLines = soaks ? [
+      setSplitPart(splitBoardEl, "Board soak", boardHeroLiters, potExtra(boardResinKg, boardHeroLiters), resultUnit, selectedSystem),
+      setSplitPart(splitClothEl, "Mat and cloth", clothHeroLiters, potExtra(clothResinKg, clothHeroLiters), resultUnit, selectedSystem)
+    ] : [];
+    splitEl.style.display = soaks ? "" : "none";
+    [clothEmailBoardEl, clothEmailClothEl].forEach((el, i) => {
+      el.textContent = splitLines[i] || "";
+      el.style.display = soaks ? "block" : "none";
+    });
 
     // Resin Weight box: epoxy shows the combined weight labelled "Total Resin Weight"; polyester/vinylester show the base resin weight labelled "Resin Weight".
     const totalResinWeightKg = (resinType === "epoxy") ? (totalResinKg + hardenerWeightKg) : totalResinKg;
@@ -906,6 +1038,9 @@ document.addEventListener("DOMContentLoaded", () => {
         resinType, epoxyMixRatio,
         temp, isFahrenheit,
         layers: Array.from(layers).map(l => l.querySelector(".material-type").value),
+        areas: count,
+        surface,
+        sides,
         totalAreaSqM: areaSqMeters,
         resinVolumeLiters,
         hardenerVolumeLiters,
@@ -933,6 +1068,9 @@ document.addEventListener("DOMContentLoaded", () => {
         epoxyMixRatio: (resinType === 'epoxy') ? epoxyMixRatio : null,
         temperature:   { value: temp, unit: (isFahrenheit ? CC.F : CC.C), base: tempCForWorkingTime, baseUnit: CC.C },
         layers:        Array.from(layers).map(l => l.querySelector('.material-type').value),
+        areas:         count,
+        surface:       surface,
+        sides:         soaks ? sides : null,
         resultSystem:  selectedSystem,
         resultUnit:    resultVolUnitMap[resultUnit]
       };
@@ -940,7 +1078,10 @@ document.addEventListener("DOMContentLoaded", () => {
         // Epoxy: the combined (resin + hardener) amounts shown in the hero/weight boxes; the base-resin-only amounts are logged under the "hardener" field.
         resinVolume:   { value: heroVolumeLiters, unit: CC.L },
         resinWeight:   { value: totalResinWeightKg, unit: CC.KG },
-        hardener:      (resinType === 'epoxy') ? {
+        // The two parts of resinVolume; boardSoak is null where nothing soaks in.
+        boardSoak:     soaks ? { value: boardHeroLiters, unit: CC.L } : null,
+        matAndCloth:   { value: clothHeroLiters, unit: CC.L },
+        hardener:     (resinType === 'epoxy') ? {
           resinVolume:    { value: resinVolumeLiters, unit: CC.L },
           hardenerVolume: { value: hardenerVolumeLiters, unit: CC.L },
           resinWeight:    { value: totalResinKg, unit: CC.KG },
@@ -1000,7 +1141,7 @@ document.addEventListener("DOMContentLoaded", () => {
           { label: 'Resin Type', value: resinText || '—' },
           { label: 'Temperature', value: tempText }
         ],
-        primary: { label: 'Total resin needed', value: resinVolumeEl.textContent || '—', unit: null, sub: clothResinRatioEl.textContent },
+        primary: { label: 'Total resin needed', value: resinVolumeEl.textContent || '—', unit: null, lines: [sentence].concat(splitLines), sub: clothResinRatioEl.textContent },
         compare: [
           { label: resinWeightLabelEl ? resinWeightLabelEl.textContent : 'Resin Weight', value: resinWeightEl.textContent || '—' },
           { label: 'Working Time', value: workingTimeEl.textContent || '—' },
@@ -1027,9 +1168,17 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    const inputs = [lengthInput, widthInput, unitsSelect, resinTypeSelect, epoxyMixRatioSelect, temperatureInput, resinCostInput, resinCostUnitSelect, resultVolumeUnitSelect];
+    const inputs = [lengthInput, widthInput, unitsSelect, resinTypeSelect, epoxyMixRatioSelect, temperatureInput, resinCostInput, resinCostUnitSelect, resultVolumeUnitSelect, areaCountInput, surfaceSelect];
     inputs.forEach(input => {
       if (input) input.addEventListener("change", calculateResin);
+    });
+    areaCountInput.addEventListener("input", calculateResin);
+    sidesButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.getAttribute('aria-pressed') === 'true') return;
+        sidesButtons.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        calculateResin();
+      });
     });
     if (lengthInput) lengthInput.addEventListener("input", calculateResin);
     if (widthInput) widthInput.addEventListener("input", calculateResin);
