@@ -910,33 +910,37 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    // The resin the bare board takes in joins the cloth's, on the same area for each soaked side.
+    // The cloth ratios and the board soak figures give the weight of resin for polyester and vinylester, and the weight of the
+    // mix, resin and hardener together, for epoxy. resinShare is the resin's part of that weight at the picked mix ratio.
+    let resinShare = 1;
+    if (resinType === "epoxy") {
+      const isWeightRatio = /w$/i.test(epoxyMixRatio.trim());
+      const ratioParts = epoxyMixRatio.replace(/[^0-9:]/g, '').split(":").map(Number);
+      if (ratioParts.length === 2 && ratioParts[0] > 0 && ratioParts[1] > 0) {
+        const resinByWeight = isWeightRatio ? ratioParts[0] : ratioParts[0] * resinInfo.density;
+        const hardenerByWeight = isWeightRatio ? ratioParts[1] : ratioParts[1] * approxEpoxyHardenerDensity;
+        resinShare = resinByWeight / (resinByWeight + hardenerByWeight);
+      }
+    }
+
+    // What the bare board takes in joins what the cloth takes, on the same area for each soaked side.
     const soaks = surfaceData[surface].soaks;
     const sides = soaks ? soakedSides() : 0;
-    const clothResinKg = totalResinKg;
-    const boardResinKg = soaks ? soaks[resinType] * areaSqMeters * sides : 0;
-    totalResinKg = clothResinKg + boardResinKg;
+    const clothMixKg = totalResinKg;
+    const boardMixKg = soaks ? soaks[resinType] * areaSqMeters * sides : 0;
+    const mixKg = clothMixKg + boardMixKg;
+    const clothResinKg = clothMixKg * resinShare;
+    const boardResinKg = boardMixKg * resinShare;
+    totalResinKg = mixKg * resinShare;
 
     const resinVolumeLiters = totalResinKg / resinInfo.density;
-    let hardenerVolumeLiters = 0;
-    let hardenerWeightKg = 0;
+    const hardenerWeightKg = mixKg - totalResinKg;
+    const hardenerVolumeLiters = hardenerWeightKg / approxEpoxyHardenerDensity;
     let mekpPercentage = 0;
     let mekpCcs = 0;
     let mekpDrops = 0;
 
     if (resinType === "epoxy") {
-      const isWeightRatio = /w$/i.test(epoxyMixRatio.trim());
-      const ratioParts = epoxyMixRatio.replace(/[^0-9:]/g, '').split(":").map(Number);
-      if (ratioParts.length === 2 && ratioParts[0] > 0 && ratioParts[1] > 0) {
-        if (isWeightRatio) {
-          const resinWeightKgForRatio = resinVolumeLiters * resinInfo.density;
-          hardenerWeightKg = resinWeightKgForRatio * (ratioParts[1] / ratioParts[0]);
-          hardenerVolumeLiters = hardenerWeightKg / approxEpoxyHardenerDensity;
-        } else {
-          hardenerVolumeLiters = resinVolumeLiters * (ratioParts[1] / ratioParts[0]);
-          hardenerWeightKg = hardenerVolumeLiters * approxEpoxyHardenerDensity;
-        }
-      }
       mekpResultsContainer.style.display = "none";
     } else { // Polyester or Vinylester
       const tempC = isFahrenheit ? fahrenheitToCelsius(temp) : temp;
@@ -974,7 +978,8 @@ document.addEventListener("DOMContentLoaded", () => {
     resultsSection.classList.remove("is-waiting");
     resultsSection.style.display = "block";
     totalAreaEl.textContent = `${areaSqMeters.toFixed(2)} m² / ${(areaSqMeters * sqMeterToSqFeet).toFixed(2)} ft²`;
-    clothResinRatioEl.textContent = `Average Cloth to Resin Ratio: 1:${avgClothResinRatio.toFixed(2)} by weight`;
+    clothResinRatioEl.textContent = `Average Cloth to Resin Ratio: 1:${avgClothResinRatio.toFixed(2)} by weight` +
+      (resinType === "epoxy" ? ", resin and hardener together" : "");
 
     const selectedSystem = resultSystemSelect.value;
 
