@@ -273,7 +273,6 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    affiliateLinksList.innerHTML = "";
     const linksToShowKeys = new Set();
 
     linksToShowKeys.add("latex_gloves");
@@ -286,23 +285,7 @@ document.addEventListener("DOMContentLoaded", () => {
     linksToShowKeys.add("3m_full_face_respirator_medium_model_6800_filter_kit_linked_below");
     linksToShowKeys.add("denatured_alcohol_1gallon");
 
-    let hasDisplayedLinks = false;
-    linksToShowKeys.forEach((key) => {
-      const linkData = affiliateLinksData[key];
-      if (linkData && linkData.url && linkData.name) {
-        const li = document.createElement("li");
-        const a = document.createElement("a");
-        a.href = linkData.url;
-        a.textContent = linkData.name;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer sponsored";
-        li.appendChild(a);
-        affiliateLinksList.appendChild(li);
-        hasDisplayedLinks = true;
-      } else {
-          console.warn(`Affiliate link key "${key}" not found in affiliateLinksData or data is incomplete.`);
-      }
-    });
+    const hasDisplayedLinks = renderGroupedMaterialLinks(affiliateLinksList, linksToShowKeys, [], ALL_MATERIAL_BUCKETS);
 
     // The whole Related Products block shows only when at least one real link renders (and returns when the data arrives later).
     if (!hasDisplayedLinks) affiliateLinksList.innerHTML = "";

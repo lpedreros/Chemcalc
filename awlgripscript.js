@@ -253,15 +253,11 @@ document.addEventListener("DOMContentLoaded", function() {
   }, { once: true });
 
   // ── Supplied-air line (HDT Clear) ──
-  // Shown while an HDT Clear result, or the respirator link for HDT Clear, is on screen: under that link,
-  // or above the Related Products block when the link is not drawn.
+  // Stands above the Related Products block while a result for it, or its respirator link, is on the page.
   function updateSuppliedAirLine() {
-    if (!suppliedAirLine || !affiliateLinksContainer) return;
-    var respiratorItem = affiliateLinksList ? affiliateLinksList.querySelector('li[data-aff="' + respiratorKey + '"]') : null;
-    var show = paint.value === "awlgriphdtclear" && (hasResult || !!respiratorItem);
-    if (show && respiratorItem) respiratorItem.appendChild(suppliedAirLine);
-    else affiliateLinksContainer.parentNode.insertBefore(suppliedAirLine, affiliateLinksContainer);
-    suppliedAirLine.style.display = show ? "block" : "none";
+    if (!suppliedAirLine || !affiliateLinksList) return;
+    var respiratorDrawn = !!affiliateLinksList.querySelector('li[data-aff="' + respiratorKey + '"]');
+    suppliedAirLine.style.display = paint.value === "awlgriphdtclear" && (hasResult || respiratorDrawn) ? "block" : "none";
   }
 
   // The supplied-air requirement for the printed sheet; empty for every other product.
@@ -409,7 +405,6 @@ document.addEventListener("DOMContentLoaded", function() {
       return;
     }
 
-    affiliateLinksList.innerHTML = ""; 
     var linksToShowKeys = [];
 
     var baseKeys = [];

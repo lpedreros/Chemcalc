@@ -570,7 +570,6 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    affiliateLinksList.innerHTML = "";
     // Curated selection: job.keys branches by resinType; cleanupKeys (same for all 3 resin types) are the chemistry-specific post-work solvents.
     const CLOTHCALC_KEYS_BY_RESIN = {
       polyester: [
