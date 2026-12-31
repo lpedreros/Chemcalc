@@ -160,6 +160,7 @@ document.addEventListener("DOMContentLoaded", function() {
       if (t === null) {
         g.suggestion = "Enter a temperature to see the maker’s suggestion.";
       } else if (!matches.length) {
+        g.gap = true;   // no maker reducer for this temperature
         g.suggestion = brush && t < figures(BRUSH_BLENDS[0], system)[0]
           ? "The Awlgrip data sheet gives no brushing blend below 59°F (15°C)."
           : "No maker " + g.noun.toLowerCase() + " range covers " + shown + ".";
@@ -190,6 +191,7 @@ document.addEventListener("DOMContentLoaded", function() {
   function showGuidance(g) {
     var system = sys.value;
     outRNote.textContent = g.suggestion;
+    outRNote.toggleAttribute("data-caution", !!g.gap);   // read by answer-strip.js
     choiceNoteEl.textContent = g.outside;
     rangeNoteEl.textContent = g.range;
     primerNoteEl.textContent = g.primer;
