@@ -87,6 +87,10 @@ CONTROLS = r"""(() => { const vis = e => e.getClientRects().length && !e.disable
   const fill = () => document.querySelectorAll('input[type=number]').forEach(i => { if (vis(i) && !i.value) { i.value = '10'; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); } });
   const set = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); };
   const buttons = () => [...document.querySelectorAll('.mp-unit-btn')];
+  // the cloth page answers only once a mat and a surface are picked: a board that soaks, so the split is on screen too
+  const mat = document.querySelector('select.material-type'), surface = document.getElementById('surface');
+  if (mat && !mat.value) set(mat, 'csm_1.5');
+  if (surface && !surface.value) set(surface, 'foam');
   const main = [...document.querySelectorAll('select.mp-select, select#resin-type, select#cloth-type')].filter(s => vis(s) && !s.closest('.mp-results-panel'));
   const steps = [];
   const press = () => buttons().forEach((b, i) => steps.push(() => { const x = buttons()[i]; if (x && !x.disabled) x.click(); fill(); }));

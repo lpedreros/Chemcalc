@@ -638,6 +638,11 @@ main.mp-calc-app{
 /* The tip under the material layers */
 .cloth-mat-tip{margin-top:.75rem;}
 
+/* The number of areas under the dimensions, and the soaked sides under the surface choice. */
+.cloth-count,.cloth-sides{margin-top:.75rem;}
+.cloth-sides-toggle{width:fit-content;}
+.cloth-sides-toggle .mp-unit-btn{min-height:2.5rem;}
+
 /* Conditional MEKP catalyst sub-block (Polyester/Vinylester only) with a
    divider and uppercase label, like the affiliate block below it. */
 .cloth-mekp-block{margin-top:1.25rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.1);}

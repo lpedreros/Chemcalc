@@ -82,7 +82,8 @@ def r1(br, p, base):
 def r2(br, p, base):
     read = "(() => ({ label: document.getElementById('temp-unit-label').textContent, temp: document.getElementById('temperature').value, pct: document.getElementById('mekp-percentage').textContent, vol: document.getElementById('resin-volume').textContent }))()"
     for path, label, temp in (("/clothcalc.html", "°F", "68"), ("/clothcalc.html?celsius", "°C", "20")):
-        p.go(path); p.setv("length", "100"); p.setv("width", "50"); time.sleep(0.4)
+        p.go(path); p.setv("length", "100"); p.setv("width", "50")
+        p.setv("material-type-1", "csm_0.75" if label == "°F" else "csm_225gsm"); p.setv("surface", "cured"); time.sleep(0.4)
         d = p.ev(read)
         b.check("R2 page opening at %s %s: shown in %s and calculated in %s (MEKP 2.0%%)" % (temp, label, label, label), d["label"] == label and d["temp"].startswith(temp) and d["pct"].startswith("2.0"), d)
     b.check("R2 no page errors", p.errs() == [], p.errs())

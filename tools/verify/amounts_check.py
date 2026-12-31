@@ -90,6 +90,8 @@ for (const product of opts('epifanesProduct')) {
     "clothcalc": r"""
 const read = () => all('.mp-results-panel .mp-compare-value, .mp-results-panel .cloth-result-hero, .mp-results-panel .cloth-result-sub') + ' / ' + all('.mp-advisory');
 const TEMPS = { fahrenheit: ['40', '50', '59', '65', '68', '75', '85', '90', '95', '100'], celsius: ['5', '10', '15', '18.5', '20', '24', '30', '35', '38'] };
+// the picks the answer waits for: the lightest mat, one area, a surface nothing soaks into
+set('material-type-1', 'csm_0.75'); set('area-count', '1'); set('surface', 'cured');
 for (const system of ['imperial', 'metric']) {
   click('.mp-unit-btn[data-system=' + system + ']');
   for (const resin of opts('resin-type')) {

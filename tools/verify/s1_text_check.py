@@ -98,7 +98,7 @@ def main():
             check("cloth %s, %s, all six bands: %s" % (resin, unit, label), not bad, bad)
 
         print("=== Cloth estimated cost ===")
-        goto("clothcalc.html"); setv("length", "48"); setv("width", "24"); setv("resin-cost", "")
+        goto("clothcalc.html"); setv("length", "48"); setv("width", "24"); setv("material-type-1", "csm_0.75"); setv("surface", "cured"); setv("resin-cost", "")
         a = text("[document.getElementById('estimated-cost').textContent, document.getElementById('clothEmailCost').textContent]")
         check("no resin cost: the cost shows a dash, and the email line reads 'Estimated Cost: —'", a == ["—", "Estimated Cost: —"], a)
         setv("resin-cost", "45.50")

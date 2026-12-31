@@ -89,7 +89,7 @@ class Page:
 
 
 CLOTH_FIRST = {"sys": "imperial", "units": "in", "unitsVis": ["in", "ft"], "costVis": ["gal", "lb"], "cost": "gal", "temp": "68", "tlabel": "°F",
-               "tcheck": True, "resultUnits": ["gal", "qt", "floz"], "mat": "csm_0.75"}
+               "tcheck": True, "resultUnits": ["gal", "qt", "floz"], "mat": ""}
 
 @section("B1")
 def b1(p):
@@ -107,13 +107,13 @@ def b1(p):
     check("B1 first load: result volume unit list is gal / qt / floz", st["resultUnits"] == CLOTH_FIRST["resultUnits"], st["resultUnits"])
     check("B1 first load: temperature is 68 in °F, the °F button pressed", st["temp"] == "68" and st["tlabel"] == "°F" and st["tcheck"] is True
           and st["tbtn"] == ["celsius:false", "fahrenheit:true"], {k: st[k] for k in ("temp", "tlabel", "tcheck", "tbtn")})
-    check("B1 first load: first layer starts on the first Imperial cloth", st["mat"] == "csm_0.75", st["mat"])
+    check("B1 first load: the first layer starts with no mat picked", st["mat"] == CLOTH_FIRST["mat"], st["mat"])
 
     def res():
         return p.ev("""(() => { const t = id => { const e = document.getElementById(id); return e ? e.textContent.trim() : null; };
           return { vol: t('resin-volume'), weight: t('resin-weight'), work: t('working-time'), mekp: t('mekp-percentage'), ccs: t('mekp-ccs'),
                    drops: t('mekp-drops'), advisory: t('cloth-temp-advisory'), unit: document.getElementById('result-volume-unit').value }; })()""")
-    p.setv("length", "100"); p.setv("width", "50"); time.sleep(0.3)
+    p.setv("length", "100"); p.setv("width", "50"); p.setv("material-type-1", "csm_0.75"); p.setv("surface", "cured"); time.sleep(0.3)
     r = res(); DUMP["B1 first result 100 x 50 in"] = r
     # The values the page gives after clicking Imperial (same inputs); the 20 C = 68 F advice band and catalyst figures.
     check("B1 first result, 100 x 50 in: 0.532 gal, 4.883 lbs, 2.0% MEKP, ~30 minutes",
@@ -230,7 +230,7 @@ CLOTH_NOTE = ("Cloth-to-resin ratios, resin weight and working time are typical 
 @section("B5")
 def b5(p):
     p.go("/clothcalc.html")
-    p.setv("length", "100"); p.setv("width", "50"); time.sleep(0.4)
+    p.setv("length", "100"); p.setv("width", "50"); p.setv("material-type-1", "csm_0.75"); p.setv("surface", "cured"); time.sleep(0.4)
     probe = """(() => { const n = document.getElementById('cloth-estimates-note'); if (!n) return null; const cs = getComputedStyle(n); const r = n.getBoundingClientRect();
       const anchors = ['cloth-resin-ratio', 'working-time'].map(id => document.getElementById(id).getBoundingClientRect().top);
       return { text: n.textContent.trim(), display: cs.display, visibility: cs.visibility, color: cs.color, height: Math.round(r.height), top: Math.round(r.top), anchorsTop: anchors.map(Math.round),
@@ -360,7 +360,7 @@ def b8_drive(p, page):
     """Open the page with Supabase blocked and enter a valid amount, so a result (and so the Related Products block) can show."""
     p.go("/%s.html" % page)
     if page == "mekpcalc": p.setv("resinVolume", "1")
-    elif page == "clothcalc": p.setv("length", "100"); p.setv("width", "50")
+    elif page == "clothcalc": p.setv("length", "100"); p.setv("width", "50"); p.setv("material-type-1", "csm_0.75"); p.setv("surface", "cured")
     elif page == "awlgrip": p.setv("unitType", "gallons", ("change",)); p.setv("inputValue", "1")
     elif page == "alexseal": p.setv("unitType", "gallons", ("change",)); p.setv("inputValue", "1")
     elif page == "epifanespoly": p.setv("totalVolume", "1")

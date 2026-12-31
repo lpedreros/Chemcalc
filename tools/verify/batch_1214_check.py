@@ -412,7 +412,7 @@ def k5d(br, p, base):
     def sheet(): return text("printLetterhead")
     def pages(): return len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", base64.b64decode(br.ws.call("Page.printToPDF", {"printBackground": True})["data"])))
 
-    p.go("/clothcalc.html"); p.ev(STUB); p.setv("length", "100"); p.setv("width", "50")
+    p.go("/clothcalc.html"); p.ev(STUB); p.setv("length", "100"); p.setv("width", "50"); p.setv("material-type-1", "csm_0.75"); p.setv("surface", "cured")
     cost = "document.querySelector('#resin-cost, #resinCost, input[id*=ost][type=number]')"
     p.ev("(() => { const e = %s; e.value = '80'; e.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()" % cost)
     for resin in ("polyester", "vinylester", "epoxy"):

@@ -306,6 +306,11 @@
                 </select>
               </div>
             </div>
+            <div class="mp-input-group cloth-count">
+              <label class="mp-input-label" for="area-count">How many this size?</label>
+              <input autocomplete="off" type="number" class="mp-input" id="area-count" value="1" min="1" step="1" inputmode="numeric" aria-describedby="area-count-hint">
+              <p class="mp-field-hint" id="area-count-hint">Two boards the same size? Enter 2. Two mats on one board? That&rsquo;s two layers, below.</p>
+            </div>
           </section>
 
           <!-- Material Layers -->
@@ -314,7 +319,7 @@
               <span class="mp-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></span>
               <div>
                 <h2 class="mp-field-title">Material Layers</h2>
-                <p class="mp-field-hint">Add one entry per ply in your laminate schedule.</p>
+                <p class="mp-field-hint">Add one layer for each mat or cloth you stack on the same spot.</p>
               </div>
             </div>
             <div id="layers-container">
@@ -360,6 +365,31 @@
             </div>
             <button type="button" id="add-layer-btn" class="cloth-add-btn">+ Add Layer</button>
             <p class="mp-field-hint cloth-mat-tip" id="cloth-mat-tip">Not sure which mat you have? Cut a 12 x 12 inch square and weigh it. Chopped strand mat is named for that weight: 3/4 oz, 1.5 oz or 2 oz.</p>
+          </section>
+
+          <!-- What it goes on -->
+          <section class="mp-card mp-card--compact mp-field-card mp-field-card--wide" id="surfaceCard">
+            <div class="mp-field-head">
+              <span class="mp-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="14" width="20" height="6" rx="1"/><path d="M12 3v7"/><path d="m9 7 3 3 3-3"/></svg></span>
+              <div>
+                <h2 class="mp-field-title">What are you laying it on?</h2>
+                <p class="mp-field-hint">Bare board soaks up resin of its own.</p>
+              </div>
+            </div>
+            <label class="sr-only" for="surface">What are you laying it on?</label>
+            <select autocomplete="off" id="surface" class="mp-select">
+              <option value="" selected>Pick one</option>
+              <option value="cured">Cured fiberglass, gelcoat or a mold</option>
+              <option value="foam">Coosa or foam board</option>
+              <option value="plywood">Bare plywood</option>
+            </select>
+            <div class="mp-input-group cloth-sides" id="sides-group" style="display: none;">
+              <span class="mp-input-label" id="sides-label">Sides you&rsquo;re soaking</span>
+              <div class="mp-unit-toggle cloth-sides-toggle" role="group" aria-labelledby="sides-label">
+                <button type="button" class="mp-unit-btn" data-sides="1" aria-pressed="true">One side</button>
+                <button type="button" class="mp-unit-btn" data-sides="2" aria-pressed="false">Both sides</button>
+              </div>
+            </div>
           </section>
 
           <!-- Cost Estimation -->

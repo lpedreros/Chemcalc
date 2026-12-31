@@ -25,7 +25,7 @@ sip.PORT = 9376
 HOSTS = ("cdn.jsdelivr.net", "code.jquery.com", "stackpath.bootstrapcdn.com", "cdnjs.cloudflare.com")
 CALCS = ("awlgrip", "alexseal", "clothcalc", "epifanespoly", "mekpcalc")
 PAGES = sorted(p.stem for p in SITE.glob("*.html") if '<meta' in p.read_text(encoding="utf-8", errors="replace")[:600])
-FILL = {"mekpcalc": [("resinVolume", "1")], "clothcalc": [("length", "100"), ("width", "50")], "awlgrip": [("inputValue", "1")], "alexseal": [("inputValue", "1")], "epifanespoly": [("totalVolume", "1")]}
+FILL = {"mekpcalc": [("resinVolume", "1")], "clothcalc": [("length", "100"), ("width", "50"), ("material-type-1", "csm_0.75"), ("surface", "cured")], "awlgrip": [("inputValue", "1")], "alexseal": [("inputValue", "1")], "epifanespoly": [("totalVolume", "1")]}
 RESULT = {"mekpcalc": "#mekpRecommended, .mp-results-panel", "clothcalc": "#resin-volume, .cloth-result-hero", "awlgrip": "#resultBase, .mp-results-panel", "alexseal": ".mp-results-panel", "epifanespoly": ".mp-results-panel"}
 
 SHOWN = "(id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0; })"
