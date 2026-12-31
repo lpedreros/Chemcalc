@@ -326,8 +326,9 @@
                 </div>
                 <label class="sr-only" for="material-type-1">Material type</label>
                 <select autocomplete="off" id="material-type-1" class="mp-select material-type">
+                  <option value="" selected>Pick your mat or cloth</option>
                   <!-- Imperial Options -->
-                  <option value="csm_0.75" selected>CSM (0.75 oz/sq ft)</option>
+                  <option value="csm_0.75">CSM (0.75 oz/sq ft)</option>
                   <option value="csm_1.5">CSM (1.5 oz/sq ft)</option>
                   <option value="csm_2.0">CSM (2.0 oz/sq ft)</option>
                   <option value="wr_18">Woven Roving (18 oz/sq yd)</option>
@@ -358,6 +359,7 @@
               </div>
             </div>
             <button type="button" id="add-layer-btn" class="cloth-add-btn">+ Add Layer</button>
+            <p class="mp-field-hint cloth-mat-tip" id="cloth-mat-tip">Not sure which mat you have? Cut a 12 x 12 inch square and weigh it. Chopped strand mat is named for that weight: 3/4 oz, 1.5 oz or 2 oz.</p>
           </section>
 
           <!-- Cost Estimation -->
@@ -396,6 +398,7 @@
           <h2>Resin Results</h2>
         </div>
         <div class="mp-results-body card-body">
+          <p class="cloth-missing" id="cloth-missing" role="status"></p>
           <div class="cloth-result-unit-row d-print-none">
             <label class="sr-only" for="result-volume-unit">Volume unit</label>
             <select autocomplete="off" id="result-volume-unit" class="mp-select mp-select-compact">

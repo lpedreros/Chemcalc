@@ -29,6 +29,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const resinCostUnitSelect = document.getElementById("resin-cost-unit");
   const resultSystemSelect = document.getElementById("result-system");
   const resultVolumeUnitSelect = document.getElementById("result-volume-unit");
+  const missingEl = document.getElementById("cloth-missing");
+  const matTipEl = document.getElementById("cloth-mat-tip");
+
+  // The tip on telling which mat is in hand, for each unit system.
+  const MAT_TIPS = {
+    imperial: "Not sure which mat you have? Cut a 12 x 12 inch square and weigh it. Chopped strand mat is named for that weight: 3/4 oz, 1.5 oz or 2 oz.",
+    metric: "Cut a 10 x 10 cm square and weigh it. 450 gsm mat weighs 4.5 grams."
+  };
 
   // Result Elements
   const totalAreaEl = document.getElementById("total-area");
@@ -339,39 +347,27 @@ document.addEventListener("DOMContentLoaded", () => {
     updateMaterialOptions();
   }
 
+  // The same mat or cloth in the other unit system: the two lists run in the same order, one to one. No pick stays no pick.
+  function sameMaterialIn(key, system) {
+    const info = materialData[key];
+    if (!info || info.system === system) return key;
+    const listOf = (name) => Object.keys(materialData).filter((k) => materialData[k].system === name);
+    return listOf(system)[listOf(info.system).indexOf(key)] || "";
+  }
+
   function updateMaterialOptions() {
     if (!resultSystemSelect || !layersContainer) return;
     const targetSystem = resultSystemSelect.value;
-    const materialSelects = layersContainer.querySelectorAll('.material-type');
-    materialSelects.forEach(select => {
-      let firstVisibleOptionValue = null;
-      let currentSelectionVisible = false;
-      const currentSelectedValue = select.value;
-      for (let i = 0; i < select.options.length; i++) {
-        const option = select.options[i];
-        const optionValue = option.value;
-        const materialInfo = materialData[optionValue];
-        let isVisible = false;
-        if (materialInfo && materialInfo.system === targetSystem) {
-            isVisible = true;
-        }
+    layersContainer.querySelectorAll('.material-type').forEach(select => {
+      const picked = sameMaterialIn(select.value, targetSystem);
+      Array.from(select.options).forEach(option => {
+        const materialInfo = materialData[option.value];
+        const isVisible = !option.value || (materialInfo && materialInfo.system === targetSystem);
         option.style.display = isVisible ? '' : 'none';
-        if (isVisible) {
-          if (firstVisibleOptionValue === null) {
-            firstVisibleOptionValue = optionValue;
-          }
-          if (optionValue === currentSelectedValue) {
-            currentSelectionVisible = true;
-          }
-        }
-      }
-      if (!currentSelectionVisible && firstVisibleOptionValue) {
-        select.value = firstVisibleOptionValue;
-      }
-      if (firstVisibleOptionValue === null) {
-          console.error("No material options available for the selected system!");
-      }
+      });
+      select.value = picked;
     });
+    if (matTipEl) matTipEl.textContent = MAT_TIPS[targetSystem] || MAT_TIPS.imperial;
   }
 
   function populateResultUnitOptions() {
@@ -465,7 +461,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const newMaterialSelect = newLayer.querySelector('.material-type');
       if (newMaterialSelect) {
-          updateMaterialOptions();
+          newMaterialSelect.value = "";
       }
       const removeBtn = newLayer.querySelector('.remove-layer-btn');
       if (removeBtn) {
@@ -669,8 +665,30 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Dashed-placeholder print letterhead for calculateResin()'s early-return paths (blank/invalid length or width, zero valid layers, missing resin info).
-  function renderEmptyPrintLetterhead() {
+  // The line naming what is still to be picked before there is an answer, or "" when nothing is.
+  function missingLine(layerKeys) {
+    const unpicked = layerKeys.map((key, i) => (materialData[key] ? 0 : i + 1)).filter(Boolean);
+    if (!unpicked.length) return "";
+    const which = unpicked.length === 1
+      ? `Layer ${unpicked[0]}`
+      : `Layers ${unpicked.slice(0, -1).join(", ")} and ${unpicked[unpicked.length - 1]}`;
+    return `Pick the mat for ${which} to see your answer.`;
+  }
+
+  // Shows that line where the answer goes, and leaves no amount on screen, in print, in the email or in the queued log.
+  function showMissing(line) {
+    missingEl.textContent = line;
+    resultsSection.classList.add("is-waiting");
+    resultsSection.style.display = "block";
+    if (affiliateLinksContainer) affiliateLinksContainer.style.display = "none";
+    lastCalculatedResults = null;
+    window._ccLastCalc = null;
+    if (typeof cancelCalculation === 'function') cancelCalculation();
+    renderEmptyPrintLetterhead(line);
+  }
+
+  // Dashed-placeholder print letterhead for the paths with no answer (blank/invalid length or width, something not picked, missing resin info).
+  function renderEmptyPrintLetterhead(line) {
     if (typeof ChemCalcPrintLetterhead === 'undefined') return;
     ChemCalcPrintLetterhead.render({
       docTitle: 'Fiberglass Cloth Saturation Calculator — Mix Results',
@@ -680,7 +698,7 @@ document.addEventListener("DOMContentLoaded", () => {
         { label: 'Resin Type', value: '—' },
         { label: 'Temperature', value: '—' }
       ],
-      primary: { label: 'Total resin needed', value: '—', unit: null, sub: null },
+      primary: { label: 'Total resin needed', value: '—', unit: null, sub: line || null },
       compare: [
         { label: resinWeightLabelEl ? resinWeightLabelEl.textContent : 'Resin Weight', value: '—' },
         { label: 'Working Time', value: '—' },
@@ -726,6 +744,13 @@ document.addEventListener("DOMContentLoaded", () => {
     let totalResinKg = 0;
     let totalClothWeightKg = 0;
     const layers = layersContainer.querySelectorAll(".layer");
+
+    const missing = missingLine(Array.from(layers).map(l => l.querySelector(".material-type").value));
+    if (missing) {
+      showMissing(missing);
+      return;
+    }
+
     let avgClothResinRatio = 0;
     let validLayers = 0;
 
@@ -825,6 +850,7 @@ document.addEventListener("DOMContentLoaded", () => {
       costHintEl.style.display = (resinCost > 0) ? "block" : "none";
     }
 
+    resultsSection.classList.remove("is-waiting");
     resultsSection.style.display = "block";
     totalAreaEl.textContent = `${areaSqMeters.toFixed(2)} m² / ${(areaSqMeters * sqMeterToSqFeet).toFixed(2)} ft²`;
     clothResinRatioEl.textContent = `Average Cloth to Resin Ratio: 1:${avgClothResinRatio.toFixed(2)} by weight`;

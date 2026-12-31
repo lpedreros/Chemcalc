@@ -630,6 +630,14 @@ main.mp-calc-app{
 }
 .cloth-result-sub{font-size:.85rem;color:rgba(255,255,255,.75);margin:.5rem 0 0;line-height:1.4;}
 
+/* The line naming what is still to be picked: alone in the results body, where the answer goes. */
+.cloth-missing{display:none;font-size:1rem;font-weight:600;line-height:1.45;color:var(--chrome-signal-400);margin:0;}
+#results.is-waiting .cloth-missing{display:block;}
+#results.is-waiting .mp-results-body > :not(.cloth-missing){display:none !important;}
+
+/* The tip under the material layers */
+.cloth-mat-tip{margin-top:.75rem;}
+
 /* Conditional MEKP catalyst sub-block (Polyester/Vinylester only) with a
    divider and uppercase label, like the affiliate block below it. */
 .cloth-mekp-block{margin-top:1.25rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.1);}
